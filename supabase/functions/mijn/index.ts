@@ -17,6 +17,12 @@ function secretKey(): string {
 }
 const SR = secretKey();
 const admin = createClient(SB_URL, SR, { auth: { persistSession: false } });
+// Zoek de eigenaar bij een geheim token: alle instelling-rijen ophalen en in code vergelijken (betrouwbaarder dan een JSON-filter).
+async function zoekToken(veld: string, t: string): Promise<{ data: { user_id: string }[] }> {
+  const { data } = await admin.from("mijn_items").select("user_id, data").eq("kind", "instelling");
+  const r = (data || []).find((x: any) => x?.data?.[veld] && String(x.data[veld]) === t);
+  return { data: r ? [{ user_id: r.user_id }] : [] };
+}
 const ORIGINS = ["https://celestintoebast.nl", "https://www.celestintoebast.nl"];
 
 function cors(req: Request) {
@@ -349,9 +355,9 @@ Deno.serve(async (req) => {
     if (q.get("a") === "snel") {
       // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
       const b = req.method === "POST" ? await req.json().catch(() => ({})) : Object.fromEntries(q.entries());
-      const t = String(b.t || "");
+      const t = String(b.t || "").replace(/[^0-9a-f]/gi, "");
       if (t.length < 32) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      const { data: own } = await admin.from("mijn_items").select("user_id").eq("kind", "instelling").eq("data->>snelToken", t).limit(1);
+      const { data: own } = await zoekToken("snelToken", t);
       if (!own?.[0]) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       const r = snelLees(String(b.tekst || ""), b.soort, b.wanneer);
       if (!r.titel) return new Response("Ik hoorde niets. Probeer het nog eens.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -365,7 +371,7 @@ Deno.serve(async (req) => {
       // iPhone-widget (Scriptable): alleen lezen, met je eigen widgetToken uit Instellingen
       const t = q.get("t") || "";
       if (t.length < 32) return new Response("onbekend", { status: 404 });
-      const { data: own } = await admin.from("mijn_items").select("user_id").eq("kind", "instelling").eq("data->>widgetToken", t).limit(1);
+      const { data: own } = await zoekToken("widgetToken", t);
       if (!own?.[0]) return new Response("onbekend", { status: 404 });
       const uid = own[0].user_id, s = await settingsFor(uid), datum = amsDatum();
       const uit: Record<string, unknown> = { tijd: new Date().toISOString() };
@@ -461,7 +467,7 @@ Deno.serve(async (req) => {
     if (q.get("a") === "feed") {
       const t = q.get("t") || "";
       if (t.length < 24) return new Response("onbekend", { status: 404 });
-      const { data: own } = await admin.from("mijn_items").select("user_id").eq("kind", "instelling").eq("data->>feedToken", t).limit(1);
+      const { data: own } = await zoekToken("feedToken", t);
       if (!own || !own[0]) return new Response("onbekend", { status: 404 });
       const { data: items } = await admin.from("mijn_items").select("id,kind,data").eq("user_id", own[0].user_id).in("kind", ["herinnering", "klus", "optie", "document"]);
       const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//celestintoebast//mijn//NL", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Mijn herinneringen", "X-WR-TIMEZONE:Europe/Amsterdam", "REFRESH-INTERVAL;VALUE=DURATION:PT15M", "X-PUBLISHED-TTL:PT15M"];
