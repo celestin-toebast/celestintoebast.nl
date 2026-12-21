@@ -554,7 +554,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 14 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 15 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -667,7 +667,8 @@
       if (fd.get('makeSnel') === 'on' || fd.get('resetSnel') === 'on') snelToken = rnd();
       const getal = (k) => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
       const data = Object.assign({}, s, { agendas, feedToken, snelToken, widgetToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
-      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken) || (widgetToken && widgetToken !== s.widgetToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
+      let doel = it; if (!doel) { try { await loadAll(); } catch (er) {} doel = byKind('instelling')[0]; if (doel) Object.keys(data).forEach((k) => { if (data[k] === '' || data[k] == null || (Array.isArray(data[k]) && !data[k].length)) { if (doel.data[k] != null) data[k] = doel.data[k]; } }); }
+      try { await save('instelling', Object.assign({}, doel ? doel.data : {}, data), doel && doel.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken) || (widgetToken && widgetToken !== s.widgetToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
     };
   }
   function siriUitleg() {
