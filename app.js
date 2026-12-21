@@ -101,18 +101,23 @@
   async function loadRun() {
     try {
       const r = await api('/rest/v1/nr_data?select=data&user_id=eq.' + sess.uid);
-      const rows = r.ok ? await r.json() : [];
+      if (!r.ok) throw new Error('NickelRun lezen gaf ' + r.status);
+      const rows = await r.json();
       const core = rows[0] && rows[0].data && rows[0].data['loopcoach:v1'] ? JSON.parse(rows[0].data['loopcoach:v1']) : null;
       const all = []; ((core && core.plan && core.plan.weeks) || []).forEach((w) => (w.workouts || []).forEach((x) => all.push(x)));
       const t = today(), done = new Set(((core && core.acts) || []).map((a) => (a.date || a.start || '').slice(0, 10)));
       const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
       ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
-    } catch (e) { ext.run = null; }
+    } catch (e) { ext.run = null; ext.runErr = e.message; }
     render();
   }
   async function loadSport() {
     try {
-      const txt = await (await fetch(C.sportFeed, { cache: 'no-store' })).text();
+      let txt = null;
+      for (const u of [C.sportFeed, C.sportFeedFallback]) {
+        try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) { txt = await r.text(); break; } } catch (e) { /* volgende bron */ }
+      }
+      if (!txt) throw new Error('geen bron');
       const evs = txt.split('BEGIN:VEVENT').slice(1).map((b) => {
         const g = (k) => { const m = new RegExp('\\n' + k + '[^:\\n]*:(.*)').exec(b.replace(/\r\n /g, '')); return m ? m[1].trim() : ''; };
         const ds = g('DTSTART'), allDay = /^\d{8}$/.test(ds);
@@ -154,7 +159,7 @@
     html += sec('Training', `<a href="https://run.celestintoebast.nl">NickelRun ›</a>`);
     const R = ext.run;
     if (R === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
-    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).</div></div>`;
+    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
     else {
       const w = R.today, n = R.next;
       html += `<div class="card">${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : 'vandaag'), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
