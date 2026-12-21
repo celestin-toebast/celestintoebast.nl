@@ -412,7 +412,9 @@
     // huis-countdown
     if (s.oplevering) {
       const d = days(t, s.oplevering);
-      html += `<div class="card pad hero" data-go="huis"><div class="big">${d > 0 ? d : '🔑'}</div><div><b>${d > 0 ? 'dagen tot de sleutel' : 'Je huis is opgeleverd'}</b><div class="muted small">Buurskamp Wezep · oplevering ${fmt(s.oplevering, { day: 'numeric', month: 'long', year: 'numeric' })}${s.opleveringOnzeker ? ' (verwacht)' : ''}</div></div></div>`;
+      const ond = s.opleveringOnzeker && d > 0, od = new Date(s.oplevering + 'T12:00'), kw = 'Q' + (Math.floor(od.getMonth() / 3) + 1) + ' ' + od.getFullYear();
+      const mnd = Math.max(1, Math.round(d / 30.4));
+      html += `<div class="card pad hero" data-go="huis"><div class="big">${d <= 0 ? '🔑' : ond ? '±' + mnd : d}</div><div><b>${d <= 0 ? 'Je huis is opgeleverd' : ond ? (mnd === 1 ? 'maand' : 'maanden') + ' tot de sleutel' : 'dagen tot de sleutel'}</b><div class="muted small">Buurskamp Wezep · ${ond ? 'verwacht ' + kw + ', nog geen vaste datum' : 'oplevering ' + fmt(s.oplevering, { day: 'numeric', month: 'long', year: 'numeric' })}</div></div></div>`;
     } else html += `<div class="card pad" data-sheet="settings"><b>🏠 Wanneer krijg je de sleutel?</b><div class="muted small">Tik om je (verwachte) opleverdatum in te vullen voor de aftelklok.</div></div>`;
 
     // training
@@ -610,7 +612,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 23 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 24 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
