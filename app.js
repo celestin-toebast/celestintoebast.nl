@@ -610,7 +610,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 22 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 23 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */

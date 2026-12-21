@@ -185,3 +185,5 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .btn{border-radius:12px;font-weight:650}
 .quick button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .quick button svg.i{width:17px;height:17px}
+.icon-btn{display:grid;place-items:center;padding:0}
+.icon-btn svg{display:block}
