@@ -554,7 +554,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 13 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 14 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -644,12 +644,16 @@
       <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
       <h4>Siri: "Zet in Mijn"</h4>
       ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
+      <h4>Widget op je beginscherm</h4>
+      ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
       <h4>Weer</h4>
       <div class="f2"><label class="f"><span>Breedtegraad</span><input name="lat" inputmode="decimal" value="${esc(s.lat || 52.4767)}"></label><label class="f"><span>Lengtegraad</span><input name="lon" inputmode="decimal" value="${esc(s.lon || 6.0614)}"></label></div>
       <p class="note">Standaard Hattemerbroek. Na de verhuizing: Wezep is ongeveer 52.46 / 6.00.</p>
       <div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
     const cs = $('#copySnel'); if (cs) cs.onclick = async () => { try { await navigator.clipboard.writeText(s.snelToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.snelToken); } };
     const hs = $('#hulpSnel'); if (hs) hs.onclick = siriUitleg;
+    const cw = $('#copyWidget'); if (cw) cw.onclick = async () => { try { await navigator.clipboard.writeText(s.widgetToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.widgetToken); } };
+    const hw = $('#hulpWidget'); if (hw) hw.onclick = widgetUitleg;
     const cf = $('#copyFeed'); if (cf) cf.onclick = async () => { try { await navigator.clipboard.writeText(feedUrl.replace(/^webcal:/, 'https:')); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', feedUrl); } };
     $('#frm').onsubmit = async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
@@ -657,11 +661,13 @@
       const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
       let feedToken = s.feedToken || '';
       if (fd.get('makeFeed') === 'on' || fd.get('resetFeed') === 'on') feedToken = rnd();
+      let widgetToken = s.widgetToken || '';
+      if (fd.get('makeWidget') === 'on' || fd.get('resetWidget') === 'on') widgetToken = rnd();
       let snelToken = s.snelToken || '';
       if (fd.get('makeSnel') === 'on' || fd.get('resetSnel') === 'on') snelToken = rnd();
       const getal = (k) => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
-      const data = Object.assign({}, s, { agendas, feedToken, snelToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
-      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
+      const data = Object.assign({}, s, { agendas, feedToken, snelToken, widgetToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
+      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken) || (widgetToken && widgetToken !== s.widgetToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
     };
   }
   function siriUitleg() {
@@ -675,6 +681,18 @@
       <li>Zeg: <b>"Hé Siri, Zet in Mijn"</b>. Een herinnering krijgt standaard een melding over een uur; tijd aanpassen doe je in Mijn.</li></ol>
       <div class="acts"><button class="btn" id="cpUrl">Kopieer adres</button></div>`);
     $('#cpUrl').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Adres gekopieerd'); } catch (e) { prompt('Kopieer:', url); } };
+  }
+  function widgetUitleg() {
+    const scriptUrl = location.origin + '/widget.js';
+    openSheet(`<h3>Widget "Mijn"</h3><ol class="steps">
+      <li>Installeer de gratis app <b>Scriptable</b> uit de App Store.</li>
+      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Mijn</b>.</li>
+      <li>Kopieer je <b>widget-sleutel</b> (in Instellingen).</li>
+      <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b> (of klein) → Voeg toe.</li>
+      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Mijn</b>, Bij tikken = <b>Open URL</b> met <code>https://celestintoebast.nl</code>, Parameter = <b>plak je sleutel</b>.</li></ol>
+      <p class="note">De widget toont weer, je training met het beste moment, je volgende afspraak en of er lampen aan staan. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
+      <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
+    $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
   }
   function quickAdd() {
     openSheet(`<h3>Snel toevoegen</h3><div class="card">${row({ ic: '🔔', t: 'Herinnering', s: 'met melding op je iPhone', href: '#add:herinnering' })}${row({ ic: '✅', t: 'Klusje', s: 'iets om te doen', href: '#add:klus' })}${row({ ic: '📝', t: 'Notitie', s: 'idee, maat, lijstje', href: '#add:notitie' })}${row({ ic: '🏠', t: 'Keuze voor het huis', href: '#add:keuze' })}${row({ ic: '🛒', t: 'Aankoop', href: '#add:aankoop' })}</div>`);

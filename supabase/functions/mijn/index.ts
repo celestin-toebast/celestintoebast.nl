@@ -2,6 +2,7 @@
 //  ?a=ics&url=...   (met login)  haalt een agenda-ICS op die in je eigen instellingen staat (omzeilt CORS)
 //  ?a=feed&t=TOKEN  (zonder login) privé agenda-feed met je herinneringen, klusjes en deadlines, met meldingen
 //  ?a=ochtend[&test=1] ochtendmelding via de Home Assistant-app (cron 07:00) · ?a=snel POST via Siri met snelToken
+//  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
 //                   POST: {entity, actie|helderheid|kleur} · {scene} · {alles:"uit"} · {groep:"buiten", aan}
 //                   Secrets: HA_URL, HA_TOKEN (lang geldig token), OWNER_EMAIL, optioneel THUIS_EMAILS
@@ -318,6 +319,41 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("mijn_items").insert({ user_id: own[0].user_id, kind: soort, data });
       if (error) return new Response("opslaan mislukt", { status: 500 });
       return new Response(`Staat in Mijn (${soort}): ${String(data.titel)}`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    if (q.get("a") === "widget") {
+      // iPhone-widget (Scriptable): alleen lezen, met je eigen widgetToken uit Instellingen
+      const t = q.get("t") || "";
+      if (t.length < 32) return new Response("onbekend", { status: 404 });
+      const { data: own } = await admin.from("mijn_items").select("user_id").eq("kind", "instelling").eq("data->>widgetToken", t).limit(1);
+      if (!own?.[0]) return new Response("onbekend", { status: 404 });
+      const uid = own[0].user_id, s = await settingsFor(uid), datum = amsDatum();
+      const uit: Record<string, unknown> = { tijd: new Date().toISOString() };
+      let w: any = null;
+      try { w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.4767}&longitude=${s.lon || 6.0614}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json(); } catch { /* */ }
+      if (w?.current) uit.weer = { temp: Math.round(w.current.temperature_2m), tekst: WMO[w.current.weather_code] || "", min: Math.round(w.daily.temperature_2m_min[0]), max: Math.round(w.daily.temperature_2m_max[0]), regen: w.daily.precipitation_probability_max[0] };
+      try {
+        const { data } = await admin.from("nr_data").select("data").eq("user_id", uid).limit(1);
+        const lc = data?.[0]?.data?.["loopcoach:v1"]; const core = lc ? JSON.parse(lc) : null;
+        const all: any[] = []; (core?.plan?.weeks || []).forEach((wk: any) => (wk.workouts || []).forEach((x: any) => all.push(x)));
+        const SOORT: Record<string, string> = { fartlek: "Fartlek", easy: "Rustige duurloop", long: "Lange duurloop", tempo: "Tempoloop", interval: "Intervaltraining", recovery: "Herstelloop", race: "Wedstrijd" };
+        const tr = all.filter((x) => x.date >= datum).sort((a, b) => a.date.localeCompare(b.date))[0];
+        if (tr) { const b = tr.date === datum ? besteUur(w, datum, s) : null; uit.training = { naam: tr.title || SOORT[tr.type] || "Training", km: tr.km || null, datum: tr.date, vandaag: tr.date === datum, beste: b ? String(b.uur).padStart(2, "0") + ":00" : null }; }
+      } catch { /* */ }
+      try {
+        const items: { tijd: string; t: string }[] = [];
+        for (const a of (s.agendas || []) as any[]) { const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(6000) }); if (r.ok) items.push(...icsVandaag(await r.text(), datum)); }
+        const nuHM = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }).format(new Date());
+        uit.agenda = items.sort((a, b) => a.tijd.localeCompare(b.tijd)).filter((x) => x.tijd === "hele dag" || x.tijd >= nuHM).slice(0, 3);
+      } catch { /* */ }
+      try {
+        if (HA_URL && HA_TOKEN) {
+          const st: any[] = await ha("/api/states");
+          const aan = st.filter((x) => x.state === "on" && (x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.")) && isLamp(x.entity_id, x.attributes?.friendly_name || "") && !x.attributes?.is_hue_group && !/segment \d+$/i.test(x.attributes?.friendly_name || ""));
+          const v = parseFloat(st.find((x) => x.entity_id === P1.w)?.state);
+          uit.thuis = { lampenAan: aan.length, vermogen: isFinite(v) ? Math.round(v) : null };
+        }
+      } catch { /* */ }
+      return new Response(JSON.stringify(uit), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
     if (q.get("a") === "thuis") {
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
