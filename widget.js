@@ -4,9 +4,9 @@ const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget
 const sleutel = (args.widgetParameter || "").trim();
 const fam = config.widgetFamily || "medium";
 
-const C = (l, d) => Color.dynamic(new Color(l), new Color(d || l));
-const rood = C("#d81f26", "#ff5a5f"), inkt = C("#16181b", "#f4f5f6"), grijs = C("#6b7178", "#9aa0a8");
-const vlak = C("#f2f3f5", "#23262b"), achter = C("#ffffff", "#141619");
+const C = (l, d) => new Color(d || l); // Stip-stijl: altijd donker
+const rood = C("#ef2b32", "#ef2b32"), inkt = C("#16181b", "#f4f5f6"), grijs = C("#6b7178", "#9aa0a8");
+const vlak = C("#1b1d21", "#1b1d21"), achter = C("#101114", "#101114");
 const geel = C("#b45309", "#f5b83d"), blauw = C("#2f62d0", "#7aa2ff"), groen = C("#1a7f37", "#4cc26a");
 
 // Widgetmaten per schermbreedte (punten), zodat alles exact uitlijnt.

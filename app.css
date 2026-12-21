@@ -141,3 +141,29 @@ body{position:fixed;inset:0;width:100%}
 
 .logo.stiplogo{background:#16181b;color:#fff;display:flex;align-items:baseline;justify-content:center;padding-top:6px;font-size:44px;font-weight:800;line-height:1}
 .logo.stiplogo::after{content:'';width:11px;height:11px;border-radius:50%;background:var(--acc);margin-left:4px}
+
+/* ===== Stip-stijl: altijd donker, witte vette letters, rode punt (v21) ===== */
+:root{color-scheme:dark;--bg:#101114;--card:#1b1d21;--soft:#23262b;--line:#2c3036;--ink:#f4f5f6;--muted:#9aa0a8;--acc:#ef2b32;--ok:#4cc26a;--warn:#f5a524;--af:#6d95ff;--terug:#f5b83d}
+html,body{background:var(--bg);color:var(--ink)}
+.top{background:rgba(16,17,20,.9)}
+.tabbar{background:rgba(22,24,27,.94);border-top-color:var(--line)}
+.top h1::after,.login h1::after{content:'';display:inline-block;width:.2em;height:.2em;border-radius:50%;background:var(--acc);margin-left:.07em}
+.icon-btn{background:var(--acc);color:#fff}
+.btn.primary{background:var(--acc);color:#fff}
+.btn.danger,.pill.acc{background:rgba(239,43,50,.16);color:#ff6b70}
+.pill.ok{background:rgba(76,194,106,.15);color:var(--ok)}
+.pill.warn{background:rgba(245,165,36,.15);color:var(--warn)}
+.check{background:transparent;border-color:#4a4f57}
+.seg{background:var(--soft)}
+.seg button.on{background:#33373e;color:var(--ink);box-shadow:none}
+.chips button{background:var(--card);color:var(--ink)}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sheet-bg{background:#000a}
+.sheet{background:var(--card);color:var(--ink)}
+.sheet .grab{background:#3a3e45}
+.toast{background:#2c3036;color:#fff}
+.ask input,input,select,textarea{background:var(--soft);color:var(--ink);border-color:var(--line)}
+.lamp.on{background:rgba(245,200,66,.14);border-color:#f5c842}
+.tile.on{background:rgba(245,200,66,.14);border-color:#f5c842}
+.tile.dev.on{background:rgba(76,194,106,.14);border-color:#4cc26a}
+.logo.stiplogo{background:#1b1d21;border:1px solid var(--line)}
