@@ -79,3 +79,11 @@ main{max-width:760px;margin:0 auto;padding:4px 16px calc(96px + env(safe-area-in
 .note{font-size:13px;color:var(--muted);padding:10px 2px}
 a.lnk{color:var(--acc);text-decoration:none}
 @media (min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+
+.brief{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+.wx{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.wx .e{font-size:26px}.wx b{font-size:26px;letter-spacing:-.02em}
+.ag{font-size:14.5px;padding:2px 0}
+.tips{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ask{display:flex;gap:8px;margin:10px 0 2px}.ask input{flex:1;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;font-size:16px;min-width:0}
+.sheet h4{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.note.err,.err{color:var(--acc)}

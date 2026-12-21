@@ -108,6 +108,7 @@
       const t = today(), done = new Set(((core && core.acts) || []).map((a) => (a.date || a.start || '').slice(0, 10)));
       const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
       ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
+      ext.runAll = all.filter((x) => x.date >= t);
     } catch (e) { ext.run = null; ext.runErr = e.message; }
     render();
   }
@@ -129,10 +130,76 @@
     render();
   }
 
+  /* ---------- agenda (ICS via eigen Supabase-functie) ---------- */
+  function parseIcs(txt, from, to) {
+    const out = [], un = txt.replace(/\r?\n[ \t]/g, '');
+    const blocks = un.split('BEGIN:VEVENT').slice(1).map((b) => b.split('END:VEVENT')[0]);
+    const prop = (b, k) => { const m = new RegExp('(?:^|\\n)' + k + '((?:;[^:\\n]*)?):(.*)', 'i').exec(b); return m ? { p: m[1] || '', v: m[2].trim() } : null; };
+    const unesc = (v) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
+    const parseDt = (x) => {
+      if (!x) return null; const v = x.v;
+      if (/VALUE=DATE/i.test(x.p) || /^\d{8}$/.test(v)) return { d: new Date(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8)), allDay: true };
+      const Y = +v.slice(0, 4), M = +v.slice(4, 6) - 1, D = +v.slice(6, 8), h = +v.slice(9, 11), mi = +v.slice(11, 13);
+      return { d: /Z$/.test(v) ? new Date(Date.UTC(Y, M, D, h, mi)) : new Date(Y, M, D, h, mi), allDay: false };
+    };
+    const DAYS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+    for (const b of blocks) {
+      const st = parseDt(prop(b, 'DTSTART')); if (!st) continue;
+      const en = parseDt(prop(b, 'DTEND'));
+      const dur = en ? en.d - st.d : (st.allDay ? 864e5 : 36e5);
+      const title = unesc((prop(b, 'SUMMARY') || { v: '(zonder titel)' }).v), loc = unesc((prop(b, 'LOCATION') || { v: '' }).v);
+      if (/STATUS:CANCELLED/i.test(b)) continue;
+      const ex = new Set(); (b.match(/\nEXDATE[^:\n]*:[^\n]+/gi) || []).forEach((l) => l.split(':')[1].split(',').forEach((v) => ex.add(v.trim().slice(0, 8))));
+      const push = (d) => { const e = new Date(d.getTime() + dur); if (e > from && d < to && !ex.has(ymd(d).replace(/-/g, ''))) out.push({ t: title, loc, d, e, allDay: st.allDay }); };
+      const rr = prop(b, 'RRULE');
+      if (!rr) { push(st.d); continue; }
+      const R = {}; rr.v.split(';').forEach((kv) => { const [k, v] = kv.split('='); R[k] = v; });
+      const iv = +(R.INTERVAL || 1), until = R.UNTIL ? parseDt({ p: '', v: R.UNTIL }).d : null, count = R.COUNT ? +R.COUNT : Infinity;
+      const byday = R.BYDAY ? R.BYDAY.split(',').map((x) => DAYS[x.slice(-2)]) : null;
+      let n = 0, cur = new Date(st.d), guard = 0;
+      while (guard++ < 2000 && n < count && cur < to && (!until || cur <= until)) {
+        if (R.FREQ === 'WEEKLY' && byday) {
+          const wk = new Date(cur); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+          for (let i = 0; i < 7; i++) { const d = new Date(wk); d.setDate(wk.getDate() + i); d.setHours(st.d.getHours(), st.d.getMinutes(), 0, 0); if (d < st.d || !byday.includes(d.getDay())) continue; if (until && d > until) break; if (n >= count) break; n++; push(d); }
+          cur.setDate(cur.getDate() + 7 * iv); cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() - ((cur.getDay() + 6) % 7), st.d.getHours(), st.d.getMinutes());
+          continue;
+        }
+        n++; push(new Date(cur));
+        if (R.FREQ === 'DAILY') cur.setDate(cur.getDate() + iv); else if (R.FREQ === 'WEEKLY') cur.setDate(cur.getDate() + 7 * iv); else if (R.FREQ === 'MONTHLY') cur.setMonth(cur.getMonth() + iv); else if (R.FREQ === 'YEARLY') cur.setFullYear(cur.getFullYear() + iv); else break;
+      }
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  const FN = () => URL_ + '/functions/v1/mijn';
+  async function loadAgenda() {
+    const ags = settings().agendas || [];
+    if (!ags.length) { ext.agenda = []; ext.agendaErr = ''; render(); return; }
+    const from = new Date(); from.setHours(0, 0, 0, 0); const to = new Date(from.getTime() + 21 * 864e5);
+    const all = [], errs = [];
+    await Promise.all(ags.map(async (a) => {
+      try {
+        await refresh();
+        const r = await fetch(FN() + '?a=ics&url=' + encodeURIComponent(a.url), { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } });
+        if (!r.ok) throw new Error((await r.text()).slice(0, 80) || r.status);
+        parseIcs(await r.text(), from, to).forEach((e) => all.push(Object.assign(e, { cal: a.naam || 'Agenda' })));
+      } catch (e) { errs.push((a.naam || 'agenda') + ': ' + e.message); }
+    }));
+    ext.agenda = all.sort((a, b) => a.d - b.d); ext.agendaErr = errs.join(' · '); render();
+  }
+  const WMO = (c) => c === 0 ? ['☀️', 'zonnig'] : c <= 2 ? ['🌤️', 'half bewolkt'] : c === 3 ? ['☁️', 'bewolkt'] : c <= 48 ? ['🌫️', 'mist'] : c <= 57 ? ['🌦️', 'motregen'] : c <= 67 ? ['🌧️', 'regen'] : c <= 77 ? ['🌨️', 'sneeuw'] : c <= 82 ? ['🌧️', 'buien'] : ['⛈️', 'onweer'];
+  async function loadWeather() {
+    const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
+    try {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=3`);
+      ext.weer = await r.json();
+    } catch (e) { ext.weer = null; }
+    render();
+  }
+
   /* ---------- weergave ---------- */
-  let view = localStorage.getItem('mijn:view') || 'vandaag';
-  const sub = { huis: 'keuze', lijsten: 'aankoop', room: '' };
-  const TITLES = { vandaag: 'Vandaag', huis: 'Huis', lijsten: 'Lijsten', docs: 'Documenten', meer: 'Meer' };
+  let view = localStorage.getItem('mijn:view') || 'vandaag'; if (!['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(view)) view = 'vandaag';
+  const sub = { huis: 'keuze', lijsten: 'herinnering', room: '' };
+  const TITLES = { vandaag: 'Vandaag', agenda: 'Agenda', huis: 'Huis', lijsten: 'Lijsten', meer: 'Meer' };
 
   function render() {
     if (!sess) return;
@@ -140,7 +207,7 @@
     $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
     $('#btnAdd').hidden = view === 'meer';
     const v = $('#view');
-    v.innerHTML = ({ vandaag: vVandaag, huis: vHuis, lijsten: vLijsten, docs: vDocs, meer: vMeer })[view]();
+    v.innerHTML = (({ vandaag: vVandaag, agenda: vAgenda, huis: vHuis, lijsten: vLijsten, meer: vMeer })[view] || vVandaag)();
     bindView(v);
   }
   const sec = (title, right) => `<div class="sec"><h2>${title}</h2>${right || ''}</div>`;
@@ -149,6 +216,8 @@
   function vVandaag() {
     const s = settings(), t = today(), h = new Date().getHours();
     let html = `<p class="muted" style="margin:0 0 4px">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>`;
+    html += briefing();
+    html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Claude… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
     // huis-countdown
     if (s.oplevering) {
       const d = days(t, s.oplevering);
@@ -186,6 +255,71 @@
     html += sec('Apps') + appsGrid();
     return html;
   }
+  function todayAgenda() {
+    const t = today(), tm = ymd(Date.now() + 864e5);
+    return (ext.agenda || []).filter((e) => ymd(e.d) === t || (e.allDay && e.d <= new Date() && e.e > new Date()));
+  }
+  function briefing() {
+    const W = ext.weer, tips = [], t = today();
+    let wx = '';
+    if (W && W.current) {
+      const [ic, txt] = WMO(W.current.weather_code), dl = W.daily;
+      wx = `<div class="wx"><span class="e">${ic}</span><b>${Math.round(W.current.temperature_2m)}°</b><span class="muted small">${txt} · ${Math.round(dl.temperature_2m_min[0])}–${Math.round(dl.temperature_2m_max[0])}° · regen ${dl.precipitation_probability_max[0]}%</span></div>`;
+      const R = ext.run;
+      if (R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(R.today.title.toLowerCase())} in een droog moment of neem een jack mee.`);
+      if (R && R.next && R.next.date === ymd(Date.now() + 864e5) && dl.precipitation_probability_max[1] >= 60) tips.push(`🌧️ Morgen ${dl.precipitation_probability_max[1]}% kans op regen bij je ${esc(R.next.title.toLowerCase())}.`);
+      if (dl.temperature_2m_min[1] <= 0) tips.push(`❄️ Morgen vriest het (${Math.round(dl.temperature_2m_min[1])}°): ruiten krabben, gladheid bij het hardlopen.`);
+    }
+    const ag = todayAgenda();
+    const ov = byKind('klus').filter((k) => !k.data.gedaan && k.data.datum && k.data.datum < t).length;
+    if (ov) tips.push(`⏰ ${ov} klusje${ov > 1 ? 's' : ''} over datum.`);
+    const her = byKind('herinnering').filter((x) => !x.data.gedaan && x.data.wanneer && ymd(x.data.wanneer) === t);
+    her.forEach((x) => tips.push(`🔔 ${new Date(x.data.wanneer).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} ${esc(x.data.titel)}`));
+    const agTxt = (settings().agendas || []).length ? (ag.length ? ag.slice(0, 4).map((e) => `<div class="ag">${e.allDay ? 'hele dag' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${esc(e.t)}</div>`).join('') + (ag.length > 4 ? `<div class="muted small">+${ag.length - 4} meer</div>` : '') : '<div class="muted small">Niets in je agenda vandaag.</div>') : `<div class="muted small" data-sheet="settings">📅 Koppel je agenda bij Meer → Instellingen.</div>`;
+    return `<div class="card pad brief">${wx}${agTxt}${tips.length ? '<div class="tips">' + tips.map((x) => `<div>${x}</div>`).join('') + '</div>' : ''}</div>`;
+  }
+  function askClaude(q) {
+    const R = ext.run, ag = todayAgenda(), W = ext.weer;
+    const ctx = [`Datum: ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`];
+    if (W && W.daily) ctx.push(`Weer vandaag: ${WMO(W.daily.weather_code[0])[1]}, ${Math.round(W.daily.temperature_2m_min[0])}–${Math.round(W.daily.temperature_2m_max[0])}°, regenkans ${W.daily.precipitation_probability_max[0]}%; morgen regenkans ${W.daily.precipitation_probability_max[1]}%.`);
+    if (ag.length) ctx.push('Agenda vandaag: ' + ag.map((e) => (e.allDay ? 'hele dag ' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ' ') + e.t).join('; ') + '.');
+    const week = (ext.agenda || []).filter((e) => e.d - new Date() < 7 * 864e5 && ymd(e.d) !== today()).slice(0, 15);
+    if (week.length) ctx.push('Agenda komende 7 dagen: ' + week.map((e) => e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric' }) + ' ' + (e.allDay ? '' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ' ') + e.t).join('; ') + '.');
+    if (R && R.today) ctx.push(`Training vandaag (NickelRun): ${R.today.title}${R.today.km ? ', ' + R.today.km + ' km' : ''}${R.doneToday ? ' (gedaan)' : ''}.`);
+    if (R && R.next) ctx.push(`Volgende training: ${R.next.title} op ${R.next.date}.`);
+    const open = byKind('klus').filter((k) => !k.data.gedaan).map((k) => k.data.titel + (k.data.datum ? ' (' + k.data.datum + ')' : ''));
+    if (open.length) ctx.push('Open klusjes: ' + open.slice(0, 12).join('; ') + '.');
+    const opt = byKind('optie').filter((o) => ['overwegen', 'aangevraagd'].includes(o.data.status)).map((o) => o.data.titel + (o.data.deadline ? ' (deadline ' + o.data.deadline + ')' : ''));
+    if (opt.length) ctx.push('Open kopersopties nieuwbouwhuis: ' + opt.join('; ') + '.');
+    const prompt = `${q}\n\n[Context uit mijn app Mijn]\n${ctx.join('\n')}`;
+    window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt.slice(0, 6000)), '_blank');
+  }
+
+  function vAgenda() {
+    const ags = settings().agendas || [];
+    let html = '';
+    if (!ags.length) html += `<div class="card pad" data-sheet="settings"><b>📅 Koppel je agenda</b><div class="muted small">Plak bij Meer → Instellingen de privé-link (iCal/ICS) van je iCloud-, Google- of Outlook-agenda. Tik hier.</div></div>`;
+    if (ext.agendaErr) html += `<p class="note err">${esc(ext.agendaErr)}</p>`;
+    const items = [];
+    (ext.agenda || []).forEach((e) => items.push({ d: e.d, allDay: e.allDay, ic: '📅', t: e.t, s: [e.cal, e.loc].filter(Boolean).join(' · ') }));
+    const R = ext.runAll || [];
+    R.forEach((w) => items.push({ d: new Date(w.date + 'T07:00'), allDay: true, ic: '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + 'NickelRun' }));
+    byKind('herinnering').filter((x) => !x.data.gedaan && x.data.wanneer).forEach((x) => items.push({ d: new Date(x.data.wanneer), ic: '🔔', t: x.data.titel, s: 'herinnering', id: x.id }));
+    byKind('klus').filter((x) => !x.data.gedaan && x.data.datum).forEach((x) => items.push({ d: new Date(x.data.datum + 'T08:00'), allDay: true, ic: '✅', t: x.data.titel, s: 'klusje', id: x.id }));
+    byKind('optie').filter((o) => o.data.deadline && ['overwegen', 'aangevraagd'].includes(o.data.status)).forEach((o) => items.push({ d: new Date(o.data.deadline + 'T08:00'), allDay: true, ic: '🏠', t: 'Deadline: ' + o.data.titel, s: 'kopersoptie', id: o.id }));
+    (ext.sport || []).forEach((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '🏆', e.t]; items.push({ d: e.d, allDay: e.allDay, ic: p[1], t: p[2], s: 'sport' }); });
+    const start = new Date(); start.setHours(0, 0, 0, 0); const end = new Date(start.getTime() + 14 * 864e5);
+    const vis = items.filter((x) => x.d >= start && x.d < end).sort((a, b) => a.d - b.d || (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0));
+    const byDay = {}; vis.forEach((x) => (byDay[ymd(x.d)] = byDay[ymd(x.d)] || []).push(x));
+    const days = Object.keys(byDay).sort();
+    if (!days.length) html += `<div class="card" style="margin-top:10px"><div class="empty">Niets gepland de komende twee weken.</div></div>`;
+    days.forEach((d) => {
+      html += sec(d === today() ? 'Vandaag' : d === ymd(Date.now() + 864e5) ? 'Morgen' : fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }));
+      html += `<div class="card">${byDay[d].map((x) => row({ id: x.id, ic: x.ic, t: x.t, s: x.s, r: x.allDay ? '' : x.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) })).join('')}</div>`;
+    });
+    return html;
+  }
+
   function appsGrid() {
     const s = settings();
     const apps = [['🏃', 'NickelRun', 'Training', 'https://run.celestintoebast.nl'], ['🏆', 'Sport', 'Agenda', 'https://sport.celestintoebast.nl'], ['📈', 'Cockpit', 'Werk · SEO', 'https://cockpit.celestintoebast.nl'], ['🏠', 'Thuis', 'Energie · lampen', C.thuisUrl]];
@@ -195,7 +329,8 @@
 
   function vHuis() {
     const s = settings(), k = sub.huis;
-    let html = `<div class="seg"><button data-sub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes per ruimte</button><button data-sub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button></div>`;
+    let html = `<div class="seg"><button data-sub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes</button><button data-sub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button><button data-sub="document" class="${k === 'document' ? 'on' : ''}">Documenten</button></div>`;
+    if (k === 'document') return html + vDocs();
     if (s.homedna) html += `<div class="note">Officiële stukken staan in <a class="lnk" href="${esc(s.homedna)}">HomeDNA ›</a></div>`;
     if (k === 'optie') {
       const op = byKind('optie');
@@ -222,7 +357,20 @@
 
   function vLijsten() {
     const k = sub.lijsten;
-    let html = `<div class="seg"><button data-sub="aankoop" class="${k === 'aankoop' ? 'on' : ''}">Aankopen</button><button data-sub="verhuizen" class="${k === 'verhuizen' ? 'on' : ''}">Verhuizen</button><button data-sub="klus" class="${k === 'klus' ? 'on' : ''}">Klusjes</button></div>`;
+    const segs = [['herinnering', 'Herinneringen'], ['klus', 'Klusjes'], ['notitie', 'Notities'], ['aankoop', 'Aankopen'], ['verhuizen', 'Verhuizen']];
+    let html = `<div class="chips">${segs.map(([v, l]) => `<button data-sub="${v}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (k === 'herinnering') {
+      const l = byKind('herinnering').slice().sort((a, b) => (a.data.gedaan - b.data.gedaan) || (a.data.wanneer || '9').localeCompare(b.data.wanneer || '9'));
+      const feed = settings().feedToken;
+      html += feed ? '' : `<div class="note">Tip: zet bij Meer → Instellingen de meldingen aan, dan krijg je deze herinneringen als melding op je iPhone.</div>`;
+      html += `<div class="card" style="margin-top:10px">${l.length ? l.map((x) => row({ id: x.id, check: !!x.data.gedaan, done: x.data.gedaan, t: x.data.titel, s: x.data.wanneer ? new Date(x.data.wanneer).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (new Date(x.data.wanneer) < new Date() && !x.data.gedaan ? ' · <span class="pill acc">verlopen</span>' : '') : '' })).join('') : '<div class="empty">Geen herinneringen. Tik op + om er een te maken.</div>'}</div>`;
+      return html;
+    }
+    if (k === 'notitie') {
+      const l = byKind('notitie').slice().sort((a, b) => (b.data.vast ? 1 : 0) - (a.data.vast ? 1 : 0) || (b.updated_at || '').localeCompare(a.updated_at || ''));
+      html += `<div class="card" style="margin-top:10px">${l.length ? l.map((x) => row({ id: x.id, ic: x.data.vast ? '📌' : '📝', t: x.data.titel, s: esc((x.data.tekst || '').slice(0, 90)) })).join('') : '<div class="empty">Snel iets vastleggen: ideeën, nummers, maten, lijstjes. Tik op +.</div>'}</div>`;
+      return html;
+    }
     if (k === 'klus') {
       const l = byKind('klus').slice().sort((a, b) => (a.data.gedaan - b.data.gedaan) || (a.data.datum || '9').localeCompare(b.data.datum || '9'));
       html += `<div class="card" style="margin-top:10px">${l.length ? l.map((x) => row({ id: x.id, check: !!x.data.gedaan, done: x.data.gedaan, t: x.data.titel, s: x.data.datum ? rel(x.data.datum) : '' })).join('') : '<div class="empty">Geen klusjes.</div>'}</div>`;
@@ -254,7 +402,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Huis & budget', s: 'Opleverdatum, HomeDNA-link, inrichtingsbudget', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 4 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 5 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -263,6 +411,8 @@
     optie: { title: 'Kopersoptie / meerwerk', fields: [['titel', 'Optie', 'text', 'bv. Extra wandcontactdozen zolder'], ['ruimte', 'Ruimte', ROOMS], ['prijs', 'Prijs (€)', 'number'], ['deadline', 'Deadline beslissen', 'date'], ['status', 'Status', OPTIE_ST], ['notitie', 'Notitie', 'area']] },
     aankoop: { title: 'Aankoop', fields: [['titel', 'Wat', 'text', 'bv. Bank woonkamer'], ['lijst', 'Lijst', ['aankoop', 'verhuizen']], ['ruimte', 'Ruimte', [''].concat(ROOMS)], ['budget', 'Budget (€)', 'number'], ['betaald', 'Betaald (€)', 'number'], ['wanneer', 'Wanneer', 'date'], ['link', 'Link', 'url'], ['gedaan', 'Gekocht / geregeld', 'check']] },
     klus: { title: 'Klusje', fields: [['titel', 'Wat', 'text', 'bv. Bouwbegeleider mailen over loze leidingen'], ['datum', 'Wanneer', 'date'], ['gedaan', 'Gedaan', 'check']] },
+    herinnering: { title: 'Herinnering', fields: [['titel', 'Waaraan', 'text', 'bv. Bouwbegeleider bellen'], ['wanneer', 'Wanneer', 'datetime-local'], ['notitie', 'Notitie', 'area'], ['gedaan', 'Gedaan', 'check']] },
+    notitie: { title: 'Notitie', fields: [['titel', 'Titel', 'text', 'bv. Maten slaapkamer'], ['tekst', 'Tekst', 'area'], ['vast', 'Bovenaan vastzetten', 'check']] },
     document: { title: 'Document', fields: [['titel', 'Naam', 'text', 'bv. Plattegrond begane grond'], ['type', 'Soort', DOC_TYPES], ['ruimte', 'Ruimte', [''].concat(ROOMS)], ['garantieTot', 'Garantie t/m (optioneel)', 'date'], ['url', 'Of een link (bv. HomeDNA)', 'url'], ['notitie', 'Notitie', 'area']] },
   };
   function field([k, label, type, ph], val) {
@@ -270,7 +420,9 @@
     if (Array.isArray(type)) return `<label class="f"><span>${label}</span><select name="${k}">${type.map((o) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o || '—')}</option>`).join('')}</select></label>`;
     if (type === 'area') return `<label class="f"><span>${label}</span><textarea name="${k}">${esc(v)}</textarea></label>`;
     if (type === 'check') return `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="${k}" ${v ? 'checked' : ''} style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">${label}</span></label>`;
-    return `<label class="f"><span>${label}</span><input name="${k}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="0.01"' : ''} value="${esc(v)}" placeholder="${esc(ph || '')}" ${k === 'titel' ? 'required' : ''}></label>`;
+    let vv = v;
+    if (type === 'datetime-local' && v) { const d = new Date(v); vv = ymd(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    return `<label class="f"><span>${label}</span><input name="${k}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="0.01"' : ''} value="${esc(vv)}" placeholder="${esc(ph || '')}" ${k === 'titel' ? 'required' : ''}></label>`;
   }
   function openSheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').hidden = false; $('#sheetBg').hidden = false; }
   function closeSheet() { $('#sheet').hidden = true; $('#sheetBg').hidden = true; }
@@ -286,7 +438,7 @@
     $('#frm').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target), data = Object.assign({}, item ? item.data : {});
-      sc.fields.forEach(([k, , t]) => { if (t === 'check') data[k] = fd.get(k) === 'on'; else if (t === 'number') data[k] = fd.get(k) === '' ? null : Number(String(fd.get(k)).replace(',', '.')); else data[k] = String(fd.get(k) || '').trim(); });
+      sc.fields.forEach(([k, , t]) => { if (t === 'check') data[k] = fd.get(k) === 'on'; else if (t === 'number') data[k] = fd.get(k) === '' ? null : Number(String(fd.get(k)).replace(',', '.')); else if (t === 'datetime-local') data[k] = fd.get(k) ? new Date(fd.get(k)).toISOString() : ''; else data[k] = String(fd.get(k) || '').trim(); });
       const btn = e.target.querySelector('.btn.primary'); btn.disabled = true; btn.textContent = 'Opslaan…';
       try {
         const f = fd.get('file');
@@ -299,16 +451,42 @@
   }
   function editSettings() {
     const s = settings(), it = byKind('instelling')[0];
-    openSheet(`<h3>Huis & budget</h3><form id="frm"><label class="f"><span>(Verwachte) opleverdatum</span><input type="date" name="oplevering" value="${esc(s.oplevering || '')}"></label><label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="opleveringOnzeker" ${s.opleveringOnzeker !== false ? 'checked' : ''} style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Datum is nog een verwachting</span></label><label class="f"><span>HomeDNA-link (web of app)</span><input type="url" name="homedna" value="${esc(s.homedna || '')}" placeholder="https://…"></label><label class="f"><span>Totaalbudget inrichting (€)</span><input type="number" inputmode="decimal" name="budget" value="${esc(s.budget || '')}"></label><div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
+    const agTxt = (s.agendas || []).map((x) => (x.naam || 'Agenda') + ' | ' + x.url).join('\n');
+    const feedUrl = s.feedToken ? (URL_ + '/functions/v1/mijn?a=feed&t=' + s.feedToken).replace(/^https:/, 'webcal:') : '';
+    openSheet(`<h3>Instellingen</h3><form id="frm">
+      <h4>Agenda</h4>
+      <label class="f"><span>Agenda-links, één per regel: naam | privé iCal-link</span><textarea name="agendas" placeholder="Privé | webcal://p123-caldav.icloud.com/published/2/…">${esc(agTxt)}</textarea></label>
+      <p class="note">iCloud: Agenda-app op de Mac → rechtsklik agenda → Deel → Openbare agenda → kopieer link. Google: Instellingen → agenda → "Geheim adres in iCal-indeling". Outlook: Agenda delen → ICS publiceren.</p>
+      <h4>Meldingen op je iPhone</h4>
+      ${s.feedToken ? `<p class="note">Abonneer je iPhone op deze privé-agenda; herinneringen, klusjes, deadlines en garanties komen er met melding in.</p><div class="acts"><a class="btn primary" href="${esc(feedUrl)}">Abonneren op iPhone</a><button type="button" class="btn" id="copyFeed">Kopieer link</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetFeed" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe link maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeFeed" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Meldingen aanzetten (maakt een privé agenda-link)</span></label>`}
+      <h4>Huis</h4>
+      <label class="f"><span>(Verwachte) opleverdatum</span><input type="date" name="oplevering" value="${esc(s.oplevering || '')}"></label>
+      <label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="opleveringOnzeker" ${s.opleveringOnzeker !== false ? 'checked' : ''} style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Datum is nog een verwachting</span></label>
+      <label class="f"><span>HomeDNA-link (web of app)</span><input type="url" name="homedna" value="${esc(s.homedna || '')}" placeholder="https://…"></label>
+      <label class="f"><span>Totaalbudget inrichting (€)</span><input type="number" inputmode="decimal" name="budget" value="${esc(s.budget || '')}"></label>
+      <h4>Weer</h4>
+      <div class="f2"><label class="f"><span>Breedtegraad</span><input name="lat" inputmode="decimal" value="${esc(s.lat || 52.4767)}"></label><label class="f"><span>Lengtegraad</span><input name="lon" inputmode="decimal" value="${esc(s.lon || 6.0614)}"></label></div>
+      <p class="note">Standaard Hattemerbroek. Na de verhuizing: Wezep is ongeveer 52.46 / 6.00.</p>
+      <div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
+    const cf = $('#copyFeed'); if (cf) cf.onclick = async () => { try { await navigator.clipboard.writeText(feedUrl.replace(/^webcal:/, 'https:')); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', feedUrl); } };
     $('#frm').onsubmit = async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
-      const data = { oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null };
-      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); } catch (err) { toast(err.message); }
+      const agendas = String(fd.get('agendas') || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf('|'); return i > -1 ? { naam: l.slice(0, i).trim(), url: l.slice(i + 1).trim() } : { naam: 'Agenda', url: l }; }).filter((x) => /^(https?|webcal):\/\//i.test(x.url));
+      const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+      let feedToken = s.feedToken || '';
+      if (fd.get('makeFeed') === 'on' || fd.get('resetFeed') === 'on') feedToken = rnd();
+      const data = Object.assign({}, s, { agendas, feedToken, oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
+      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if (feedToken && feedToken !== s.feedToken) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
     };
+  }
+  function quickAdd() {
+    openSheet(`<h3>Snel toevoegen</h3><div class="card">${row({ ic: '🔔', t: 'Herinnering', s: 'met melding op je iPhone', href: '#add:herinnering' })}${row({ ic: '✅', t: 'Klusje', s: 'iets om te doen', href: '#add:klus' })}${row({ ic: '📝', t: 'Notitie', s: 'idee, maat, lijstje', href: '#add:notitie' })}${row({ ic: '🏠', t: 'Keuze voor het huis', href: '#add:keuze' })}${row({ ic: '🛒', t: 'Aankoop', href: '#add:aankoop' })}</div>`);
+    $$('[data-href]', $('#sheet')).forEach((el) => el.onclick = () => { const k = el.dataset.href.slice(5); closeSheet(); setTimeout(() => editItem(k, null, k === 'aankoop' ? { lijst: 'aankoop' } : null), 50); });
   }
 
   function bindView(v) {
     $$('[data-sub]', v).forEach((b) => b.onclick = () => { sub[view] = b.dataset.sub; render(); });
+    const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) askClaude(q); };
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
     $$('[data-go]', v).forEach((b) => b.onclick = () => go(b.dataset.go));
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
@@ -326,7 +504,9 @@
   function go(v) { view = v; localStorage.setItem('mijn:view', v); window.scrollTo(0, 0); render(); }
   $$('#tabbar button').forEach((b) => b.onclick = () => go(b.dataset.v));
   $('#btnAdd').onclick = () => {
-    if (view === 'huis') editItem(sub.huis); else if (view === 'lijsten') editItem(sub.lijsten === 'klus' ? 'klus' : 'aankoop', null, { lijst: sub.lijsten === 'verhuizen' ? 'verhuizen' : 'aankoop' }); else if (view === 'docs') editItem('document'); else editItem('klus');
+    if (view === 'huis') editItem(sub.huis);
+    else if (view === 'lijsten') { const k = sub.lijsten; if (k === 'aankoop' || k === 'verhuizen') editItem('aankoop', null, { lijst: k }); else editItem(k); }
+    else quickAdd();
   };
   $('#btnGoogle').onclick = login;
 
@@ -334,7 +514,7 @@
   async function start() {
     $('#login').hidden = true; $('#shell').hidden = false;
     try { await loadAll(); } catch (e) { toast(e.message); }
-    loadRun(); loadSport();
+    loadRun(); loadSport(); loadWeather(); loadAgenda();
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
