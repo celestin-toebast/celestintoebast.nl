@@ -612,7 +612,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 26 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 27 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -702,6 +702,7 @@
       <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
       <h4>Siri: "Zet in Stip"</h4>
       ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
+      <h4>Meldingen</h4><p class="note">Elke ochtend om 07:00 je dag, op zondag om 19:00 je weekoverzicht, en overdag een seintje als je veel zonnestroom teruglevert (vanaf 1,5 kW, max. 1× per dag). Probeer ze hier uit.</p><div class="acts"><button type="button" class="btn" data-test="ochtend">Ochtend</button><button type="button" class="btn" data-test="week">Week</button><button type="button" class="btn" data-test="zon">Zon</button></div>
       <h4>Widget op je beginscherm</h4>
       ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
       <h4>Weer</h4>
@@ -710,6 +711,7 @@
       <div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
     const cs = $('#copySnel'); if (cs) cs.onclick = async () => { try { await navigator.clipboard.writeText(s.snelToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.snelToken); } };
     const hs = $('#hulpSnel'); if (hs) hs.onclick = siriUitleg;
+    $$('[data-test]', $('#sheet')).forEach((bt) => bt.onclick = async () => { bt.disabled = true; try { const r = await fetch(FN() + '?a=' + bt.dataset.test + '&test=1', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } }); toast(r.ok ? 'Verstuurd, kijk op je iPhone' : 'Lukt niet (' + r.status + ')'); } catch (e) { toast('Geen verbinding'); } bt.disabled = false; });
     const cw = $('#copyWidget'); if (cw) cw.onclick = async () => { try { await navigator.clipboard.writeText(s.widgetToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.widgetToken); } };
     const hw = $('#hulpWidget'); if (hw) hw.onclick = widgetUitleg;
     const cf = $('#copyFeed'); if (cf) cf.onclick = async () => { try { await navigator.clipboard.writeText(feedUrl.replace(/^webcal:/, 'https:')); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', feedUrl); } };

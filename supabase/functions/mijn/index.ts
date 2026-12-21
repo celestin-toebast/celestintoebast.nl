@@ -390,7 +390,7 @@ async function stuurWeek(userId: string, forceer: boolean) {
   const { titel, tekst, s } = await weekTekst(userId); const datum = amsDatum();
   if (!forceer && s.weekGestuurd === datum) return { overgeslagen: true };
   await dienst("notify", "mobile_app_iphone_van_celestin", { title: titel, message: tekst, data: { url: "https://celestintoebast.nl/", group: "stip-week" } });
-  await zetInstelling(userId, { weekGestuurd: datum });
+  if (!forceer) await zetInstelling(userId, { weekGestuurd: datum });
   return { verstuurd: true, tekst };
 }
 const ZON_W = 1500; // zoveel watt teruglevering of meer
@@ -405,8 +405,9 @@ async function zonCheck(userId: string, forceer: boolean) {
   // twee metingen op rij (15 min) boven de grens voorkomt een seintje bij één zonnige minuut
   if (!forceer && !s.zonSinds) { await zetInstelling(userId, { zonSinds: Date.now() }); return { eersteMeting: terug }; }
   const kw = (terug / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 });
-  await dienst("notify", "mobile_app_iphone_van_celestin", { title: "☀️ Zon over", message: `Je levert nu ${kw} kW terug. Goed moment voor de wasmachine, vaatwasser of het opladen.`, data: { url: "https://celestintoebast.nl/", group: "stip-zon" } });
-  await zetInstelling(userId, { zonGestuurd: datum, zonSinds: null });
+  const bericht = terug >= ZON_W ? `Je levert nu ${kw} kW terug. Goed moment voor de wasmachine, vaatwasser of het opladen.` : `Test: zo ziet het seintje eruit. Nu ${terug > 0 ? kw + " kW terug" : "geen teruglevering"}; het echte seintje komt vanaf 1,5 kW.`;
+  await dienst("notify", "mobile_app_iphone_van_celestin", { title: "☀️ Zon over", message: bericht, data: { url: "https://celestintoebast.nl/", group: "stip-zon" } });
+  if (!forceer) await zetInstelling(userId, { zonGestuurd: datum, zonSinds: null });
   return { verstuurd: true, terug };
 }
 async function settingsFor(userId: string) {

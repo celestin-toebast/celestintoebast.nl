@@ -61,6 +61,35 @@ function tegel(rij, b, h, t) {
 }
 
 const d = await laad();
+
+// ---- Vergrendelscherm (klein, één kleur) ----
+if (fam.startsWith("accessory")) {
+  const v = new ListWidget(); v.url = "https://celestintoebast.nl";
+  v.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  const wr = d.weer, tr = d.training, th = d.thuis, ag = d.agenda || [];
+  const wit = Color.white(), half = new Color("#ffffff", 0.7);
+  const loop = tr ? (tr.vandaag ? (tr.beste ? "Lopen " + tr.beste : "Training vandaag") : dag(tr.datum) + " " + tr.naam) : "Rustdag";
+  if (fam === "accessoryInline") {
+    tekst(v, d.fout ? "Stip" : `${loop}${wr ? " · " + wr.temp + "°" : ""}`, 13, wit, "vet");
+  } else if (fam === "accessoryCircular") {
+    v.addAccessoryWidgetBackground = true;
+    const c = v.addStack(); c.layoutVertically(); c.centerAlignContent();
+    const r1 = c.addStack(); r1.addSpacer(); icoon(r1, wr ? weerIcoon(wr.tekst) : "cloud", 14, wit); r1.addSpacer();
+    const r2 = c.addStack(); r2.addSpacer(); tekst(r2, wr ? wr.temp + "°" : "–", 18, wit, "groot"); r2.addSpacer();
+  } else {
+    if (d.fout) { tekst(v, "Stip: " + d.fout, 13, wit, null, 3); }
+    else {
+      const rij = (ic, t, kleur, gew) => { const r = v.addStack(); r.centerAlignContent(); icoon(r, ic, 12, kleur); r.addSpacer(5); tekst(r, t, 14, kleur, gew); r.addSpacer(); };
+      rij("figure.run", loop, wit, "vet");
+      if (wr) rij(weerIcoon(wr.tekst), `${wr.temp}° · ${wr.regen}% regen`, half);
+      if (ag.length) rij("calendar", `${ag[0].tijd} ${ag[0].t}`, half);
+      else if (th) rij(th.lampenAan ? "lightbulb.fill" : "lightbulb", th.lampenAan ? th.lampenAan + (th.lampenAan > 1 ? " lampen aan" : " lamp aan") : "Lampen uit", half);
+    }
+  }
+  if (config.runsInAccessoryWidget || config.runsInWidget) Script.setWidget(v); else await v.presentAccessoryRectangular();
+  Script.complete();
+} else {
+
 const w = new ListWidget();
 w.backgroundColor = achter;
 w.setPadding(PAD, PAD, PAD, PAD);
@@ -121,3 +150,4 @@ if (d.fout) {
 
 if (config.runsInWidget) Script.setWidget(w); else await (fam === "large" ? w.presentLarge() : fam === "small" ? w.presentSmall() : w.presentMedium());
 Script.complete();
+}
