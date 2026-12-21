@@ -3,39 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Célestin Toebast · apps</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#1f2328">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
-<style>
-:root{--ink:#1f2328;--muted:#646b73;--line:#e6e8eb;--red:#d81f26}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;font:16px/1.5 Montserrat,system-ui,sans-serif;background:#f5f6f7;color:var(--ink)}
-header{background:var(--ink);color:#fff;padding:calc(48px + env(safe-area-inset-top)) 20px 40px}
-.w{max-width:760px;margin:0 auto}
-h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em}h1 b{color:var(--red)}
-header p{margin:6px 0 0;color:#c4c8cc}
-main{padding:24px 16px 48px}
-.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-a.app{display:block;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-decoration:none;color:inherit;transition:transform .12s,border-color .12s}
-a.app:hover{transform:translateY(-2px);border-color:var(--ink)}
-.ic{font-size:28px}
-.app h2{margin:8px 0 2px;font-size:18px}
-.app p{margin:0;font-size:14px;color:var(--muted)}
-.app .u{display:block;margin-top:10px;font-size:12px;font-weight:700;color:var(--red)}
-.app.soon{opacity:.55;pointer-events:none}
-</style>
+<title>Mijn</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mijn">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><div class="w"><h1>celestin<b>toebast</b>.nl</h1><p>Mijn eigen apps op één plek.</p></div></header>
-<main class="w">
- <div class="apps">
-  <a class="app" href="https://run.celestintoebast.nl"><div class="ic">🏃</div><h2>NickelRun</h2><p>Trainingsschema's, Garmin-koppeling en voortgang.</p><span class="u">run.celestintoebast.nl</span></a>
-  <a class="app" href="https://sport.celestintoebast.nl"><div class="ic">🏆</div><h2>Sportagenda</h2><p>F1, MotoGP, Feyenoord, voetbal, wielrennen en mijn wedstrijden in je agenda.</p><span class="u">sport.celestintoebast.nl</span></a>
-  <a class="app" href="https://cockpit.celestintoebast.nl"><div class="ic">📈</div><h2>Cockpit</h2><p>Search Console en wijzigingen van hovbv.nl en knikmopsen.nl.</p><span class="u">cockpit.celestintoebast.nl</span></a>
-  <a class="app soon" href="https://home.celestintoebast.nl"><div class="ic">🏠</div><h2>Thuis</h2><p>Dashboard voor het slimme huis. Binnenkort.</p><span class="u">home.celestintoebast.nl</span></a>
- </div>
-</main>
+<div id="login" class="login" hidden>
+  <div class="logo">M</div>
+  <h1>Mijn</h1>
+  <p class="muted">Je persoonlijke startpunt: vandaag, je huis en je apps.</p>
+  <button class="btn primary big" id="btnGoogle">Inloggen met Google</button>
+  <p class="muted small" id="loginMsg"></p>
+</div>
+
+<div id="shell" hidden>
+  <header class="top">
+    <h1 id="title">Vandaag</h1>
+    <button class="icon-btn" id="btnAdd" aria-label="Toevoegen">+</button>
+  </header>
+  <main id="view"></main>
+  <nav class="tabbar" id="tabbar">
+    <button data-v="vandaag"><span>☀︎</span>Vandaag</button>
+    <button data-v="huis"><span>⌂</span>Huis</button>
+    <button data-v="lijsten"><span>☰</span>Lijsten</button>
+    <button data-v="docs"><span>▤</span>Documenten</button>
+    <button data-v="meer"><span>⋯</span>Meer</button>
+  </nav>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden></div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
