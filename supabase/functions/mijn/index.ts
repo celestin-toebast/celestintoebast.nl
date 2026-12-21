@@ -410,6 +410,55 @@ async function zonCheck(userId: string, forceer: boolean) {
   if (!forceer) await zetInstelling(userId, { zonGestuurd: datum, zonSinds: null });
   return { verstuurd: true, terug };
 }
+// ---- Sport-seintjes: een uur voor Feyenoord, F1 en MotoGP ----
+const SPORT_FEED = "https://raw.githubusercontent.com/celestin-toebast/sportagenda/main/feeds/alles.ics";
+async function sportCheck(userId: string, forceer: boolean) {
+  const s = await settingsFor(userId);
+  const txt = await (await fetch(SPORT_FEED, { signal: AbortSignal.timeout(8000) })).text();
+  const nu = Date.now(), gemeld: string[] = Array.isArray(s.sportGemeld) ? s.sportGemeld : [];
+  const ev = txt.split("BEGIN:VEVENT").slice(1).map((b) => {
+    const g = (k: string) => (b.match(new RegExp("^" + k + "[^:\\r\\n]*:(.*)$", "m")) || [])[1]?.trim() || "";
+    const st = g("DTSTART"); const m = st.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    return { uid: g("UID"), t: g("SUMMARY").replace(/\\,/g, ",").replace(/\\;/g, ";"), ms: m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : 0 };
+  }).filter((e) => e.ms && /^(⚽(?!⭐)|🏎|🏍)/u.test(e.t) && !/kwalificatie|training/i.test(e.t));
+  const binnenkort = ev.filter((e) => forceer ? e.ms > nu : e.ms - nu > 40 * 60e3 && e.ms - nu <= 75 * 60e3 && !gemeld.includes(e.uid)).sort((a, b) => a.ms - b.ms);
+  const doel = forceer ? binnenkort.slice(0, 1) : binnenkort;
+  for (const e of doel) {
+    const tijd = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit", ...(forceer ? { weekday: "short", day: "numeric", month: "short" } : {}) }).format(new Date(e.ms));
+    await dienst("notify", "mobile_app_iphone_van_celestin", { title: forceer ? "Test: zo ziet je sport-seintje eruit" : "Begint over een uur", message: `${e.t} · ${tijd}`, data: { url: "https://sport.celestintoebast.nl/", group: "stip-sport" } });
+  }
+  if (!forceer && doel.length) await zetInstelling(userId, { sportGemeld: [...gemeld, ...doel.map((e) => e.uid)].slice(-40) });
+  return { gemeld: doel.map((e) => e.t) };
+}
+// ---- Welterusten (Siri): jouw kamer uit + wat er morgen is ----
+async function welterusten(userId: string) {
+  const s = await settingsFor(userId), morgen = plusDag(amsDatum(), 1), zinnen: string[] = ["Welterusten Célestin."];
+  try {
+    const t: any = await thuis(true);
+    const kamer = (t.ruimtes || []).find((r: any) => /celestin/i.test(r.naam));
+    const aan = (kamer?.items || []).filter((i: any) => i.aan && i.lamp);
+    for (const i of aan) await dienst(i.id.split(".")[0], "turn_off", { entity_id: i.id });
+    zinnen.push(aan.length ? "Je kamerlampen zijn uit." : "Je kamer was al donker.");
+    const rest = (t.lampen || []).filter((l: any) => l.aan && l.lamp && !aan.some((a: any) => a.id === l.id)).length;
+    if (rest) zinnen.push(`Er branden nog ${rest} ${rest === 1 ? "lamp" : "lampen"} in huis.`);
+  } catch { zinnen.push("Ik kon de lampen niet bereiken."); }
+  try {
+    const w: any = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.4767}&longitude=${s.lon || 6.0614}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json();
+    if (w?.daily) zinnen.push(`Morgen ${(WMO[w.daily.weather_code[1]] || "wisselend").toLowerCase()}, ${Math.round(w.daily.temperature_2m_min[1])} tot ${Math.round(w.daily.temperature_2m_max[1])} graden, ${w.daily.precipitation_probability_max[1]} procent kans op regen.`);
+  } catch { /* */ }
+  try {
+    const items: { tijd: string; t: string }[] = [];
+    for (const a of (s.agendas || []) as any[]) { const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(8000) }); if (r.ok) items.push(...icsVandaag(await r.text(), morgen)); }
+    items.sort((a, b) => a.tijd.localeCompare(b.tijd));
+    zinnen.push(items.length ? "In je agenda: " + items.slice(0, 3).map((x) => (x.tijd === "hele dag" ? "" : "om " + x.tijd + " ") + x.t).join(", ") + "." : "Je agenda is morgen leeg.");
+  } catch { /* */ }
+  try {
+    const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "herinnering");
+    const her = (data || []).map((x: any) => x.data).filter((d: any) => !d.gedaan && d.wanneer && amsDatum(new Date(d.wanneer)) === morgen);
+    if (her.length) zinnen.push("Niet vergeten: " + her.map((d: any) => d.titel).join(", ") + ".");
+  } catch { /* */ }
+  return zinnen.join(" ");
+}
 async function settingsFor(userId: string) {
   const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "instelling").limit(1);
   return (data && data[0] && data[0].data) || {};
@@ -450,6 +499,28 @@ Deno.serve(async (req) => {
       const id = await ownerId(); if (!id) return new Response("geen eigenaar", { status: 404, headers: h });
       const uit = q.get("a") === "week" ? await stuurWeek(id, forceer) : await zonCheck(id, forceer);
       return new Response(JSON.stringify(uit), { headers: { ...h, "Content-Type": "application/json" } });
+    }
+    if (q.get("a") === "sport") {
+      let forceer = false;
+      if (q.get("test") === "1") {
+        const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+        const { data: u } = await admin.auth.getUser(jwt);
+        if ((u?.user?.email || "").toLowerCase() !== OWNER) return new Response("geen toegang", { status: 403, headers: h });
+        forceer = true;
+      }
+      if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant niet ingesteld", { status: 503, headers: h });
+      const id = await ownerId(); if (!id) return new Response("geen eigenaar", { status: 404, headers: h });
+      return new Response(JSON.stringify(await sportCheck(id, forceer)), { headers: { ...h, "Content-Type": "application/json" } });
+    }
+    if (q.get("a") === "nacht") {
+      // Siri "welterusten": GET ?a=nacht&t=SLEUTEL (dezelfde sleutel als Zet in Stip). Geeft gesproken tekst terug.
+      const t = String(q.get("t") || "").replace(/[^0-9a-f]/gi, "");
+      const tp = { "Content-Type": "text/plain; charset=utf-8" };
+      if (t.length < 32) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
+      const { data: own } = await zoekToken("snelToken", t);
+      if (!own?.[0]) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
+      if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant is niet ingesteld.", { status: 503, headers: tp });
+      return new Response(await welterusten(own[0].user_id), { headers: tp });
     }
     if (q.get("a") === "diag") {
       const { data, error } = await admin.from("mijn_items").select("id").eq("kind", "instelling");

@@ -113,6 +113,11 @@
       const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
       ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
       ext.runAll = all.filter((x) => x.date >= t);
+      // CPC-voorspeller: Riegel (T2 = T1 · (D2/D1)^1.06) op je snelste loop van ≥ 5 km uit de laatste 8 weken
+      const grens = Date.now() - 56 * 864e5, HM = 21097.5;
+      const lopen = ((core && core.acts) || []).map((a) => { const st = Number(a.start); const ms = st < 1e12 ? st * 1000 : st; return { ms, dist: Number(a.dist), dur: Number(a.dur || a.elapsed) }; }).filter((a) => a.ms >= grens && a.dist >= 5000 && a.dur > 0);
+      const voorsp = lopen.map((a) => Object.assign(a, { hm: a.dur * Math.pow(HM / a.dist, 1.06) })).sort((x, y) => x.hm - y.hm)[0];
+      ext.cpc = { voorsp: voorsp || null, aantal: lopen.length };
     } catch (e) { ext.run = null; ext.runErr = e.message; }
     render();
   }
@@ -428,6 +433,19 @@
       const B = doel ? besteLoopUur(doel.date) : null;
       const bRow = B ? row({ ic: B.kans >= 60 ? '☔️' : '🌤️', t: 'Beste moment ' + (doel === w ? 'vandaag' : rel(doel.date)) + ': ' + String(B.uur).padStart(2, '0') + ':00', s: `${B.kans}% kans op regen · ${Math.round(B.temp)}° · wind ${Math.round(B.wind)} km/u${B.vak ? ' · vakantie' : ''}` }) : '';
       html += `<div class="card">${bRow}${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
+    // CPC-voorspeller
+    {
+      const CPC = '2027-03-14', DOEL = 6540, nog = days(t, CPC), cp = ext.cpc;
+      if (nog >= 0) {
+        const tijd = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
+        const tempo = (sec) => { const m = Math.floor(sec / 60), x = Math.round(sec % 60); return m + ':' + String(x).padStart(2, '0'); };
+        const v = cp && cp.voorsp, verschil = v ? v.hm - DOEL : null;
+        const status = !v ? 'Loop eerst een keer 5 km of meer' : verschil <= 0 ? 'Op schema voor sub 1:50' : Math.round(verschil / 60) + ' min boven je doel';
+        html += `<div class="card pad cpc"><div class="cpc-top"><div><div class="cpc-l">CPC Den Haag · 14 maart</div><div class="cpc-v">${v ? tijd(v.hm) : '–'}</div><div class="cpc-s">voorspelde eindtijd · doel 1:49:00</div></div><div class="cpc-d"><b>${nog}</b><span>dagen</span></div></div>
+          <div class="cpc-bar"><i style="width:${v ? Math.max(4, Math.min(100, DOEL / v.hm * 100)).toFixed(1) : 0}%"></i></div>
+          <div class="cpc-f"><span class="${v && verschil <= 0 ? 'ok' : ''}">${status}</span><span>${v ? tempo(v.hm / 21.0975) + ' → 5:10 /km' : ''}</span></div></div>`;
+      }
+    }
     }
 
     // te doen
@@ -612,7 +630,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 28 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 30 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -701,8 +719,8 @@
       <div class="f2"><label class="f"><span>Vakantie van</span><input type="date" name="vakantieVan" value="${esc(vakantie().van)}"></label><label class="f"><span>t/m</span><input type="date" name="vakantieTot" value="${esc(vakantie().tot)}"></label></div>
       <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
       <h4>Siri: "Zet in Stip"</h4>
-      ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
-      <h4>Meldingen</h4><p class="note">Elke ochtend om 07:00 je dag, op zondag om 19:00 je weekoverzicht, en overdag een seintje als je veel zonnestroom teruglevert (vanaf 1,5 kW, max. 1× per dag). Probeer ze hier uit.</p><div class="acts"><button type="button" class="btn" data-test="ochtend">Ochtend</button><button type="button" class="btn" data-test="week">Week</button><button type="button" class="btn" data-test="zon">Zon</button></div>
+      ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><p class="note" style="margin-top:12px"><b>"Hé Siri, welterusten":</b> jouw kamerlampen uit en Siri vertelt wat er morgen is. Opdracht met 2 acties: <b>Haal inhoud van URL op</b> (plak deze link) en <b>Spreek tekst uit</b>.</p><div class="acts"><button type="button" class="btn" id="cpNacht">Kopieer welterusten-link</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
+      <h4>Meldingen</h4><p class="note">Elke ochtend om 07:00 je dag, op zondag om 19:00 je weekoverzicht, overdag een seintje als je veel zonnestroom teruglevert (vanaf 1,5 kW, max. 1× per dag), en een uur voor Feyenoord, F1 en MotoGP. Probeer ze hier uit.</p><div class="acts"><button type="button" class="btn" data-test="ochtend">Ochtend</button><button type="button" class="btn" data-test="week">Week</button><button type="button" class="btn" data-test="zon">Zon</button><button type="button" class="btn" data-test="sport">Sport</button></div>
       <h4>Widget op je beginscherm</h4>
       ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
       <h4>Weer</h4>
@@ -712,6 +730,7 @@
     const cs = $('#copySnel'); if (cs) cs.onclick = async () => { try { await navigator.clipboard.writeText(s.snelToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.snelToken); } };
     const hs = $('#hulpSnel'); if (hs) hs.onclick = siriUitleg;
     $$('[data-test]', $('#sheet')).forEach((bt) => bt.onclick = async () => { bt.disabled = true; try { const r = await fetch(FN() + '?a=' + bt.dataset.test + '&test=1', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } }); toast(r.ok ? 'Verstuurd, kijk op je iPhone' : 'Lukt niet (' + r.status + ')'); } catch (e) { toast('Geen verbinding'); } bt.disabled = false; });
+    const cn = $('#cpNacht'); if (cn) cn.onclick = async () => { const l = URL_ + '/functions/v1/mijn?a=nacht&t=' + s.snelToken; try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', l); } };
     const cw = $('#copyWidget'); if (cw) cw.onclick = async () => { try { await navigator.clipboard.writeText(s.widgetToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.widgetToken); } };
     const hw = $('#hulpWidget'); if (hw) hw.onclick = widgetUitleg;
     const cf = $('#copyFeed'); if (cf) cf.onclick = async () => { try { await navigator.clipboard.writeText(feedUrl.replace(/^webcal:/, 'https:')); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', feedUrl); } };

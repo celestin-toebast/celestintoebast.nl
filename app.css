@@ -194,3 +194,16 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .ask+.card,.ask+div{margin-top:12px}
 .hero .big{white-space:nowrap;flex:none;overflow-wrap:normal;word-break:keep-all}
 .hero .big .pm{font-size:.6em;font-weight:700;margin-right:1px;vertical-align:.12em}
+.cpc{margin-top:10px}
+.cpc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cpc-l{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.cpc-v{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.cpc-s{font-size:13px;color:var(--muted)}
+.cpc-d{text-align:center;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:8px 12px;min-width:64px}
+.cpc-d b{display:block;font-size:22px;font-weight:800;line-height:1.1}
+.cpc-d span{font-size:12px;color:var(--muted)}
+.cpc-bar{height:6px;border-radius:3px;background:var(--soft);margin:14px 0 8px;overflow:hidden}
+.cpc-bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.cpc-f{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+.cpc-f .ok{color:var(--ok);font-weight:600}
+.cpc-f span{white-space:nowrap}
