@@ -191,50 +191,126 @@
     ext.agenda = all.sort((a, b) => a.d - b.d); ext.agendaErr = errs.join(' · '); render();
   }
   const WMO = (c) => c === 0 ? ['☀️', 'zonnig'] : c <= 2 ? ['🌤️', 'half bewolkt'] : c === 3 ? ['☁️', 'bewolkt'] : c <= 48 ? ['🌫️', 'mist'] : c <= 57 ? ['🌦️', 'motregen'] : c <= 67 ? ['🌧️', 'regen'] : c <= 77 ? ['🌨️', 'sneeuw'] : c <= 82 ? ['🌧️', 'buien'] : ['⛈️', 'onweer'];
-  async function loadThuis() {
+  /* ---------- Thuis (Home Assistant via functie mijn?a=thuis) ---------- */
+  const thuisFetch = (qs, body) => fetch(FN() + '?a=thuis' + (qs || ''), body ? { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
+  function thuisMerge(n) {
+    const o = ext.thuis || {};
+    ext.thuis = Object.assign({}, o, n); if (!n.uren && o.uren) { ext.thuis.uren = o.uren; ext.thuis.week = o.week; ext.thuis.apparaten = o.apparaten; ext.thuis.vandaag = o.vandaag; }
+    if (n.rol) ext.rol = n.rol;
+  }
+  async function loadThuis(kort) {
     if (!sess) return;
     try {
-      const r = await fetch(FN() + '?a=thuis', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
-      if (r.status === 503 || r.status === 403) { ext.thuis = null; ext.thuisErr = r.status === 503 ? 'nog niet gekoppeld' : 'geen toegang'; render(); return; }
+      const r = await thuisFetch(kort ? '&kort=1' : '');
+      if (r.status === 503 || r.status === 403) { ext.thuis = null; ext.thuisErr = r.status === 503 ? 'nog niet gekoppeld' : 'geen toegang'; if (r.status === 403) ext.rol = ''; render(); return; }
       if (!r.ok) throw new Error((await r.text()) || r.status);
-      ext.thuis = await r.json(); ext.thuisErr = '';
-    } catch (e) { ext.thuis = null; ext.thuisErr = e.message; }
-    render();
+      thuisMerge(await r.json()); ext.thuisErr = '';
+    } catch (e) { if (!ext.thuis) ext.thuis = null; ext.thuisErr = e.message; }
+    applyRol(); render();
   }
-  async function toggleLamp(id) {
-    const L = ext.thuis && ext.thuis.lampen.find((x) => x.id === id); if (L) { L.aan = !L.aan; render(); }
+  async function thuisDoe(body, okMsg) {
     try {
-      const r = await fetch(FN() + '?a=thuis', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ entity: id }) });
+      const r = await thuisFetch('', body);
       if (!r.ok) throw new Error(await r.text());
-      ext.thuis = await r.json(); render();
-    } catch (e) { toast('Schakelen lukte niet: ' + e.message); loadThuis(); }
+      thuisMerge(await r.json()); render(); if (okMsg) toast(okMsg);
+    } catch (e) { toast('Lukte niet: ' + e.message); loadThuis(true); }
   }
-  async function allesUit() {
-    const aan = (ext.thuis ? ext.thuis.lampen : []).filter((l) => l.aan && l.lamp !== false);
+  const alleItems = () => (ext.thuis && ext.thuis.ruimtes ? ext.thuis.ruimtes.flatMap((r) => r.items) : []);
+  function toggleLamp(id) {
+    const L = alleItems().find((x) => x.id === id) || (ext.thuis && (ext.thuis.lampen || []).find((x) => x.id === id));
+    if (L) { L.aan = !L.aan; render(); }
+    thuisDoe({ entity: id });
+  }
+  function allesUit() {
+    const aan = alleItems().filter((l) => l.aan && l.lamp);
     if (!aan.length) { toast('Er staan geen lampen aan'); return; }
     if (!confirm(aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' uitzetten? Dit geldt voor het hele huis.')) return;
-    try {
-      const r = await fetch(FN() + '?a=thuis', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ alles: 'uit' }) });
-      if (!r.ok) throw new Error(await r.text());
-      ext.thuis = await r.json(); render(); toast('Lampen uit');
-    } catch (e) { toast('Lukte niet: ' + e.message); }
+    thuisDoe({ alles: 'uit' }, 'Lampen uit');
   }
+  function lampSheet(id) {
+    const L = alleItems().find((x) => x.id === id); if (!L) return;
+    const sw = (k, bg, label) => `<button class="sw" data-kleur='${JSON.stringify(k)}' style="background:${bg}" aria-label="${label}"></button>`;
+    let h = `<h3>${esc(L.naam)}</h3><div class="muted small" style="margin:-6px 0 12px">${esc(L.ruimte)} · ${L.aan ? 'aan' + (L.helderheid != null ? ', ' + L.helderheid + '%' : '') : 'uit'}</div>`;
+    h += `<div class="acts" style="margin:0 0 14px"><button class="btn" data-zet="uit">Uit</button><button class="btn primary" data-zet="aan">Aan</button></div>`;
+    if (L.dimbaar) h += `<label class="f"><span>Helderheid <b id="hv">${L.helderheid != null ? L.helderheid : 100}%</b></span><input type="range" id="hb" min="1" max="100" value="${L.helderheid != null ? L.helderheid : 100}"></label>`;
+    if (L.kelvin) h += `<div class="f"><span>Wit</span><div class="sws">${sw('warm', '#ffc98a', 'Warm wit')}${sw('neutraal', '#fff1dc', 'Neutraal wit')}${sw('koel', '#e6f0ff', 'Koel wit')}</div></div>`;
+    if (L.kleur) h += `<div class="f"><span>Kleur</span><div class="sws">${sw([255, 60, 40], '#ff3c28', 'Rood')}${sw([255, 140, 0], '#ff8c00', 'Oranje')}${sw([255, 80, 160], '#ff50a0', 'Roze')}${sw([150, 70, 255], '#9646ff', 'Paars')}${sw([40, 110, 255], '#286eff', 'Blauw')}${sw([30, 200, 90], '#1ec85a', 'Groen')}</div></div>`;
+    openSheet(h);
+    const S = $('#sheet');
+    $$('[data-zet]', S).forEach((b) => b.onclick = () => { closeSheet(); L.aan = b.dataset.zet === 'aan'; render(); thuisDoe({ entity: id, actie: b.dataset.zet }); });
+    const hb = $('#hb', S); if (hb) { hb.oninput = () => { $('#hv', S).textContent = hb.value + '%'; }; hb.onchange = () => { L.aan = true; L.helderheid = +hb.value; thuisDoe({ entity: id, helderheid: +hb.value }); }; }
+    $$('[data-kleur]', S).forEach((b) => b.onclick = () => { L.aan = true; thuisDoe({ entity: id, kleur: JSON.parse(b.dataset.kleur) }, 'Kleur aangepast'); });
+  }
+  const kwh = (v, n = 1) => v == null ? '–' : (+v).toLocaleString('nl-NL', { maximumFractionDigits: n }) + ' kWh';
+  const vermogenTxt = (w) => w == null ? '–' : (w < 0 ? '☀️ ' + Math.round(-w) + ' W terug' : '⚡ ' + Math.round(w) + ' W');
+  // Compacte kaart op Vandaag
   function thuisCard() {
     const T = ext.thuis;
-    let html = sec('Thuis', `<span style="display:inline-flex;gap:14px">${ext.thuis && ext.thuis.lampen.some((l) => l.aan && l.lamp !== false) ? '<button data-allesuit>Alles uit</button>' : ''}<a href="${esc(C.thuisUrl)}">Home Assistant ›</a></span>`);
+    let html = sec('Thuis', `<a data-go="huis" href="#">Bedienen ›</a>`);
     if (T === undefined) return html + `<div class="card"><div class="empty">Laden…</div></div>`;
-    if (!T) return html + `<div class="card"><div class="empty">Thuis ${ext.thuisErr === 'nog niet gekoppeld' ? 'is nog niet gekoppeld (Home Assistant-token ontbreekt).' : 'niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '.'}</div></div>`;
-    const kwh = (v) => v == null ? '–' : v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' kWh';
-    const w = T.vermogen;
-    const wTxt = w == null ? '–' : (w < 0 ? '☀️ ' + Math.round(-w) + ' W terug' : '⚡ ' + Math.round(w) + ' W');
-    const lampen = T.lampen.filter((l) => l.lamp !== false), overig = T.lampen.filter((l) => l.lamp === false);
-    const aan = lampen.filter((l) => l.aan);
-    let c = `<div class="card pad"><div class="thuisnu"><b>${wTxt}</b><span class="muted small">nu · vandaag ${kwh(T.vandaag.afname)} afgenomen · ${kwh(T.vandaag.teruglevering)} terug${T.vandaag.gas != null ? ' · ' + T.vandaag.gas.toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + ' m³ gas' : ''}</span></div>`;
-    c += `<div class="muted small" style="margin:8px 0 4px">${aan.length ? aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' aan' : 'Alle lampen uit'}</div><div class="lampen">`;
-    const knop = (l) => `<button class="lamp${l.aan ? ' on' : ''}" data-lamp="${esc(l.id)}">${l.aan ? (l.lamp === false ? '🟢' : '💡') : '○'} ${esc(l.naam.replace(/^shelly\S*\s*/i, ''))}</button>`;
-    c += lampen.map(knop).join('') + '</div>';
-    if (overig.length) c += `<div class="muted small" style="margin:10px 0 4px">Overige schakelaars</div><div class="lampen">${overig.map(knop).join('')}</div>`;
+    if (!T) return html + `<div class="card"><div class="empty">Thuis ${ext.thuisErr === 'nog niet gekoppeld' ? 'is nog niet gekoppeld.' : 'niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '.'}</div></div>`;
+    const lampen = alleItems().filter((l) => l.lamp), aan = lampen.filter((l) => l.aan);
+    let c = `<div class="card pad" data-go="huis"><div class="thuisnu"><b>${vermogenTxt(T.vermogen)}</b><span class="muted small">nu${T.vandaag ? ' · vandaag ' + kwh(T.vandaag.afname) + ' afgenomen · ' + kwh(T.vandaag.teruglevering) + ' terug' : ''}</span></div>`;
+    c += `<div class="muted small" style="margin:8px 0 4px">${aan.length ? aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' aan' : 'Alle lampen uit'}</div>`;
+    if (aan.length) c += `<div class="lampen">${aan.map((l) => `<button class="lamp on" data-lamp="${esc(l.id)}">💡 ${esc(l.naam)}</button>`).join('')}<button class="lamp" data-allesuit>Alles uit</button></div>`;
     return html + c + '</div>';
+  }
+  // Staafgrafiek: afname omhoog, teruglevering omlaag
+  function staaf(rows, labelFn, titel) {
+    if (!rows || !rows.length) return `<div class="card pad"><div class="muted small">${titel}: nog geen gegevens. Home Assistant verzamelt die vanaf vandaag.</div></div>`;
+    const W = 340, H = 150, mid = 96, top = 12, bot = 40, n = rows.length, bw = Math.max(4, Math.min(28, (W - 24) / n - 3));
+    const maxA = Math.max(0.1, ...rows.map((r) => r.af || 0)), maxT = Math.max(0.1, ...rows.map((r) => r.terug || 0));
+    const sA = (mid - top) / maxA, sT = Math.min(sA, (H - mid - 4) / maxT);
+    const step = (W - 24) / n;
+    let g = `<line x1="12" x2="${W - 12}" y1="${mid}" y2="${mid}" stroke="var(--line)"/>`;
+    rows.forEach((r, i) => {
+      const x = 12 + i * step + (step - bw) / 2, ha = (r.af || 0) * sA, ht = (r.terug || 0) * sT;
+      const tip = `${labelFn(r, true)}: ${kwh(r.af, 2)} afgenomen, ${kwh(r.terug, 2)} terug`;
+      g += `<g class="bar" data-tip="${esc(tip)}"><rect x="${x - 2}" y="${top}" width="${bw + 4}" height="${H - top}" fill="transparent"/>`;
+      if (ha > 0) g += `<rect x="${x}" y="${mid - ha}" width="${bw}" height="${Math.max(1, ha)}" rx="${Math.min(4, bw / 2)}" fill="var(--af)"/>`;
+      if (ht > 0) g += `<rect x="${x}" y="${mid + 2}" width="${bw}" height="${Math.max(1, ht)}" rx="${Math.min(4, bw / 2)}" fill="var(--terug)"/>`;
+      const lb = labelFn(r, false); if (lb) g += `<text x="${x + bw / 2}" y="${H - 2}" text-anchor="middle" class="ax">${lb}</text>`;
+      g += '</g>';
+    });
+    return `<div class="card pad chart"><svg viewBox="0 0 ${W} ${H + 6}" role="img" aria-label="${titel}">${g}</svg><div class="leg"><span><i style="background:var(--af)"></i>Afgenomen</span><span><i style="background:var(--terug)"></i>Teruggeleverd</span><span class="tip muted small">Tik op een staaf</span></div></div>`;
+  }
+  function vThuisNu() {
+    const T = ext.thuis;
+    if (T === undefined) return `<div class="card" style="margin-top:8px"><div class="empty">Laden…</div></div>`;
+    if (!T) return `<div class="card" style="margin-top:8px"><div class="empty">Thuis ${ext.thuisErr === 'geen toegang' ? 'is niet voor dit account.' : 'is niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '. Probeer het zo opnieuw.'}</div></div>`;
+    const V = T.vandaag || {};
+    let html = `<div class="card pad hero2"><div class="thuisnu"><b>${vermogenTxt(T.vermogen)}</b><span class="muted small">nu</span></div><div class="stats3"><div><b>${kwh(V.afname)}</b><span>afgenomen</span></div><div><b>${kwh(V.teruglevering)}</b><span>teruggeleverd</span></div><div><b>${V.gas == null ? '–' : (+V.gas).toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + ' m³'}</b><span>gas</span></div></div>`;
+    html += `<div class="quick"><button data-allesuit>💡 Alles uit</button><button data-buiten="1">🌙 Buiten aan</button><button data-buiten="0">Buiten uit</button></div></div>`;
+    html += sec('Vandaag per uur');
+    const uren = (T.uren || []).map((r) => Object.assign({}, r, { h: new Date(r.t).getHours() }));
+    html += staaf(uren, (r, lang) => lang ? String(r.h).padStart(2, '0') + ':00–' + String((r.h + 1) % 24).padStart(2, '0') + ':00' : (r.h % 6 === 0 ? String(r.h) : ''), 'Vandaag per uur');
+    html += sec('Afgelopen 7 dagen');
+    html += staaf(T.week || [], (r, lang) => new Date(r.t).toLocaleDateString('nl-NL', lang ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'short' }), 'Afgelopen 7 dagen');
+    const scenes = T.scenes || [];
+    (T.ruimtes || []).forEach((R) => {
+      const lampen = R.items.filter((i) => i.lamp), overig = R.items.filter((i) => !i.lamp), aan = lampen.filter((i) => i.aan).length;
+      html += sec(esc(R.naam), lampen.length ? `<span class="muted small">${aan ? aan + ' aan' : 'alles uit'}</span>` : '');
+      html += `<div class="card pad"><div class="tiles">${R.items.map((i) => `<div class="tile${i.aan ? ' on' : ''}${i.lamp ? '' : ' dev'}" data-lamp="${esc(i.id)}"><div class="ti">${i.lamp ? (i.aan ? '💡' : '○') : (i.aan ? '🟢' : '⚪️')}</div><div class="tn">${esc(i.naam)}</div><div class="ts">${i.aan ? (i.helderheid != null ? i.helderheid + '%' : 'aan') : 'uit'}</div>${i.dimbaar || i.kleur ? `<button class="tm" data-lampsheet="${esc(i.id)}" aria-label="Meer">⋯</button>` : ''}</div>`).join('')}</div>`;
+      const sc = scenes.filter((s) => s.ruimte === R.naam);
+      if (sc.length) html += `<div class="chips" style="margin-top:10px">${sc.map((s) => `<button data-scene="${esc(s.id)}">${esc(s.naam)}</button>`).join('')}</div>`;
+      html += '</div>';
+      void overig;
+    });
+    const losse = scenes.filter((s) => !(T.ruimtes || []).some((R) => R.naam === s.ruimte));
+    if (losse.length) html += sec('Sferen') + `<div class="card pad"><div class="chips">${losse.map((s) => `<button data-scene="${esc(s.id)}">${esc(s.ruimte && s.ruimte !== 'Overig' ? s.ruimte + ': ' : '')}${esc(s.naam)}</button>`).join('')}</div></div>`;
+    const ap = T.apparaten || [];
+    if (ap.length) {
+      const mx = Math.max(...ap.map((a) => a.kwh));
+      html += sec('Verbruik per apparaat vandaag') + `<div class="card pad">${ap.map((a) => `<div class="apr"><div class="apn">${esc(a.naam)}</div><div class="apb"><i style="width:${Math.max(2, a.kwh / mx * 100)}%"></i></div><div class="apv">${kwh(a.kwh, 2)}</div></div>`).join('')}</div>`;
+    }
+    html += `<p class="note">Bijgewerkt ${new Date(T.tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}${ext.rol === 'eigenaar' ? ` · <a class="lnk" href="${esc(C.thuisUrl)}">Home Assistant ›</a>` : ''}</p>`;
+    return html;
+  }
+  function applyRol() {
+    const alleenThuis = ext.rol === 'thuis';
+    $$('#tabbar button').forEach((b) => { b.hidden = alleenThuis && b.dataset.v !== 'huis'; });
+    $('#tabbar').hidden = alleenThuis;
+    if (alleenThuis && view !== 'huis') { view = 'huis'; sub.huis = 'nu'; }
   }
   async function loadWeather() {
     const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
@@ -247,14 +323,14 @@
 
   /* ---------- weergave ---------- */
   let view = localStorage.getItem('mijn:view') || 'vandaag'; if (!['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(view)) view = 'vandaag';
-  const sub = { huis: 'keuze', lijsten: 'herinnering', room: '' };
-  const TITLES = { vandaag: 'Vandaag', agenda: 'Agenda', huis: 'Huis', lijsten: 'Lijsten', meer: 'Meer' };
+  const sub = { huis: 'nu', wezep: 'keuze', lijsten: 'herinnering', room: '' };
+  const TITLES = { vandaag: 'Vandaag', agenda: 'Agenda', huis: 'Thuis', lijsten: 'Lijsten', meer: 'Meer' };
 
   function render() {
     if (!sess) return;
     $('#title').textContent = TITLES[view];
     $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
-    $('#btnAdd').hidden = view === 'meer';
+    $('#btnAdd').hidden = view === 'meer' || ext.rol === 'thuis' || (view === 'huis' && sub.huis !== 'wezep');
     const v = $('#view');
     v.innerHTML = (({ vandaag: vVandaag, agenda: vAgenda, huis: vHuis, lijsten: vLijsten, meer: vMeer })[view] || vVandaag)();
     bindView(v);
@@ -386,8 +462,11 @@
   }
 
   function vHuis() {
-    const s = settings(), k = sub.huis;
-    let html = `<div class="seg"><button data-sub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes</button><button data-sub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button><button data-sub="document" class="${k === 'document' ? 'on' : ''}">Documenten</button></div>`;
+    if (ext.rol === 'thuis') return vThuisNu();
+    const top = `<div class="seg"><button data-sub="nu" class="${sub.huis === 'nu' ? 'on' : ''}">Nu · Hattemerbroek</button><button data-sub="wezep" class="${sub.huis === 'wezep' ? 'on' : ''}">Wezep · nieuw huis</button></div>`;
+    if (sub.huis !== 'wezep') return top + vThuisNu();
+    const s = settings(), k = sub.wezep;
+    let html = top + `<div class="chips" style="margin-top:8px"><button data-wsub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes</button><button data-wsub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button><button data-wsub="document" class="${k === 'document' ? 'on' : ''}">Documenten</button></div>`;
     if (k === 'document') return html + vDocs();
     if (s.homedna) html += `<div class="note">Officiële stukken staan in <a class="lnk" href="${esc(s.homedna)}">HomeDNA ›</a></div>`;
     if (k === 'optie') {
@@ -460,7 +539,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 9 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 10 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -546,11 +625,16 @@
     $$('[data-sub]', v).forEach((b) => b.onclick = () => { sub[view] = b.dataset.sub; render(); });
     const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) askClaude(q); };
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
-    $$('[data-go]', v).forEach((b) => b.onclick = () => go(b.dataset.go));
+    $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
     $$('[data-add]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); editItem(b.dataset.add); });
     $$('[data-lamp]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleLamp(b.dataset.lamp); });
     $$('[data-allesuit]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); allesUit(); });
+    $$('[data-wsub]', v).forEach((b) => b.onclick = () => { sub.wezep = b.dataset.wsub; render(); });
+    $$('[data-lampsheet]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); lampSheet(b.dataset.lampsheet); });
+    $$('[data-scene]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ scene: b.dataset.scene }, 'Sfeer aangezet'); });
+    $$('[data-buiten]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ groep: 'buiten', aan: b.dataset.buiten === '1' }, b.dataset.buiten === '1' ? 'Buitenlampen aan' : 'Buitenlampen uit'); });
+    $$('.chart .bar', v).forEach((g) => g.onclick = () => { const t = g.closest('.chart').querySelector('.tip'); if (t) t.textContent = g.dataset.tip; });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
       e.stopPropagation(); const it = items.find((i) => i.id === b.dataset.toggle); if (!it) return;
       b.classList.toggle('on'); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
@@ -564,7 +648,7 @@
   function go(v) { view = v; localStorage.setItem('mijn:view', v); window.scrollTo(0, 0); render(); }
   $$('#tabbar button').forEach((b) => b.onclick = () => go(b.dataset.v));
   $('#btnAdd').onclick = () => {
-    if (view === 'huis') editItem(sub.huis);
+    if (view === 'huis') editItem(sub.wezep);
     else if (view === 'lijsten') { const k = sub.lijsten; if (k === 'aankoop' || k === 'verhuizen') editItem('aankoop', null, { lijst: k }); else editItem(k); }
     else quickAdd();
   };
@@ -574,8 +658,11 @@
   async function start() {
     $('#login').hidden = true; $('#shell').hidden = false;
     try { await loadAll(); } catch (e) { toast(e.message); }
-    loadRun(); loadSport(); loadWeather(); loadAgenda(); loadThuis();
-    setInterval(() => { if (document.visibilityState === 'visible') loadThuis(); }, 60000);
+    loadThuis();
+    loadRun(); loadSport(); loadWeather(); loadAgenda();
+    let tik = 0;
+    setInterval(() => { if (document.visibilityState !== 'visible') return; tik++; if (tik % 10 === 0) loadThuis(); else if (view === 'huis' || view === 'vandaag') loadThuis(true); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadThuis(true); });
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
