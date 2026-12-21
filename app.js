@@ -109,7 +109,7 @@
       const all = []; ((core && core.plan && core.plan.weeks) || []).forEach((w) => (w.workouts || []).forEach((x) => { if (x && x.date) all.push(Object.assign({}, x, { title: naam(x) })); }));
       const P = (core && core.plan) || {};
       if (P.raceDate && !all.some((x) => x.type === 'race')) all.push({ date: String(P.raceDate).slice(0, 10), type: 'race', title: P.goalLabel || 'Wedstrijd', km: null });
-      const t = today(), done = new Set(((core && core.acts) || []).map((a) => (a.date || a.start || '').slice(0, 10)));
+      const t = today(), done = new Set(((core && core.acts) || []).map((a) => { const d = a && (a.date != null ? a.date : a.start != null ? a.start : a.startTime); if (typeof d === 'number') return ymd(new Date(d < 1e12 ? d * 1000 : d)); return d ? String(d).slice(0, 10) : ''; }));
       const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
       ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
       ext.runAll = all.filter((x) => x.date >= t);
@@ -460,7 +460,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 8 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 9 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
