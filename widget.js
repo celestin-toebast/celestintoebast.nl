@@ -1,4 +1,4 @@
-// Mijn-widget voor Scriptable (iPhone). Zet je widget-sleutel in "Parameter" van de widget.
+// Stip-widget voor Scriptable (iPhone). Zet je widget-sleutel in "Parameter" van de widget.
 // Drie gelijke tegels: weer, training (beste moment), agenda. Kop: datum + lampen/stroom thuis.
 const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget&t=";
 const sleutel = (args.widgetParameter || "").trim();
@@ -70,6 +70,7 @@ w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 // Kop: datum links, thuis rechts — op één lijn met de tegels eronder.
 const kop = w.addStack(); kop.size = new Size(W - 2 * PAD, KOP); kop.centerAlignContent();
 const datum = new Date().toLocaleDateString("nl-NL", { weekday: fam === "small" ? "short" : "long", day: "numeric", month: "short" }).replace(".", "");
+const stip = kop.addStack(); stip.size = new Size(9, 9); stip.cornerRadius = 4.5; stip.backgroundColor = rood; kop.addSpacer(7);
 tekst(kop, datum.charAt(0).toUpperCase() + datum.slice(1), 15, inkt, "vet"); kop.addSpacer();
 if (d.thuis && fam !== "small" && !d.fout) {
   const th = d.thuis;

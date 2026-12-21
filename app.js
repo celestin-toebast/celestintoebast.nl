@@ -1,4 +1,4 @@
-/* Mijn – persoonlijke app op celestintoebast.nl.
+/* Stip – persoonlijke app op celestintoebast.nl.
    Gegevens staan in Supabase (tabel mijn_items, opslag mijn-docs) achter Google-login, alleen voor jezelf.
    NickelRun wordt alleen uitgelezen; de sportagenda via de openbare ICS-feed. */
 (function () {
@@ -352,7 +352,7 @@
     const s = settings(), t = today(), h = new Date().getHours();
     let html = `<p class="muted" style="margin:0 0 4px">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>`;
     html += briefing();
-    html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Claude… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
+    html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Stip… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
     // huis-countdown
     if (s.oplevering) {
       const d = days(t, s.oplevering);
@@ -440,7 +440,7 @@
     if (open.length) ctx.push('Open klusjes: ' + open.slice(0, 12).join('; ') + '.');
     const opt = byKind('optie').filter((o) => ['overwegen', 'aangevraagd'].includes(o.data.status)).map((o) => o.data.titel + (o.data.deadline ? ' (deadline ' + o.data.deadline + ')' : ''));
     if (opt.length) ctx.push('Open kopersopties nieuwbouwhuis: ' + opt.join('; ') + '.');
-    const prompt = `${q}\n\n[Context uit mijn app Mijn]\n${ctx.join('\n')}`;
+    const prompt = `${q}\n\n[Context uit mijn app Stip]\n${ctx.join('\n')}`;
     window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt.slice(0, 6000)), '_blank');
   }
 
@@ -642,7 +642,7 @@
       <h4>Hardlopen</h4>
       <div class="f2"><label class="f"><span>Vakantie van</span><input type="date" name="vakantieVan" value="${esc(vakantie().van)}"></label><label class="f"><span>t/m</span><input type="date" name="vakantieTot" value="${esc(vakantie().tot)}"></label></div>
       <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
-      <h4>Siri: "Zet in Mijn"</h4>
+      <h4>Siri: "Zet in Stip"</h4>
       ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
       <h4>Widget op je beginscherm</h4>
       ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
@@ -674,11 +674,11 @@
   function siriUitleg() {
     const s = settings();
     const link = URL_ + '/functions/v1/mijn?a=snel&t=' + (s.snelToken || 'JE-SLEUTEL') + '&tekst=';
-    openSheet(`<h3>Opdracht "Zet in Mijn"</h3>
-      <p class="note">4 stappen in de app <b>Opdrachten</b>. Daarna zeg je: <b>"Hé Siri, zet in Mijn"</b> en spreek je in wat je wilt.</p>
+    openSheet(`<h3>Opdracht "Zet in Stip"</h3>
+      <p class="note">4 stappen in de app <b>Opdrachten</b>. Daarna zeg je: <b>"Hé Siri, zet in Stip"</b> en spreek je in wat je wilt.</p>
       <div class="acts" style="margin:6px 0 12px"><button class="btn primary" id="cpLink">1 · Kopieer je persoonlijke link</button></div>
       <ol class="steps">
-        <li>Opdrachten → <b>+</b> (rechtsboven). Tik bovenaan op de naam en noem hem <b>Zet in Mijn</b>.</li>
+        <li>Opdrachten → <b>+</b> (rechtsboven). Tik bovenaan op de naam en noem hem <b>Zet in Stip</b>.</li>
         <li>Zoek de actie <b>Vraag om invoer</b> en voeg toe. Tik op "Prompt" en typ: <i>Wat moet erin?</i></li>
         <li>Zoek <b>URL-codering</b> (of "Codeer URL") en voeg toe. Hij pakt vanzelf <i>Opgegeven invoer</i>.</li>
         <li>Zoek <b>Tekst</b> en voeg toe. <b>Plak je link</b> erin en tik daarna direct achter de link op de variabele <b>Gecodeerde tekst</b> (staat boven het toetsenbord).</li>
@@ -686,17 +686,17 @@
         <li>Zoek <b>Toon melding</b> en voeg toe; hij toont wat er is opgeslagen.</li>
       </ol>
       <p class="note"><b>Zo praat je ertegen:</b><br>"Herinner me morgen om 9 uur aan de container" → herinnering met melding<br>"Klusje: lamp schuur vervangen" → klusje<br>"Kopen: hardloopsokken" → aankooplijst<br>Al het andere → notitie</p>
-      <p class="note">Deel je link met niemand: wie hem heeft, kan dingen in je Mijn zetten. Nieuwe nodig? Instellingen → Nieuwe sleutel maken.</p>`);
+      <p class="note">Deel je link met niemand: wie hem heeft, kan dingen in je Stip zetten. Nieuwe nodig? Instellingen → Nieuwe sleutel maken.</p>`);
     $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
   function widgetUitleg() {
     const scriptUrl = location.origin + '/widget.js';
-    openSheet(`<h3>Widget "Mijn"</h3><ol class="steps">
+    openSheet(`<h3>Widget "Stip"</h3><ol class="steps">
       <li>Installeer de gratis app <b>Scriptable</b> uit de App Store.</li>
-      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Mijn</b>.</li>
+      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>.</li>
       <li>Kopieer je <b>widget-sleutel</b> (in Instellingen).</li>
       <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b> (of klein) → Voeg toe.</li>
-      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Mijn</b>, Bij tikken = <b>Open URL</b> met <code>https://celestintoebast.nl</code>, Parameter = <b>plak je sleutel</b>.</li></ol>
+      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>, Bij tikken = <b>Open URL</b> met <code>https://celestintoebast.nl</code>, Parameter = <b>plak je sleutel</b>.</li></ol>
       <p class="note">De widget toont weer, je training met het beste moment, je volgende afspraak en of er lampen aan staan. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
