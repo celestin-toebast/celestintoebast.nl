@@ -425,8 +425,8 @@ function icsEvents(txt: string): SportEv[] {
 async function sportLijst(): Promise<SportEv[]> {
   const uit: SportEv[] = [];
   const haal = async (u: string) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); return r.ok ? await r.text() : ""; } catch { return ""; } };
-  // Feyenoord, F1, MotoGP (geen trainingen/kwalificaties, geen Spaanse/Duitse topduels)
-  uit.push(...icsEvents(await haal(SPORT_RAW + "alles.ics")).filter((e) => /^(⚽(?!⭐)|🏎|🏍)/u.test(e.t) && !/kwalificatie|training/i.test(e.t)));
+  // Feyenoord, F1, MotoGP (wel kwalificatie, geen vrije trainingen of Spaanse/Duitse topduels)
+  uit.push(...icsEvents(await haal(SPORT_RAW + "alles.ics")).filter((e) => /^(⚽(?!⭐)|🏎|🏍)/u.test(e.t) && !/training/i.test(e.t)));
   // Premier League: alleen als twee grote clubs tegen elkaar spelen
   uit.push(...icsEvents(await haal(SPORT_RAW + "premier-league.ics")).filter((e) => {
     const m = e.t.replace(/^⚽ PL /, "").replace(/\s*\(.*$/, "").split(" – ").map((x) => x.trim());
