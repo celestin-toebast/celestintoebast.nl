@@ -292,7 +292,7 @@
       html += sec(esc(R.naam), lampen.length ? `<span class="muted small">${aan ? aan + ' aan' : 'alles uit'}</span>` : '');
       html += `<div class="card pad"><div class="tiles">${R.items.map((i) => `<div class="tile${i.aan ? ' on' : ''}${i.lamp ? '' : ' dev'}" data-lamp="${esc(i.id)}"><div class="ti">${i.lamp ? (i.aan ? '💡' : '○') : (i.aan ? '🟢' : '⚪️')}</div><div class="tn">${esc(i.naam)}</div><div class="ts">${i.aan ? (i.helderheid != null ? i.helderheid + '%' : 'aan') : 'uit'}</div>${i.dimbaar || i.kleur ? `<button class="tm" data-lampsheet="${esc(i.id)}" aria-label="Meer">⋯</button>` : ''}</div>`).join('')}</div>`;
       const sc = scenes.filter((s) => s.ruimte === R.naam);
-      if (sc.length) html += `<div class="chips" style="margin-top:10px">${sc.map((s) => `<button data-scene="${esc(s.id)}">${esc(s.naam)}</button>`).join('')}</div>`;
+      if (sc.length) { const open = sub.sferen === R.naam, toon = open ? sc : sc.slice(0, 6); html += `<div class="chips" style="margin-top:10px">${toon.map((s) => `<button data-scene="${esc(s.id)}">${esc(s.naam)}</button>`).join('')}${sc.length > 6 ? `<button class="meer" data-sferen="${esc(R.naam)}">${open ? 'minder' : '+ ' + (sc.length - 6) + ' sferen'}</button>` : ''}</div>`; }
       html += '</div>';
       void overig;
     });
@@ -539,7 +539,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 10 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 11 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -630,6 +630,7 @@
     $$('[data-add]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); editItem(b.dataset.add); });
     $$('[data-lamp]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleLamp(b.dataset.lamp); });
     $$('[data-allesuit]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); allesUit(); });
+    $$('[data-sferen]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); sub.sferen = sub.sferen === b.dataset.sferen ? '' : b.dataset.sferen; render(); });
     $$('[data-wsub]', v).forEach((b) => b.onclick = () => { sub.wezep = b.dataset.wsub; render(); });
     $$('[data-lampsheet]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); lampSheet(b.dataset.lampsheet); });
     $$('[data-scene]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ scene: b.dataset.scene }, 'Sfeer aangezet'); });

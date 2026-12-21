@@ -107,3 +107,4 @@ a.lnk{color:var(--acc);text-decoration:none}
 .sws{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.sw{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
 .apr{display:grid;grid-template-columns:1fr 90px 74px;gap:8px;align-items:center;font-size:14px;padding:4px 0}.apn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.apb i{display:block;height:100%;background:var(--af);border-radius:4px}.apv{text-align:right;color:var(--muted);font-size:13px}
 input[type=range]{width:100%;accent-color:var(--acc)}
+.chips .meer{color:var(--acc);border-style:dashed}

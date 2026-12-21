@@ -84,6 +84,12 @@ function amsMiddernacht(dagenTerug = 0) {
 const tijd = (v: unknown) => new Date(typeof v === "number" ? v : String(v)).toISOString();
 const r2 = (v: number | null | undefined, n = 2) => v == null || !isFinite(v) ? null : Math.round(v * 10 ** n) / 10 ** n;
 
+// "Verlichting oprit Verlichting oprit" (apparaat + kanaal met dezelfde naam) -> "Verlichting oprit"
+function schoon(n: string) {
+  const w = n.trim().split(/\s+/);
+  if (w.length % 2 === 0) { const h = w.length / 2; if (w.slice(0, h).join(" ").toLowerCase() === w.slice(h).join(" ").toLowerCase()) return w.slice(0, h).join(" "); }
+  return n.trim();
+}
 function isLamp(id: string, naam: string) {
   if (id.startsWith("light.")) return !GEEN_LAMP.test(naam);
   return LAMPNAAM.test(naam) && !GEEN_LAMP.test(naam);
@@ -115,7 +121,7 @@ async function thuis(kort = false) {
       return x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.");
     };
     const items = (states as any[]).filter(zichtbaar).map((x) => {
-      const naam = x.attributes?.friendly_name || x.entity_id;
+      const naam = schoon(x.attributes?.friendly_name || x.entity_id);
       const modes: string[] = x.attributes?.supported_color_modes || [];
       const kleur = modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m));
       const kelvin = kleur || modes.includes("color_temp");
@@ -142,7 +148,7 @@ async function thuis(kort = false) {
 
     // energie uit de statistieken (betrouwbaar en klein)
     const nu = new Date().toISOString(), m0 = amsMiddernacht(0), m6 = amsMiddernacht(6);
-    const shelly = (states as any[]).filter((x) => x.attributes?.device_class === "energy" && x.attributes?.state_class && !Object.values(P1).includes(x.entity_id)).map((x) => x.entity_id);
+    const shelly = (states as any[]).filter((x) => x.attributes?.device_class === "energy" && x.attributes?.state_class && !Object.values(P1).includes(x.entity_id) && !/^sensor\.(p1_meter|gas_meter)/.test(x.entity_id)).map((x) => x.entity_id);
     const stat = (start: Date, period: string, ids: string[]) => ids.length ? call({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: nu, statistic_ids: ids, period, types: ["change"] }).catch(() => ({})) : Promise.resolve({});
     const [uur, dag, dev0] = await Promise.all([stat(m0, "hour", [P1.af, P1.terug, P1.gas]), stat(m6, "day", [P1.af, P1.terug, P1.gas]), stat(m0, "day", shelly)]);
     const reeks = (o: any, id: string) => ((o?.[id] || []) as any[]).map((r) => ({ t: tijd(r.start), v: r2(r.change, 3) ?? 0 }));
@@ -154,7 +160,7 @@ async function thuis(kort = false) {
       const naam = (() => { const e = reg.get(id); const d = e?.device_id ? dev.get(e.device_id) : null; return d?.name_by_user || d?.name || st(id)?.attributes?.friendly_name || id; })();
       const kwh = ((dev0 as any)[id] || []).reduce((s: number, r: any) => s + (r.change || 0), 0);
       return { naam, kwh: r2(kwh, 3) ?? 0 };
-    }).filter((x) => x.kwh > 0).sort((a, b) => b.kwh - a.kwh);
+    }).filter((x) => x.kwh >= 0.005).sort((a, b) => b.kwh - a.kwh);
     return uit;
   });
 }
