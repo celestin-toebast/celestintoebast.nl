@@ -711,8 +711,6 @@
     if (b.dataset.v === view) { window.scrollTo({ top: 0, behavior: 'smooth' }); loadThuis(); loadRun(); loadWeather(); loadAgenda(); toast('Bijgewerkt'); return; }
     go(b.dataset.v);
   });
-  // dubbeltik-zoom op iOS voorkomen
-  let laatsteTik = 0; document.addEventListener('touchend', (e) => { const n = Date.now(); if (n - laatsteTik < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); laatsteTik = n; }, { passive: false });
   $('#btnAdd').onclick = () => {
     if (view === 'huis') editItem(sub.wezep);
     else if (view === 'lijsten') { const k = sub.lijsten; if (k === 'aankoop' || k === 'verhuizen') editItem('aankoop', null, { lijst: k }); else editItem(k); }
