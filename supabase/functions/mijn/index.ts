@@ -410,17 +410,45 @@ async function zonCheck(userId: string, forceer: boolean) {
   if (!forceer) await zetInstelling(userId, { zonGestuurd: datum, zonSinds: null });
   return { verstuurd: true, terug };
 }
-// ---- Sport-seintjes: een uur voor Feyenoord, F1 en MotoGP ----
-const SPORT_FEED = "https://raw.githubusercontent.com/celestin-toebast/sportagenda/main/feeds/alles.ics";
+// ---- Sport-seintjes: een uur vooraf. Feyenoord, F1, MotoGP + toppers in Premier League en Champions League ----
+const SPORT_RAW = "https://raw.githubusercontent.com/celestin-toebast/sportagenda/main/feeds/";
+const PL_TOP = ["Arsenal", "Chelsea", "Liverpool", "Man City", "Man Utd", "Spurs", "Newcastle", "Aston Villa"];
+const CL_TOP = /real madrid|barcelona|bayern|paris|psg|man(chester)? ?city|liverpool|arsenal|chelsea|inter\b|internazionale|milan|juventus|dortmund|atl[eé]tico/i;
+type SportEv = { uid: string; t: string; ms: number };
+function icsEvents(txt: string): SportEv[] {
+  return txt.split("BEGIN:VEVENT").slice(1).map((b) => {
+    const g = (k: string) => (b.match(new RegExp("^" + k + "[^:\\r\\n]*:(.*)$", "m")) || [])[1]?.trim() || "";
+    const m = g("DTSTART").match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    return { uid: g("UID"), t: g("SUMMARY").replace(/\\,/g, ",").replace(/\\;/g, ";"), ms: m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : 0 };
+  }).filter((e) => e.ms);
+}
+async function sportLijst(): Promise<SportEv[]> {
+  const uit: SportEv[] = [];
+  const haal = async (u: string) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); return r.ok ? await r.text() : ""; } catch { return ""; } };
+  // Feyenoord, F1, MotoGP (geen trainingen/kwalificaties, geen Spaanse/Duitse topduels)
+  uit.push(...icsEvents(await haal(SPORT_RAW + "alles.ics")).filter((e) => /^(⚽(?!⭐)|🏎|🏍)/u.test(e.t) && !/kwalificatie|training/i.test(e.t)));
+  // Premier League: alleen als twee grote clubs tegen elkaar spelen
+  uit.push(...icsEvents(await haal(SPORT_RAW + "premier-league.ics")).filter((e) => {
+    const m = e.t.replace(/^⚽ PL /, "").replace(/\s*\(.*$/, "").split(" – ").map((x) => x.trim());
+    return m.length === 2 && PL_TOP.includes(m[0]) && PL_TOP.includes(m[1]);
+  }).map((e) => ({ ...e, t: e.t.replace(/^⚽ PL /, "⚽ Premier League: ") })));
+  // Champions League: toppers (fixturedownload.com)
+  const nu = new Date(), y = nu.getUTCMonth() >= 6 ? nu.getUTCFullYear() : nu.getUTCFullYear() - 1;
+  try {
+    const cl: any[] = JSON.parse(await haal(`https://fixturedownload.com/feed/json/champions-league-${y}`) || "[]");
+    for (const m of cl) {
+      const h = String(m.HomeTeam || ""), a = String(m.AwayTeam || "");
+      if (!CL_TOP.test(h) || !CL_TOP.test(a)) continue;
+      const ms = Date.parse(String(m.DateUtc || "").replace(" ", "T").replace(/Z?$/, "Z"));
+      if (isFinite(ms)) uit.push({ uid: `cl-${y}-${m.MatchNumber}`, t: `⚽ Champions League: ${h} – ${a}`, ms });
+    }
+  } catch { /* */ }
+  return uit;
+}
 async function sportCheck(userId: string, forceer: boolean) {
   const s = await settingsFor(userId);
-  const txt = await (await fetch(SPORT_FEED, { signal: AbortSignal.timeout(8000) })).text();
   const nu = Date.now(), gemeld: string[] = Array.isArray(s.sportGemeld) ? s.sportGemeld : [];
-  const ev = txt.split("BEGIN:VEVENT").slice(1).map((b) => {
-    const g = (k: string) => (b.match(new RegExp("^" + k + "[^:\\r\\n]*:(.*)$", "m")) || [])[1]?.trim() || "";
-    const st = g("DTSTART"); const m = st.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
-    return { uid: g("UID"), t: g("SUMMARY").replace(/\\,/g, ",").replace(/\\;/g, ";"), ms: m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : 0 };
-  }).filter((e) => e.ms && /^(⚽(?!⭐)|🏎|🏍)/u.test(e.t) && !/kwalificatie|training/i.test(e.t));
+  const ev = await sportLijst();
   const binnenkort = ev.filter((e) => forceer ? e.ms > nu : e.ms - nu > 40 * 60e3 && e.ms - nu <= 75 * 60e3 && !gemeld.includes(e.uid)).sort((a, b) => a.ms - b.ms);
   const doel = forceer ? binnenkort.slice(0, 1) : binnenkort;
   for (const e of doel) {
@@ -428,7 +456,7 @@ async function sportCheck(userId: string, forceer: boolean) {
     await dienst("notify", "mobile_app_iphone_van_celestin", { title: forceer ? "Test: zo ziet je sport-seintje eruit" : "Begint over een uur", message: `${e.t} · ${tijd}`, data: { url: "https://sport.celestintoebast.nl/", group: "stip-sport" } });
   }
   if (!forceer && doel.length) await zetInstelling(userId, { sportGemeld: [...gemeld, ...doel.map((e) => e.uid)].slice(-40) });
-  return { gemeld: doel.map((e) => e.t) };
+  return { gemeld: doel.map((e) => e.t), ...(forceer ? { komend: ev.filter((e) => e.ms > nu).sort((a, b) => a.ms - b.ms).slice(0, 8).map((e) => e.t + " " + new Date(e.ms).toISOString()) } : {}) };
 }
 // ---- Welterusten (Siri): jouw kamer uit + wat er morgen is ----
 async function welterusten(userId: string) {
