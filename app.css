@@ -87,3 +87,8 @@ a.lnk{color:var(--acc);text-decoration:none}
 .ask{display:flex;gap:8px;margin:10px 0 2px}.ask input{flex:1;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;font-size:16px;min-width:0}
 .sheet h4{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .note.err,.err{color:var(--acc)}
+
+.thuisnu{display:flex;flex-direction:column;gap:2px}.thuisnu b{font-size:22px}
+.lampen{display:flex;flex-wrap:wrap;gap:6px}
+.lamp{border:1px solid var(--line,#2a2a2a);background:transparent;color:inherit;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.lamp.on{background:#f5c84222;border-color:#f5c842}

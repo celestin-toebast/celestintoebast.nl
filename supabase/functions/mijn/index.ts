@@ -1,6 +1,8 @@
 // Supabase Edge Function "mijn" voor celestintoebast.nl
 //  ?a=ics&url=...   (met login)  haalt een agenda-ICS op die in je eigen instellingen staat (omzeilt CORS)
 //  ?a=feed&t=TOKEN  (zonder login) privé agenda-feed met je herinneringen, klusjes en deadlines, met meldingen
+//  ?a=thuis         (met login, alleen OWNER_EMAIL) live stand van Home Assistant; POST {entity} schakelt een lamp
+//                   Secrets: HA_URL (https://home.celestintoebast.nl), HA_TOKEN (lang geldig token), OWNER_EMAIL
 // Deploy met "Verify JWT" UIT: de functie controleert zelf de login of het geheime token.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -19,7 +21,7 @@ function cors(req: Request) {
   return {
     "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0],
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Vary": "Origin",
   };
 }
@@ -27,6 +29,49 @@ const esc = (s: unknown) => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g,
 const d8 = (s: string) => s.slice(0, 10).replace(/-/g, "");
 const addDay = (s: string) => { const d = new Date(s.slice(0, 10) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10).replace(/-/g, ""); };
 const utc = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+
+const HA_URL = (Deno.env.get("HA_URL") || "").replace(/\/$/, "");
+const HA_TOKEN = Deno.env.get("HA_TOKEN") || "";
+const OWNER = (Deno.env.get("OWNER_EMAIL") || "celestintoebast@gmail.com").toLowerCase();
+async function ha(path: string, init: RequestInit = {}) {
+  const r = await fetch(HA_URL + path, { ...init, headers: { Authorization: "Bearer " + HA_TOKEN, "Content-Type": "application/json" }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("Home Assistant gaf " + r.status);
+  return r.json();
+}
+function amsMidnightIso() {
+  const now = new Date();
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const g = (t: string) => p.find((x) => x.type === t)!.value;
+  const offH = (now.getUTCHours() - Number(g("hour")) + 24) % 24; // 23 of 22
+  const d = new Date(`${g("year")}-${g("month")}-${g("day")}T00:00:00Z`);
+  return new Date(d.getTime() + (offH === 0 ? 0 : offH - 24) * 3600e3).toISOString();
+}
+async function thuis() {
+  const states: any[] = await ha("/api/states");
+  const st = (id: string) => states.find((x) => x.entity_id === id);
+  const num = (id: string) => { const v = parseFloat(st(id)?.state); return isFinite(v) ? v : null; };
+  const ids = ["sensor.p1_meter_energieafname", "sensor.p1_meter_energieteruglevering", "sensor.gas_meter_gas"];
+  const today: Record<string, number | null> = {};
+  try {
+    const hist: any[][] = await ha(`/api/history/period/${amsMidnightIso()}?filter_entity_id=${ids.join(",")}&minimal_response&no_attributes`);
+    for (const series of hist) {
+      const vals = series.map((x) => parseFloat(x.state)).filter((v) => isFinite(v));
+      const id = series[0]?.entity_id;
+      if (id && vals.length) today[id] = Math.max(0, vals[vals.length - 1] - vals[0]);
+    }
+  } catch { /* vandaag-cijfers zijn optioneel */ }
+  const lamps = states
+    .filter((x) => (x.entity_id.startsWith("light.") || (x.entity_id.startsWith("switch.") && /shelly/.test(x.entity_id) && !/firmware|beta|restart/i.test(x.entity_id))) && ["on", "off"].includes(x.state))
+    .map((x) => ({ id: x.entity_id, naam: x.attributes?.friendly_name || x.entity_id, aan: x.state === "on" }))
+    .sort((a, b) => Number(b.aan) - Number(a.aan) || a.naam.localeCompare(b.naam));
+  return {
+    tijd: new Date().toISOString(),
+    vermogen: num("sensor.p1_meter_vermogen"),
+    vandaag: { afname: today[ids[0]] ?? null, teruglevering: today[ids[1]] ?? null, gas: today[ids[2]] ?? null },
+    lampen: lamps,
+  };
+}
 
 async function settingsFor(userId: string) {
   const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "instelling").limit(1);
@@ -38,6 +83,21 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: h });
   const q = new URL(req.url).searchParams;
   try {
+    if (q.get("a") === "thuis") {
+      const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: u, error } = await admin.auth.getUser(jwt);
+      if (error || !u?.user) return new Response("niet ingelogd", { status: 401, headers: h });
+      if ((u.user.email || "").toLowerCase() !== OWNER) return new Response("geen toegang", { status: 403, headers: h });
+      if (!HA_URL || !HA_TOKEN) return new Response("HA_URL/HA_TOKEN nog niet ingesteld", { status: 503, headers: h });
+      if (req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const ent = String(b.entity || "");
+        if (!/^(light|switch)\.[a-z0-9_]+$/.test(ent)) return new Response("ongeldig", { status: 400, headers: h });
+        await ha(`/api/services/${ent.split(".")[0]}/toggle`, { method: "POST", body: JSON.stringify({ entity_id: ent }) });
+        await new Promise((r) => setTimeout(r, 600));
+      }
+      return new Response(JSON.stringify(await thuis()), { headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
     if (q.get("a") === "ics") {
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       const { data: u, error } = await admin.auth.getUser(jwt);

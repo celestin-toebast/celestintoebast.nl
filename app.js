@@ -187,6 +187,38 @@
     ext.agenda = all.sort((a, b) => a.d - b.d); ext.agendaErr = errs.join(' · '); render();
   }
   const WMO = (c) => c === 0 ? ['☀️', 'zonnig'] : c <= 2 ? ['🌤️', 'half bewolkt'] : c === 3 ? ['☁️', 'bewolkt'] : c <= 48 ? ['🌫️', 'mist'] : c <= 57 ? ['🌦️', 'motregen'] : c <= 67 ? ['🌧️', 'regen'] : c <= 77 ? ['🌨️', 'sneeuw'] : c <= 82 ? ['🌧️', 'buien'] : ['⛈️', 'onweer'];
+  async function loadThuis() {
+    if (!sess) return;
+    try {
+      const r = await fetch(FN() + '?a=thuis', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
+      if (r.status === 503 || r.status === 403) { ext.thuis = null; ext.thuisErr = r.status === 503 ? 'nog niet gekoppeld' : 'geen toegang'; render(); return; }
+      if (!r.ok) throw new Error((await r.text()) || r.status);
+      ext.thuis = await r.json(); ext.thuisErr = '';
+    } catch (e) { ext.thuis = null; ext.thuisErr = e.message; }
+    render();
+  }
+  async function toggleLamp(id) {
+    const L = ext.thuis && ext.thuis.lampen.find((x) => x.id === id); if (L) { L.aan = !L.aan; render(); }
+    try {
+      const r = await fetch(FN() + '?a=thuis', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ entity: id }) });
+      if (!r.ok) throw new Error(await r.text());
+      ext.thuis = await r.json(); render();
+    } catch (e) { toast('Schakelen lukte niet: ' + e.message); loadThuis(); }
+  }
+  function thuisCard() {
+    const T = ext.thuis;
+    let html = sec('Thuis', `<a href="${esc(C.thuisUrl)}">Home Assistant ›</a>`);
+    if (T === undefined) return html + `<div class="card"><div class="empty">Laden…</div></div>`;
+    if (!T) return html + `<div class="card"><div class="empty">Thuis ${ext.thuisErr === 'nog niet gekoppeld' ? 'is nog niet gekoppeld (Home Assistant-token ontbreekt).' : 'niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '.'}</div></div>`;
+    const kwh = (v) => v == null ? '–' : v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' kWh';
+    const w = T.vermogen;
+    const wTxt = w == null ? '–' : (w < 0 ? '☀️ ' + Math.round(-w) + ' W terug' : '⚡ ' + Math.round(w) + ' W');
+    const aan = T.lampen.filter((l) => l.aan);
+    let c = `<div class="card pad"><div class="thuisnu"><b>${wTxt}</b><span class="muted small">nu · vandaag ${kwh(T.vandaag.afname)} afgenomen · ${kwh(T.vandaag.teruglevering)} terug${T.vandaag.gas != null ? ' · ' + T.vandaag.gas.toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + ' m³ gas' : ''}</span></div>`;
+    c += `<div class="muted small" style="margin:8px 0 4px">${aan.length ? aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' aan' : 'Alle lampen uit'}</div><div class="lampen">`;
+    c += T.lampen.map((l) => `<button class="lamp${l.aan ? ' on' : ''}" data-lamp="${esc(l.id)}">${l.aan ? '💡' : '○'} ${esc(l.naam.replace(/^shelly\S*\s*/i, ''))}</button>`).join('');
+    return html + c + '</div></div>';
+  }
   async function loadWeather() {
     const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
     try {
@@ -252,6 +284,7 @@
       const wk = S.filter((e) => e.d - new Date() < 7 * 864e5).slice(0, 6);
       html += `<div class="card">${wk.length ? wk.map((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '•', e.t]; return row({ ic: p[1], t: p[2], s: e.allDay ? e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : e.d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); }).join('') : '<div class="empty">Deze week niets op het programma.' + (S[0] ? ' Volgende: ' + esc(S[0].t) + ', ' + S[0].d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + '.' : '') + '</div>'}</div>`;
     }
+    html += thuisCard();
     html += sec('Apps') + appsGrid();
     return html;
   }
@@ -285,6 +318,7 @@
     if (ag.length) ctx.push('Agenda vandaag: ' + ag.map((e) => (e.allDay ? 'hele dag ' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ' ') + e.t).join('; ') + '.');
     const week = (ext.agenda || []).filter((e) => e.d - new Date() < 7 * 864e5 && ymd(e.d) !== today()).slice(0, 15);
     if (week.length) ctx.push('Agenda komende 7 dagen: ' + week.map((e) => e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric' }) + ' ' + (e.allDay ? '' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ' ') + e.t).join('; ') + '.');
+    const T = ext.thuis; if (T) ctx.push(`Thuis nu: ${T.vermogen == null ? '?' : Math.round(T.vermogen) + ' W'}; lampen aan: ${T.lampen.filter((l) => l.aan).map((l) => l.naam).join(', ') || 'geen'}.`);
     if (R && R.today) ctx.push(`Training vandaag (NickelRun): ${R.today.title}${R.today.km ? ', ' + R.today.km + ' km' : ''}${R.doneToday ? ' (gedaan)' : ''}.`);
     if (R && R.next) ctx.push(`Volgende training: ${R.next.title} op ${R.next.date}.`);
     const open = byKind('klus').filter((k) => !k.data.gedaan).map((k) => k.data.titel + (k.data.datum ? ' (' + k.data.datum + ')' : ''));
@@ -402,7 +436,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 5 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 6 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -491,6 +525,7 @@
     $$('[data-go]', v).forEach((b) => b.onclick = () => go(b.dataset.go));
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
     $$('[data-add]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); editItem(b.dataset.add); });
+    $$('[data-lamp]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleLamp(b.dataset.lamp); });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
       e.stopPropagation(); const it = items.find((i) => i.id === b.dataset.toggle); if (!it) return;
       b.classList.toggle('on'); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
@@ -514,7 +549,8 @@
   async function start() {
     $('#login').hidden = true; $('#shell').hidden = false;
     try { await loadAll(); } catch (e) { toast(e.message); }
-    loadRun(); loadSport(); loadWeather(); loadAgenda();
+    loadRun(); loadSport(); loadWeather(); loadAgenda(); loadThuis();
+    setInterval(() => { if (document.visibilityState === 'visible') loadThuis(); }, 60000);
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
