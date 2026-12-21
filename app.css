@@ -110,3 +110,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .chips .meer{color:var(--acc);border-style:dashed}
 .apr{grid-template-columns:1fr 70px auto}
 ol.steps{padding-left:20px;line-height:1.5}ol.steps li{margin-bottom:8px}ol.steps code{font-size:12px;background:var(--soft);padding:1px 5px;border-radius:5px;word-break:break-all}
+
+/* app-gevoel zoals NickelRun: niet zoomen, niet selecteren, niet doorschieten */
+html,body,button,input,select,textarea,a,label,summary{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:none}
+.tabbar,.top,.seg,.chips,.quick,.tile,.lamp,.row,.btn,button,.sec,.icon-btn,.sw,.chart{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,select,textarea{font-size:16px!important}
+img{-webkit-user-drag:none}
+button:active,.row:active,.tile:active,.lamp:active,.quick button:active{transform:scale(.97);transition:transform .08s}

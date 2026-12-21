@@ -554,7 +554,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 12 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 13 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -707,7 +707,12 @@
     });
   }
   function go(v) { view = v; localStorage.setItem('mijn:view', v); window.scrollTo(0, 0); render(); }
-  $$('#tabbar button').forEach((b) => b.onclick = () => go(b.dataset.v));
+  $$('#tabbar button').forEach((b) => b.onclick = () => {
+    if (b.dataset.v === view) { window.scrollTo({ top: 0, behavior: 'smooth' }); loadThuis(); loadRun(); loadWeather(); loadAgenda(); toast('Bijgewerkt'); return; }
+    go(b.dataset.v);
+  });
+  // dubbeltik-zoom op iOS voorkomen
+  let laatsteTik = 0; document.addEventListener('touchend', (e) => { const n = Date.now(); if (n - laatsteTik < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); laatsteTik = n; }, { passive: false });
   $('#btnAdd').onclick = () => {
     if (view === 'huis') editItem(sub.wezep);
     else if (view === 'lijsten') { const k = sub.lijsten; if (k === 'aankoop' || k === 'verhuizen') editItem('aankoop', null, { lijst: k }); else editItem(k); }
