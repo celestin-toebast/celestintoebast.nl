@@ -329,6 +329,86 @@ function snelLees(tekst: string, soortIn?: string, wanneerIn?: string) {
   return { soort, titel, data };
 }
 
+// ---- Zondag-weekoverzicht en zon-seintje ----
+async function zetInstelling(userId: string, patch: Record<string, unknown>) {
+  const { data: inst } = await admin.from("mijn_items").select("id,data").eq("user_id", userId).eq("kind", "instelling").limit(1);
+  if (inst?.[0]) await admin.from("mijn_items").update({ data: { ...inst[0].data, ...patch } }).eq("id", inst[0].id);
+}
+const plusDag = (s: string, n: number) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dagKort = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("nl-NL", { weekday: "short", timeZone: "UTC" }).replace(".", "");
+const kwh = (n: number) => (Math.round(n * 10) / 10).toLocaleString("nl-NL");
+function actDatum(a: any) {
+  const d = a && (a.date ?? a.start ?? a.startTime);
+  if (typeof d === "number") return amsDatum(new Date(d < 1e12 ? d * 1000 : d));
+  return d ? String(d).slice(0, 10) : "";
+}
+async function weekTekst(userId: string) {
+  const s = await settingsFor(userId), vandaag = amsDatum();
+  const dow = (new Date(vandaag + "T12:00:00Z").getUTCDay() + 6) % 7; // 0 = maandag
+  const ma = plusDag(vandaag, -dow), zo = plusDag(ma, 6), volgMa = plusDag(ma, 7), volgZo = plusDag(ma, 13);
+  const regels: string[] = [];
+  const SOORT: Record<string, string> = { fartlek: "fartlek", easy: "rustige duurloop", long: "lange duurloop", tempo: "tempoloop", interval: "intervallen", recovery: "herstelloop", race: "wedstrijd" };
+  try {
+    const { data } = await admin.from("nr_data").select("data").eq("user_id", userId).limit(1);
+    const lc = data?.[0]?.data?.["loopcoach:v1"]; const core = lc ? JSON.parse(lc) : null;
+    const all: any[] = []; (core?.plan?.weeks || []).forEach((wk: any) => (wk.workouts || []).forEach((x: any) => all.push(x)));
+    const gepland = all.filter((x) => x.date >= ma && x.date <= zo);
+    const gedaan = (core?.acts || []).filter((a: any) => { const d = actDatum(a); return d >= ma && d <= zo; });
+    const km = gedaan.reduce((t: number, a: any) => { const v = Number(a.km ?? a.distanceKm ?? (a.distance > 100 ? a.distance / 1000 : a.distance) ?? 0); return t + (isFinite(v) ? v : 0); }, 0);
+    if (gepland.length || gedaan.length) regels.push(`🏃 ${gedaan.length} van ${gepland.length} trainingen gedaan${km ? ` · ${kwh(km)} km` : ""}`);
+    const straks = all.filter((x) => x.date >= volgMa && x.date <= volgZo).sort((a, b) => a.date.localeCompare(b.date));
+    if (straks.length) regels.push("➡️ Volgende week: " + straks.map((x) => `${dagKort(x.date)} ${x.title || SOORT[x.type] || "training"}${x.km ? " " + x.km + " km" : ""}`).join(" · "));
+  } catch { /* */ }
+  try {
+    if (HA_URL && HA_TOKEN) {
+      const t: any = await thuis(false);
+      const wk = (t.week || []) as any[];
+      const af = wk.reduce((a, r) => a + (r.af || 0), 0), te = wk.reduce((a, r) => a + (r.terug || 0), 0), ga = wk.reduce((a, r) => a + (r.gas || 0), 0);
+      const ps = Number(s.prijsStroom) || 0.27, pt = Number(s.prijsTerug) || 0.08, pg = Number(s.prijsGas) || 1.30;
+      const eur = af * ps - te * pt + ga * pg;
+      regels.push(`⚡ Energie 7 dagen: ${kwh(af)} kWh, ${kwh(te)} terug, ${kwh(ga)} m³ gas ≈ €${Math.round(eur)}${s.prijsStroom ? "" : " (schatting)"}`);
+    }
+  } catch { /* */ }
+  try {
+    const { data } = await admin.from("mijn_items").select("kind,data").eq("user_id", userId).in("kind", ["klus", "herinnering"]);
+    const klus = (data || []).filter((x: any) => x.kind === "klus" && !x.data?.gedaan).length;
+    const her = (data || []).filter((x: any) => x.kind === "herinnering" && !x.data?.gedaan && x.data?.wanneer && amsDatum(new Date(x.data.wanneer)) >= volgMa && amsDatum(new Date(x.data.wanneer)) <= volgZo).length;
+    if (klus || her) regels.push(`✅ ${klus} open klusje${klus === 1 ? "" : "s"}${her ? ` · ${her} herinnering${her === 1 ? "" : "en"} volgende week` : ""}`);
+  } catch { /* */ }
+  try {
+    let n = 0; const eerste: string[] = [];
+    for (const a of (s.agendas || []) as any[]) {
+      const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue; const txt = await r.text();
+      for (let i = 0; i < 7; i++) { const dd = plusDag(volgMa, i); const it = icsVandaag(txt, dd); n += it.length; it.forEach((x) => eerste.length < 3 && eerste.push(`${dagKort(dd)} ${x.t}`)); }
+    }
+    regels.push(n ? `📅 ${n} afspra${n === 1 ? "ak" : "ken"} volgende week: ${eerste.join(" · ")}${n > 3 ? "…" : ""}` : "📅 Nog niets gepland volgende week");
+  } catch { /* */ }
+  return { titel: "Je week in Stip", tekst: regels.join("\n") || "Rustige week.", s };
+}
+async function stuurWeek(userId: string, forceer: boolean) {
+  const { titel, tekst, s } = await weekTekst(userId); const datum = amsDatum();
+  if (!forceer && s.weekGestuurd === datum) return { overgeslagen: true };
+  await dienst("notify", "mobile_app_iphone_van_celestin", { title: titel, message: tekst, data: { url: "https://celestintoebast.nl/", group: "stip-week" } });
+  await zetInstelling(userId, { weekGestuurd: datum });
+  return { verstuurd: true, tekst };
+}
+const ZON_W = 1500; // zoveel watt teruglevering of meer
+async function zonCheck(userId: string, forceer: boolean) {
+  const s = await settingsFor(userId), datum = amsDatum(), uur = amsUur();
+  if (!forceer && (uur < 9 || uur >= 17)) return { buiten: true };
+  if (!forceer && s.zonGestuurd === datum) return { alGestuurd: true };
+  const st: any = await ha(`/api/states/${P1.w}`); const w = Number(st?.state);
+  if (!isFinite(w)) return { geenMeting: true };
+  const terug = -w;
+  if (!forceer && terug < ZON_W) { if (s.zonSinds) await zetInstelling(userId, { zonSinds: null }); return { terug }; }
+  // twee metingen op rij (15 min) boven de grens voorkomt een seintje bij één zonnige minuut
+  if (!forceer && !s.zonSinds) { await zetInstelling(userId, { zonSinds: Date.now() }); return { eersteMeting: terug }; }
+  const kw = (terug / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 });
+  await dienst("notify", "mobile_app_iphone_van_celestin", { title: "☀️ Zon over", message: `Je levert nu ${kw} kW terug. Goed moment voor de wasmachine, vaatwasser of het opladen.`, data: { url: "https://celestintoebast.nl/", group: "stip-zon" } });
+  await zetInstelling(userId, { zonGestuurd: datum, zonSinds: null });
+  return { verstuurd: true, terug };
+}
 async function settingsFor(userId: string) {
   const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "instelling").limit(1);
   return (data && data[0] && data[0].data) || {};
@@ -352,6 +432,23 @@ Deno.serve(async (req) => {
       if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant niet ingesteld", { status: 503, headers: h });
       const id = await ownerId(); if (!id) return new Response("geen eigenaar", { status: 404, headers: h });
       return new Response(JSON.stringify(await stuurOchtend(id, forceer)), { headers: { ...h, "Content-Type": "application/json" } });
+    }
+    if (q.get("a") === "week" || q.get("a") === "zon") {
+      // Cron: zondag 19:00 weekoverzicht, elke 15 min zon-check. ?test=1 alleen voor de eigenaar.
+      let forceer = false;
+      if (q.get("test") === "1") {
+        const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+        const { data: u } = await admin.auth.getUser(jwt);
+        if ((u?.user?.email || "").toLowerCase() !== OWNER) return new Response("geen toegang", { status: 403, headers: h });
+        forceer = true;
+      } else if (q.get("a") === "week") {
+        const zondag = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", weekday: "short" }).format(new Date()) === "Sun";
+        if (!zondag || amsUur() !== 19) return new Response("niet nu", { status: 200, headers: h });
+      }
+      if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant niet ingesteld", { status: 503, headers: h });
+      const id = await ownerId(); if (!id) return new Response("geen eigenaar", { status: 404, headers: h });
+      const uit = q.get("a") === "week" ? await stuurWeek(id, forceer) : await zonCheck(id, forceer);
+      return new Response(JSON.stringify(uit), { headers: { ...h, "Content-Type": "application/json" } });
     }
     if (q.get("a") === "diag") {
       const { data, error } = await admin.from("mijn_items").select("id").eq("kind", "instelling");
