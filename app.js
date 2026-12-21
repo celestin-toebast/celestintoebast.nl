@@ -757,6 +757,7 @@
       <li>Kopieer je <b>widget-sleutel</b> (in Instellingen).</li>
       <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b> (of klein) → Voeg toe.</li>
       <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>, Bij tikken = <b>Open URL</b> met <code>https://celestintoebast.nl</code>, Parameter = <b>plak je sleutel</b>.</li></ol>
+      <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>, Parameter = je sleutel.</p>
       <p class="note">De widget toont weer, je training met het beste moment, je volgende afspraak en of er lampen aan staan. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
