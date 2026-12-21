@@ -119,3 +119,13 @@ body{overscroll-behavior-y:none}
 input,select,textarea{font-size:16px!important}
 img{-webkit-user-drag:none}
 button:active,.row:active,.tile:active,.lamp:active,.quick button:active{transform:scale(.97);transition:transform .08s}
+
+/* vast in breedte: niet meer zijwaarts schuiven (iOS) */
+html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none;position:relative}
+body{touch-action:pan-y}
+#shell,main,.top,.card,.sheet{max-width:100vw}
+.chips,.seg,.tiles,.lampen{touch-action:pan-x pan-y;max-width:100%}
+.chips{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}.chips::-webkit-scrollbar{display:none}
+.card,.tile,.row .main,.apn,.tn{min-width:0;overflow-wrap:anywhere}
+pre,code{white-space:pre-wrap;word-break:break-all}
+svg{max-width:100%}
