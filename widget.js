@@ -70,8 +70,10 @@ w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 // Kop: datum links, thuis rechts — op één lijn met de tegels eronder.
 const kop = w.addStack(); kop.size = new Size(W - 2 * PAD, KOP); kop.centerAlignContent();
 const datum = new Date().toLocaleDateString("nl-NL", { weekday: fam === "small" ? "short" : "long", day: "numeric", month: "short" }).replace(".", "");
-const stip = kop.addStack(); stip.size = new Size(9, 9); stip.cornerRadius = 4.5; stip.backgroundColor = rood; kop.addSpacer(7);
-tekst(kop, datum.charAt(0).toUpperCase() + datum.slice(1), 15, inkt, "vet"); kop.addSpacer();
+const dk = kop.addStack(); dk.bottomAlignContent();
+tekst(dk, datum.charAt(0).toUpperCase() + datum.slice(1), 15, inkt, "vet"); dk.addSpacer(2);
+const pv = dk.addStack(); pv.layoutVertically(); pv.addSpacer(); const stip = pv.addStack(); stip.size = new Size(5, 5); stip.cornerRadius = 2.5; stip.backgroundColor = rood; pv.addSpacer(3);
+kop.addSpacer();
 if (d.thuis && fam !== "small" && !d.fout) {
   const th = d.thuis;
   icoon(kop, th.lampenAan ? "lightbulb.fill" : "lightbulb", 12, th.lampenAan ? geel : grijs); kop.addSpacer(4);
