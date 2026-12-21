@@ -108,3 +108,5 @@ a.lnk{color:var(--acc);text-decoration:none}
 .apr{display:grid;grid-template-columns:1fr 90px 74px;gap:8px;align-items:center;font-size:14px;padding:4px 0}.apn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.apb i{display:block;height:100%;background:var(--af);border-radius:4px}.apv{text-align:right;color:var(--muted);font-size:13px}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .chips .meer{color:var(--acc);border-style:dashed}
+.apr{grid-template-columns:1fr 70px auto}
+ol.steps{padding-left:20px;line-height:1.5}ol.steps li{margin-bottom:8px}ol.steps code{font-size:12px;background:var(--soft);padding:1px 5px;border-radius:5px;word-break:break-all}

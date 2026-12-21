@@ -280,12 +280,22 @@
     if (!T) return `<div class="card" style="margin-top:8px"><div class="empty">Thuis ${ext.thuisErr === 'geen toegang' ? 'is niet voor dit account.' : 'is niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '. Probeer het zo opnieuw.'}</div></div>`;
     const V = T.vandaag || {};
     let html = `<div class="card pad hero2"><div class="thuisnu"><b>${vermogenTxt(T.vermogen)}</b><span class="muted small">nu</span></div><div class="stats3"><div><b>${kwh(V.afname)}</b><span>afgenomen</span></div><div><b>${kwh(V.teruglevering)}</b><span>teruggeleverd</span></div><div><b>${V.gas == null ? '–' : (+V.gas).toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + ' m³'}</b><span>gas</span></div></div>`;
+    const P = prijzen(), kv = kosten(V);
+    if (kv != null && T.uren) html += `<div class="muted small" style="margin:-4px 0 10px">Kosten vandaag tot nu: <b style="color:var(--ink)">${euro(kv)}</b>${P.schatting ? ' · <a class="lnk" data-sheet="settings">schatting, vul je prijzen in</a>' : ''}</div>`;
     html += `<div class="quick"><button data-allesuit>💡 Alles uit</button><button data-buiten="1">🌙 Buiten aan</button><button data-buiten="0">Buiten uit</button></div></div>`;
     html += sec('Vandaag per uur');
     const uren = (T.uren || []).map((r) => Object.assign({}, r, { h: new Date(r.t).getHours() }));
     html += staaf(uren, (r, lang) => lang ? String(r.h).padStart(2, '0') + ':00–' + String((r.h + 1) % 24).padStart(2, '0') + ':00' : (r.h % 6 === 0 ? String(r.h) : ''), 'Vandaag per uur');
     html += sec('Afgelopen 7 dagen');
     html += staaf(T.week || [], (r, lang) => new Date(r.t).toLocaleDateString('nl-NL', lang ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'short' }), 'Afgelopen 7 dagen');
+    const M = T.maanden || [];
+    if (M.length) {
+      const deze = M[M.length - 1], km = kosten(deze) + (P.vast || 0);
+      html += sec('Deze maand') + `<div class="card pad"><div class="stats3"><div><b>${kwh(deze.af, 0)}</b><span>afgenomen</span></div><div><b>${kwh(deze.terug, 0)}</b><span>terug</span></div><div><b>${(+deze.gas || 0).toLocaleString('nl-NL', { maximumFractionDigits: 0 })} m³</b><span>gas</span></div></div><div class="muted small">Kosten deze maand tot nu: <b style="color:var(--ink)">${euro(km)}</b>${P.vast ? ' (incl. ' + euro(P.vast) + ' vast)' : ''}${P.schatting ? ' · schatting' : ''}</div></div>`;
+      if (M.length > 1) html += staaf(M, (r, lang) => new Date(r.t).toLocaleDateString('nl-NL', lang ? { month: 'long', year: 'numeric' } : { month: 'short' }), 'Per maand');
+      const am = T.apparatenMaand || [];
+      if (am.length) { const mx = Math.max(...am.map((a) => a.kwh)); html += `<div class="card pad" style="margin-top:10px"><div class="muted small" style="margin-bottom:6px">Grootste verbruikers deze maand</div>${am.slice(0, 8).map((a) => `<div class="apr"><div class="apn">${esc(a.naam)}</div><div class="apb"><i style="width:${Math.max(2, a.kwh / mx * 100)}%"></i></div><div class="apv">${kwh(a.kwh, 1)} · ${euro(a.kwh * P.stroom)}</div></div>`).join('')}</div>`; }
+    }
     const scenes = T.scenes || [];
     (T.ruimtes || []).forEach((R) => {
       const lampen = R.items.filter((i) => i.lamp), overig = R.items.filter((i) => !i.lamp), aan = lampen.filter((i) => i.aan).length;
@@ -315,7 +325,7 @@
   async function loadWeather() {
     const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
     try {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=3`);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=3`);
       ext.weer = await r.json();
     } catch (e) { ext.weer = null; }
     render();
@@ -356,7 +366,10 @@
     else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
     else {
       const w = R.today, n = R.next;
-      html += `<div class="card">${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
+      const doel = w && !R.doneToday ? w : (n && days(t, n.date) <= 2 ? n : null);
+      const B = doel ? besteLoopUur(doel.date) : null;
+      const bRow = B ? row({ ic: B.kans >= 60 ? '☔️' : '🌤️', t: 'Beste moment ' + (doel === w ? 'vandaag' : rel(doel.date)) + ': ' + String(B.uur).padStart(2, '0') + ':00', s: `${B.kans}% kans op regen · ${Math.round(B.temp)}° · wind ${Math.round(B.wind)} km/u${B.vak ? ' · vakantie' : ''}` }) : '';
+      html += `<div class="card">${bRow}${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
     }
 
     // te doen
@@ -392,7 +405,9 @@
       const [ic, txt] = WMO(W.current.weather_code), dl = W.daily;
       wx = `<div class="wx"><span class="e">${ic}</span><b>${Math.round(W.current.temperature_2m)}°</b><span class="muted small">${txt} · ${Math.round(dl.temperature_2m_min[0])}–${Math.round(dl.temperature_2m_max[0])}° · regen ${dl.precipitation_probability_max[0]}%</span></div>`;
       const R = ext.run;
-      if (R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(String(R.today.title || 'training').toLowerCase())} in een droog moment of neem een jack mee.`);
+      const BL = R && R.today && !R.doneToday ? besteLoopUur(R.today.date) : null;
+      if (BL && dl.precipitation_probability_max[0] >= 40) tips.push(`🏃 Droogste moment voor je ${esc(String(R.today.title || 'training').toLowerCase())}: ${String(BL.uur).padStart(2, '0')}:00 (${BL.kans}% kans op regen).`);
+      else if (!BL && R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(String(R.today.title || 'training').toLowerCase())} in een droog moment of neem een jack mee.`);
       if (R && R.next && R.next.date === ymd(Date.now() + 864e5) && dl.precipitation_probability_max[1] >= 60) tips.push(`🌧️ Morgen ${dl.precipitation_probability_max[1]}% kans op regen bij je ${esc(String(R.next.title || 'training').toLowerCase())}.`);
       if (dl.temperature_2m_min[1] <= 0) tips.push(`❄️ Morgen vriest het (${Math.round(dl.temperature_2m_min[1])}°): ruiten krabben, gladheid bij het hardlopen.`);
     }
@@ -539,7 +554,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 11 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 12 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -586,6 +601,25 @@
     };
     if (item) $('#btnDel').onclick = async () => { if (!confirm('Verwijderen' + (kind === 'document' && d.path ? ' (ook het bestand)' : '') + '?')) return; try { await del(item); closeSheet(); toast('Verwijderd'); } catch (e) { toast(e.message); } };
   }
+  const PRIJS_STD = { stroom: 0.27, terug: 0.08, gas: 1.30, vast: 0 };
+  const prijzen = () => { const s = settings(); return { stroom: s.prijsStroom ?? PRIJS_STD.stroom, terug: s.prijsTerug ?? PRIJS_STD.terug, gas: s.prijsGas ?? PRIJS_STD.gas, vast: s.vastPerMaand ?? PRIJS_STD.vast, schatting: s.prijsStroom == null }; };
+  const VAK_STD = { van: '2026-12-24', tot: '2027-01-03' };
+  const vakantie = () => { const s = settings(); return { van: s.vakantieVan || (s.vakantieVan === '' ? '' : VAK_STD.van), tot: s.vakantieTot || (s.vakantieTot === '' ? '' : VAK_STD.tot) }; };
+  const euro = (v) => v == null || !isFinite(v) ? '–' : '€ ' + v.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const kosten = (r) => { if (!r) return null; const P = prijzen(); return (r.af || r.afname || 0) * P.stroom - (r.terug ?? r.teruglevering ?? 0) * P.terug + (r.gas || 0) * P.gas; };
+  function besteLoopUur(datum) {
+    const W = ext.weer; if (!W || !W.hourly) return null;
+    const d = new Date(datum + 'T12:00'), V = vakantie(), vak = V.van && V.tot && datum >= V.van && datum <= V.tot;
+    const [van, tot] = (d.getDay() === 0 || d.getDay() === 6 || vak) ? [8, 20] : [17, 21];
+    const nu = new Date(); let best = null; const H = W.hourly;
+    H.time.forEach((t, i) => {
+      if (!t.startsWith(datum)) return; const uur = +t.slice(11, 13); if (uur < van || uur > tot) return;
+      if (datum === ymd(nu) && uur < nu.getHours()) return;
+      const sc = (H.precipitation_probability[i] || 0) + (H.precipitation[i] || 0) * 30 + Math.max(0, (H.wind_speed_10m[i] || 0) - 15) * 1.5 + ((H.temperature_2m[i] ?? 5) < 0 ? 10 : 0);
+      if (!best || sc < best.sc) best = { uur, sc, kans: H.precipitation_probability[i] || 0, temp: H.temperature_2m[i], wind: H.wind_speed_10m[i], vak };
+    });
+    return best;
+  }
   function editSettings() {
     const s = settings(), it = byKind('instelling')[0];
     const agTxt = (s.agendas || []).map((x) => (x.naam || 'Agenda') + ' | ' + x.url).join('\n');
@@ -601,10 +635,21 @@
       <label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="opleveringOnzeker" ${s.opleveringOnzeker !== false ? 'checked' : ''} style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Datum is nog een verwachting</span></label>
       <label class="f"><span>HomeDNA-link (web of app)</span><input type="url" name="homedna" value="${esc(s.homedna || '')}" placeholder="https://…"></label>
       <label class="f"><span>Totaalbudget inrichting (€)</span><input type="number" inputmode="decimal" name="budget" value="${esc(s.budget || '')}"></label>
+      <h4>Energieprijzen (vast contract)</h4>
+      <div class="f2"><label class="f"><span>Stroom €/kWh</span><input name="prijsStroom" inputmode="decimal" value="${esc(s.prijsStroom ?? '')}" placeholder="${PRIJS_STD.stroom}"></label><label class="f"><span>Teruglevering €/kWh</span><input name="prijsTerug" inputmode="decimal" value="${esc(s.prijsTerug ?? '')}" placeholder="${PRIJS_STD.terug}"></label></div>
+      <div class="f2"><label class="f"><span>Gas €/m³</span><input name="prijsGas" inputmode="decimal" value="${esc(s.prijsGas ?? '')}" placeholder="${PRIJS_STD.gas}"></label><label class="f"><span>Vaste kosten €/maand</span><input name="vastPerMaand" inputmode="decimal" value="${esc(s.vastPerMaand ?? '')}" placeholder="0"></label></div>
+      <p class="note">Leeg = schatting (${PRIJS_STD.stroom} / ${PRIJS_STD.terug} / ${PRIJS_STD.gas}). Prijzen staan op de jaarafrekening of in de app van de leverancier, inclusief btw en belastingen.</p>
+      <h4>Hardlopen</h4>
+      <div class="f2"><label class="f"><span>Vakantie van</span><input type="date" name="vakantieVan" value="${esc(vakantie().van)}"></label><label class="f"><span>t/m</span><input type="date" name="vakantieTot" value="${esc(vakantie().tot)}"></label></div>
+      <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
+      <h4>Siri: "Zet in Mijn"</h4>
+      ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
       <h4>Weer</h4>
       <div class="f2"><label class="f"><span>Breedtegraad</span><input name="lat" inputmode="decimal" value="${esc(s.lat || 52.4767)}"></label><label class="f"><span>Lengtegraad</span><input name="lon" inputmode="decimal" value="${esc(s.lon || 6.0614)}"></label></div>
       <p class="note">Standaard Hattemerbroek. Na de verhuizing: Wezep is ongeveer 52.46 / 6.00.</p>
       <div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
+    const cs = $('#copySnel'); if (cs) cs.onclick = async () => { try { await navigator.clipboard.writeText(s.snelToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.snelToken); } };
+    const hs = $('#hulpSnel'); if (hs) hs.onclick = siriUitleg;
     const cf = $('#copyFeed'); if (cf) cf.onclick = async () => { try { await navigator.clipboard.writeText(feedUrl.replace(/^webcal:/, 'https:')); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', feedUrl); } };
     $('#frm').onsubmit = async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
@@ -612,9 +657,24 @@
       const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
       let feedToken = s.feedToken || '';
       if (fd.get('makeFeed') === 'on' || fd.get('resetFeed') === 'on') feedToken = rnd();
-      const data = Object.assign({}, s, { agendas, feedToken, oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
-      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if (feedToken && feedToken !== s.feedToken) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
+      let snelToken = s.snelToken || '';
+      if (fd.get('makeSnel') === 'on' || fd.get('resetSnel') === 'on') snelToken = rnd();
+      const getal = (k) => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
+      const data = Object.assign({}, s, { agendas, feedToken, snelToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
+      try { await save('instelling', data, it && it.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
     };
+  }
+  function siriUitleg() {
+    const url = URL_ + '/functions/v1/mijn?a=snel';
+    openSheet(`<h3>Opdracht "Zet in Mijn"</h3><ol class="steps">
+      <li>Open de app <b>Opdrachten</b> → <b>+</b> → noem hem <b>Zet in Mijn</b>.</li>
+      <li>Voeg <b>Vraag om invoer</b> toe (tekst), vraag: <i>Wat moet erin?</i></li>
+      <li>Voeg <b>Kies uit menu</b> toe met: Notitie, Klusje, Herinnering. Zet in elke keuze een tekst <i>notitie</i>, <i>klus</i> of <i>herinnering</i>.</li>
+      <li>Voeg <b>Haal inhoud op van URL</b> toe: <code>${esc(url)}</code><br>Methode <b>POST</b>, aanvraagtekst <b>JSON</b> met:<br><code>t</code> = je sleutel (Kopieer sleutel in Instellingen)<br><code>tekst</code> = Opgegeven invoer<br><code>soort</code> = Menuresultaat</li>
+      <li>Voeg <b>Toon resultaat</b> toe.</li>
+      <li>Zeg: <b>"Hé Siri, Zet in Mijn"</b>. Een herinnering krijgt standaard een melding over een uur; tijd aanpassen doe je in Mijn.</li></ol>
+      <div class="acts"><button class="btn" id="cpUrl">Kopieer adres</button></div>`);
+    $('#cpUrl').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Adres gekopieerd'); } catch (e) { prompt('Kopieer:', url); } };
   }
   function quickAdd() {
     openSheet(`<h3>Snel toevoegen</h3><div class="card">${row({ ic: '🔔', t: 'Herinnering', s: 'met melding op je iPhone', href: '#add:herinnering' })}${row({ ic: '✅', t: 'Klusje', s: 'iets om te doen', href: '#add:klus' })}${row({ ic: '📝', t: 'Notitie', s: 'idee, maat, lijstje', href: '#add:notitie' })}${row({ ic: '🏠', t: 'Keuze voor het huis', href: '#add:keuze' })}${row({ ic: '🛒', t: 'Aankoop', href: '#add:aankoop' })}</div>`);
