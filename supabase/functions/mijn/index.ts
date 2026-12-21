@@ -11,15 +11,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 function secretKey(): string {
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); return Object.values(j)[0] as string; } catch { return ""; }
+  // Eerst de nieuwe geheime sleutel (sb_secret_…); de oude service_role-sleutel kan uitgeschakeld zijn.
+  try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); const v = Object.values(j)[0]; if (v) return String(v); } catch { /* */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 }
 const SR = secretKey();
 const admin = createClient(SB_URL, SR, { auth: { persistSession: false } });
 // Zoek de eigenaar bij een geheim token: alle instelling-rijen ophalen en in code vergelijken (betrouwbaarder dan een JSON-filter).
 async function zoekToken(veld: string, t: string): Promise<{ data: { user_id: string }[] }> {
-  const { data } = await admin.from("mijn_items").select("user_id, data").eq("kind", "instelling");
+  const { data, error } = await admin.from("mijn_items").select("user_id, data").eq("kind", "instelling");
+  if (error) console.error("zoekToken", error.message);
   const r = (data || []).find((x: any) => x?.data?.[veld] && String(x.data[veld]) === t);
   return { data: r ? [{ user_id: r.user_id }] : [] };
 }
@@ -351,6 +352,10 @@ Deno.serve(async (req) => {
       if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant niet ingesteld", { status: 503, headers: h });
       const id = await ownerId(); if (!id) return new Response("geen eigenaar", { status: 404, headers: h });
       return new Response(JSON.stringify(await stuurOchtend(id, forceer)), { headers: { ...h, "Content-Type": "application/json" } });
+    }
+    if (q.get("a") === "diag") {
+      const { data, error } = await admin.from("mijn_items").select("id").eq("kind", "instelling");
+      return new Response(JSON.stringify({ rijen: data?.length ?? null, fout: error?.message || null, nieuw: !!Deno.env.get("SUPABASE_SECRET_KEYS"), oud: !!Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") }), { headers: { "Content-Type": "application/json" } });
     }
     if (q.get("a") === "snel") {
       // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
