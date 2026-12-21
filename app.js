@@ -554,7 +554,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 17 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 18 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -672,16 +672,22 @@
     };
   }
   function siriUitleg() {
-    const url = URL_ + '/functions/v1/mijn?a=snel';
-    openSheet(`<h3>Opdracht "Zet in Mijn"</h3><ol class="steps">
-      <li>Open de app <b>Opdrachten</b> → <b>+</b> → noem hem <b>Zet in Mijn</b>.</li>
-      <li>Voeg <b>Vraag om invoer</b> toe (tekst), vraag: <i>Wat moet erin?</i></li>
-      <li>Voeg <b>Kies uit menu</b> toe met: Notitie, Klusje, Herinnering. Zet in elke keuze een tekst <i>notitie</i>, <i>klus</i> of <i>herinnering</i>.</li>
-      <li>Voeg <b>Haal inhoud op van URL</b> toe: <code>${esc(url)}</code><br>Methode <b>POST</b>, aanvraagtekst <b>JSON</b> met:<br><code>t</code> = je sleutel (Kopieer sleutel in Instellingen)<br><code>tekst</code> = Opgegeven invoer<br><code>soort</code> = Menuresultaat</li>
-      <li>Voeg <b>Toon resultaat</b> toe.</li>
-      <li>Zeg: <b>"Hé Siri, Zet in Mijn"</b>. Een herinnering krijgt standaard een melding over een uur; tijd aanpassen doe je in Mijn.</li></ol>
-      <div class="acts"><button class="btn" id="cpUrl">Kopieer adres</button></div>`);
-    $('#cpUrl').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Adres gekopieerd'); } catch (e) { prompt('Kopieer:', url); } };
+    const s = settings();
+    const link = URL_ + '/functions/v1/mijn?a=snel&t=' + (s.snelToken || 'JE-SLEUTEL') + '&tekst=';
+    openSheet(`<h3>Opdracht "Zet in Mijn"</h3>
+      <p class="note">4 stappen in de app <b>Opdrachten</b>. Daarna zeg je: <b>"Hé Siri, zet in Mijn"</b> en spreek je in wat je wilt.</p>
+      <div class="acts" style="margin:6px 0 12px"><button class="btn primary" id="cpLink">1 · Kopieer je persoonlijke link</button></div>
+      <ol class="steps">
+        <li>Opdrachten → <b>+</b> (rechtsboven). Tik bovenaan op de naam en noem hem <b>Zet in Mijn</b>.</li>
+        <li>Zoek de actie <b>Vraag om invoer</b> en voeg toe. Tik op "Prompt" en typ: <i>Wat moet erin?</i></li>
+        <li>Zoek <b>URL-codering</b> (of "Codeer URL") en voeg toe. Hij pakt vanzelf <i>Opgegeven invoer</i>.</li>
+        <li>Zoek <b>Tekst</b> en voeg toe. <b>Plak je link</b> erin en tik daarna direct achter de link op de variabele <b>Gecodeerde tekst</b> (staat boven het toetsenbord).</li>
+        <li>Zoek <b>Haal inhoud op van URL</b> en voeg toe (laat alles standaard staan).</li>
+        <li>Zoek <b>Toon melding</b> en voeg toe; hij toont wat er is opgeslagen.</li>
+      </ol>
+      <p class="note"><b>Zo praat je ertegen:</b><br>"Herinner me morgen om 9 uur aan de container" → herinnering met melding<br>"Klusje: lamp schuur vervangen" → klusje<br>"Kopen: hardloopsokken" → aankooplijst<br>Al het andere → notitie</p>
+      <p class="note">Deel je link met niemand: wie hem heeft, kan dingen in je Mijn zetten. Nieuwe nodig? Instellingen → Nieuwe sleutel maken.</p>`);
+    $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
   function widgetUitleg() {
     const scriptUrl = location.origin + '/widget.js';

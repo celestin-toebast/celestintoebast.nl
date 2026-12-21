@@ -278,6 +278,50 @@ async function ownerId() {
   return data?.users?.find((u) => (u.email || "").toLowerCase() === OWNER)?.id || null;
 }
 
+
+// Gesproken zin -> soort, titel en tijd. Bv. "herinner me morgen om 9 uur aan de container"
+function amsNaarIso(y: number, m: number, d: number, h: number, mi: number) {
+  const guess = new Date(Date.UTC(y, m - 1, d, h, mi));
+  const off = (Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", hourCycle: "h23" }).format(guess)) - guess.getUTCHours() + 24) % 24;
+  return new Date(guess.getTime() - off * 3600e3).toISOString();
+}
+function snelLees(tekst: string, soortIn?: string, wanneerIn?: string) {
+  let t = tekst.trim().replace(/\s+/g, " ");
+  let soort = ["notitie", "klus", "herinnering", "aankoop"].includes(String(soortIn)) ? String(soortIn) : "";
+  const weg = (re: RegExp) => { t = t.replace(re, "").trim(); };
+  if (!soort) {
+    if (/^(herinner( me)?|herinnering|reminder)\b/i.test(t)) { soort = "herinnering"; weg(/^(herinner( me)?|herinnering|reminder)( aan| om| dat| eraan)?\b[:,]?/i); }
+    else if (/^(klus(je)?|taak|to ?do)\b/i.test(t)) { soort = "klus"; weg(/^(klus(je)?|taak|to ?do)\b[:,]?/i); }
+    else if (/^(kopen|koop|boodschap(pen)?|bestellen)\b/i.test(t)) { soort = "aankoop"; weg(/^(kopen|koop|boodschap(pen)?|bestellen)\b[:,]?/i); }
+    else if (/^(notitie|noteer|onthoud)\b/i.test(t)) { soort = "notitie"; weg(/^(notitie|noteer|onthoud)\b[:,]?/i); }
+  }
+  // tijd
+  const nu = new Date(); const P = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(nu);
+  const g = (x: string) => Number(P.find((p) => p.type === x)!.value);
+  let dag = 0, uur: number | null = null, min = 0, heeftTijd = false;
+  if (/\bovermorgen\b/i.test(t)) { dag = 2; weg(/\bovermorgen\b/i); } else if (/\bmorgen(ochtend|middag|avond)?\b/i.test(t)) { const m = t.match(/\bmorgen(ochtend|middag|avond)?\b/i)!; dag = 1; if (m[1]) { uur = m[1] === "ochtend" ? 8 : m[1] === "middag" ? 13 : 19; heeftTijd = true; } weg(/\bmorgen(ochtend|middag|avond)?\b/i); }
+  if (/\bvanavond\b/i.test(t)) { uur = 19; heeftTijd = true; weg(/\bvanavond\b/i); }
+  const tm = t.match(/\b(?:om|rond)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uur|u)?\b/i) || t.match(/\b(\d{1,2})[:.](\d{2})\b/);
+  if (tm) { uur = Number(tm[1]); min = Number(tm[2] || 0); heeftTijd = true; t = t.replace(tm[0], "").trim(); }
+  t = t.replace(/^(aan|om|dat|te)\s+/i, "").replace(/\s{2,}/g, " ").replace(/[\s,.]+$/, "").trim();
+  if (soort === "" ) soort = heeftTijd || dag ? "herinnering" : "notitie";
+  const titel = t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+  const data: Record<string, unknown> = { titel: titel.slice(0, 120), via: "Siri" };
+  if (soort === "notitie") data.tekst = titel;
+  if (soort === "aankoop") data.lijst = "aankoop";
+  if (soort === "herinnering") {
+    if (wanneerIn && !isNaN(+new Date(wanneerIn))) data.wanneer = new Date(wanneerIn).toISOString();
+    else if (heeftTijd || dag) {
+      const basis = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + dag));
+      let iso = amsNaarIso(basis.getUTCFullYear(), basis.getUTCMonth() + 1, basis.getUTCDate(), uur ?? 9, uur == null ? 0 : min);
+      if (!dag && new Date(iso) < nu) { const b2 = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + 1)); iso = amsNaarIso(b2.getUTCFullYear(), b2.getUTCMonth() + 1, b2.getUTCDate(), uur ?? 9, min); }
+      data.wanneer = iso;
+    } else data.wanneer = new Date(nu.getTime() + 3600e3).toISOString();
+  }
+  if (soort === "klus" && dag) { const d = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + dag)); data.datum = d.toISOString().slice(0, 10); }
+  return { soort, titel, data };
+}
+
 async function settingsFor(userId: string) {
   const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "instelling").limit(1);
   return (data && data[0] && data[0].data) || {};
@@ -303,22 +347,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify(await stuurOchtend(id, forceer)), { headers: { ...h, "Content-Type": "application/json" } });
     }
     if (q.get("a") === "snel") {
-      // Siri / Opdrachten: POST {t, tekst, soort?, wanneer?} met je eigen snel-token uit Instellingen
-      if (req.method !== "POST") return new Response("gebruik POST", { status: 405 });
-      const b = await req.json().catch(() => ({}));
+      // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
+      const b = req.method === "POST" ? await req.json().catch(() => ({})) : Object.fromEntries(q.entries());
       const t = String(b.t || "");
-      if (t.length < 32) return new Response("onbekend", { status: 404 });
+      if (t.length < 32) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       const { data: own } = await admin.from("mijn_items").select("user_id").eq("kind", "instelling").eq("data->>snelToken", t).limit(1);
-      if (!own?.[0]) return new Response("onbekend", { status: 404 });
-      const tekst = String(b.tekst || "").trim().slice(0, 500);
-      if (!tekst) return new Response("lege tekst", { status: 400 });
-      const soort = ["notitie", "klus", "herinnering", "aankoop"].includes(b.soort) ? b.soort : "notitie";
-      const data: Record<string, unknown> = { titel: tekst, via: "Siri" };
-      if (soort === "herinnering") { const d = b.wanneer ? new Date(b.wanneer) : new Date(Date.now() + 3600e3); if (!isNaN(+d)) data.wanneer = d.toISOString(); }
-      if (soort === "notitie") { data.tekst = tekst; data.titel = tekst.split(/[.!?\n]/)[0].slice(0, 80); }
-      const { error } = await admin.from("mijn_items").insert({ user_id: own[0].user_id, kind: soort, data });
-      if (error) return new Response("opslaan mislukt", { status: 500 });
-      return new Response(`Staat in Mijn (${soort}): ${String(data.titel)}`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      if (!own?.[0]) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      const r = snelLees(String(b.tekst || ""), b.soort, b.wanneer);
+      if (!r.titel) return new Response("Ik hoorde niets. Probeer het nog eens.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      const { error } = await admin.from("mijn_items").insert({ user_id: own[0].user_id, kind: r.soort, data: r.data });
+      if (error) return new Response("Opslaan mislukt", { status: 500 });
+      const wanneer = r.data.wanneer ? " · " + new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(String(r.data.wanneer))) : "";
+      const label: Record<string, string> = { notitie: "Notitie", klus: "Klusje", herinnering: "Herinnering", aankoop: "Aankoop" };
+      return new Response(`✓ ${label[r.soort]}: ${r.titel}${wanneer}`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     if (q.get("a") === "widget") {
       // iPhone-widget (Scriptable): alleen lezen, met je eigen widgetToken uit Instellingen
