@@ -47,6 +47,8 @@ function amsMidnightIso() {
   const d = new Date(`${g("year")}-${g("month")}-${g("day")}T00:00:00Z`);
   return new Date(d.getTime() + (offH === 0 ? 0 : offH - 24) * 3600e3).toISOString();
 }
+const LAMPNAAM = /verlicht|lamp|spot|led|twilight|heineken|hooiberg/i;
+const GEEN_LAMP = /stroom|thermostaat|plug|dartbord|weiland/i;
 async function thuis() {
   const states: any[] = await ha("/api/states");
   const st = (id: string) => states.find((x) => x.entity_id === id);
@@ -63,7 +65,7 @@ async function thuis() {
   } catch { /* vandaag-cijfers zijn optioneel */ }
   const lamps = states
     .filter((x) => (x.entity_id.startsWith("light.") || (x.entity_id.startsWith("switch.") && /shelly/.test(x.entity_id) && !/firmware|beta|restart/i.test(x.entity_id))) && ["on", "off"].includes(x.state))
-    .map((x) => ({ id: x.entity_id, naam: x.attributes?.friendly_name || x.entity_id, aan: x.state === "on" }))
+    .map((x) => { const naam = x.attributes?.friendly_name || x.entity_id; return { id: x.entity_id, naam, aan: x.state === "on", lamp: x.entity_id.startsWith("light.") ? !GEEN_LAMP.test(naam) : LAMPNAAM.test(naam) && !GEEN_LAMP.test(naam) }; })
     .filter((l) => !/segment \d+$/i.test(l.naam))
     .sort((a, b) => Number(b.aan) - Number(a.aan) || a.naam.localeCompare(b.naam));
   return {
@@ -92,6 +94,18 @@ Deno.serve(async (req) => {
       if (!HA_URL || !HA_TOKEN) return new Response("HA_URL/HA_TOKEN nog niet ingesteld", { status: 503, headers: h });
       if (req.method === "POST") {
         const b = await req.json().catch(() => ({}));
+        if (b.alles === "uit") {
+          // alleen lampen: geen stroom, thermostaat, stekkers of andere apparaten
+          const st: any[] = await ha("/api/states");
+          const lamp = (x: any) => x.state === "on" && (x.entity_id.startsWith("light.") || (x.entity_id.startsWith("switch.") && LAMPNAAM.test(x.attributes?.friendly_name || "")))
+            && !GEEN_LAMP.test(x.attributes?.friendly_name || "") && !/segment \d+$/i.test(x.attributes?.friendly_name || "");
+          const ids = st.filter(lamp).map((x) => x.entity_id);
+          const lights = ids.filter((i) => i.startsWith("light.")), sw = ids.filter((i) => i.startsWith("switch."));
+          if (lights.length) await ha("/api/services/light/turn_off", { method: "POST", body: JSON.stringify({ entity_id: lights }) });
+          if (sw.length) await ha("/api/services/switch/turn_off", { method: "POST", body: JSON.stringify({ entity_id: sw }) });
+          await new Promise((r) => setTimeout(r, 800));
+          return new Response(JSON.stringify(await thuis()), { headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+        }
         const ent = String(b.entity || "");
         if (!/^(light|switch)\.[a-z0-9_]+$/.test(ent)) return new Response("ongeldig", { status: 400, headers: h });
         await ha(`/api/services/${ent.split(".")[0]}/toggle`, { method: "POST", body: JSON.stringify({ entity_id: ent }) });

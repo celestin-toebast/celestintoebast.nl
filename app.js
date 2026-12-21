@@ -205,19 +205,32 @@
       ext.thuis = await r.json(); render();
     } catch (e) { toast('Schakelen lukte niet: ' + e.message); loadThuis(); }
   }
+  async function allesUit() {
+    const aan = (ext.thuis ? ext.thuis.lampen : []).filter((l) => l.aan && l.lamp !== false);
+    if (!aan.length) { toast('Er staan geen lampen aan'); return; }
+    if (!confirm(aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' uitzetten? Dit geldt voor het hele huis.')) return;
+    try {
+      const r = await fetch(FN() + '?a=thuis', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ alles: 'uit' }) });
+      if (!r.ok) throw new Error(await r.text());
+      ext.thuis = await r.json(); render(); toast('Lampen uit');
+    } catch (e) { toast('Lukte niet: ' + e.message); }
+  }
   function thuisCard() {
     const T = ext.thuis;
-    let html = sec('Thuis', `<a href="${esc(C.thuisUrl)}">Home Assistant ›</a>`);
+    let html = sec('Thuis', `<span style="display:inline-flex;gap:14px">${ext.thuis && ext.thuis.lampen.some((l) => l.aan && l.lamp !== false) ? '<button data-allesuit>Alles uit</button>' : ''}<a href="${esc(C.thuisUrl)}">Home Assistant ›</a></span>`);
     if (T === undefined) return html + `<div class="card"><div class="empty">Laden…</div></div>`;
     if (!T) return html + `<div class="card"><div class="empty">Thuis ${ext.thuisErr === 'nog niet gekoppeld' ? 'is nog niet gekoppeld (Home Assistant-token ontbreekt).' : 'niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '.'}</div></div>`;
     const kwh = (v) => v == null ? '–' : v.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' kWh';
     const w = T.vermogen;
     const wTxt = w == null ? '–' : (w < 0 ? '☀️ ' + Math.round(-w) + ' W terug' : '⚡ ' + Math.round(w) + ' W');
-    const aan = T.lampen.filter((l) => l.aan);
+    const lampen = T.lampen.filter((l) => l.lamp !== false), overig = T.lampen.filter((l) => l.lamp === false);
+    const aan = lampen.filter((l) => l.aan);
     let c = `<div class="card pad"><div class="thuisnu"><b>${wTxt}</b><span class="muted small">nu · vandaag ${kwh(T.vandaag.afname)} afgenomen · ${kwh(T.vandaag.teruglevering)} terug${T.vandaag.gas != null ? ' · ' + T.vandaag.gas.toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + ' m³ gas' : ''}</span></div>`;
     c += `<div class="muted small" style="margin:8px 0 4px">${aan.length ? aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' aan' : 'Alle lampen uit'}</div><div class="lampen">`;
-    c += T.lampen.map((l) => `<button class="lamp${l.aan ? ' on' : ''}" data-lamp="${esc(l.id)}">${l.aan ? '💡' : '○'} ${esc(l.naam.replace(/^shelly\S*\s*/i, ''))}</button>`).join('');
-    return html + c + '</div></div>';
+    const knop = (l) => `<button class="lamp${l.aan ? ' on' : ''}" data-lamp="${esc(l.id)}">${l.aan ? (l.lamp === false ? '🟢' : '💡') : '○'} ${esc(l.naam.replace(/^shelly\S*\s*/i, ''))}</button>`;
+    c += lampen.map(knop).join('') + '</div>';
+    if (overig.length) c += `<div class="muted small" style="margin:10px 0 4px">Overige schakelaars</div><div class="lampen">${overig.map(knop).join('')}</div>`;
+    return html + c + '</div>';
   }
   async function loadWeather() {
     const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
@@ -302,6 +315,13 @@
       if (R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(R.today.title.toLowerCase())} in een droog moment of neem een jack mee.`);
       if (R && R.next && R.next.date === ymd(Date.now() + 864e5) && dl.precipitation_probability_max[1] >= 60) tips.push(`🌧️ Morgen ${dl.precipitation_probability_max[1]}% kans op regen bij je ${esc(R.next.title.toLowerCase())}.`);
       if (dl.temperature_2m_min[1] <= 0) tips.push(`❄️ Morgen vriest het (${Math.round(dl.temperature_2m_min[1])}°): ruiten krabben, gladheid bij het hardlopen.`);
+    }
+    const T = ext.thuis, uur = new Date().getHours();
+    if (T) {
+      const aanL = T.lampen.filter((l) => l.aan && l.lamp !== false);
+      if (uur >= 5 && uur < 11 && aanL.length) tips.push(`💡 ${aanL.length === 1 ? esc(aanL[0].naam) + ' staat' : aanL.length + ' lampen staan'} nog aan${aanL.length > 1 ? ' (' + aanL.slice(0, 3).map((l) => esc(l.naam)).join(', ') + (aanL.length > 3 ? '…' : '') + ')' : ''}.`);
+      if (uur >= 23 || uur < 5) { if (aanL.length) tips.push(`🌙 Nog ${aanL.length} lamp${aanL.length > 1 ? 'en' : ''} aan. Alles uit kan met één tik bij Thuis.`); }
+      if (T.vermogen != null && T.vermogen > 3000) tips.push(`⚡ Hoog verbruik op dit moment: ${Math.round(T.vermogen)} W.`);
     }
     const ag = todayAgenda();
     const ov = byKind('klus').filter((k) => !k.data.gedaan && k.data.datum && k.data.datum < t).length;
@@ -436,7 +456,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 6 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 7 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -526,6 +546,7 @@
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
     $$('[data-add]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); editItem(b.dataset.add); });
     $$('[data-lamp]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleLamp(b.dataset.lamp); });
+    $$('[data-allesuit]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); allesUit(); });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
       e.stopPropagation(); const it = items.find((i) => i.id === b.dataset.toggle); if (!it) return;
       b.classList.toggle('on'); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
