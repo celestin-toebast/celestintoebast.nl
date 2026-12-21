@@ -64,6 +64,7 @@ async function thuis() {
   const lamps = states
     .filter((x) => (x.entity_id.startsWith("light.") || (x.entity_id.startsWith("switch.") && /shelly/.test(x.entity_id) && !/firmware|beta|restart/i.test(x.entity_id))) && ["on", "off"].includes(x.state))
     .map((x) => ({ id: x.entity_id, naam: x.attributes?.friendly_name || x.entity_id, aan: x.state === "on" }))
+    .filter((l) => !/segment \d+$/i.test(l.naam))
     .sort((a, b) => Number(b.aan) - Number(a.aan) || a.naam.localeCompare(b.naam));
   return {
     tijd: new Date().toISOString(),
