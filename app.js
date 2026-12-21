@@ -125,7 +125,7 @@
         return { t: g('SUMMARY').replace(/\\,/g, ',').replace(/\\;/g, ';'), d, allDay };
       }).filter((e) => e.d >= new Date(Date.now() - 3 * 36e5)).sort((a, b) => a.d - b.d);
       ext.sport = evs;
-    } catch (e) { ext.sport = null; }
+    } catch (e) { ext.sport = null; ext.sportErr = e.message; }
     render();
   }
 
@@ -178,7 +178,7 @@
     html += sec('Sport deze week', `<a href="https://sport.celestintoebast.nl">Sportagenda ›</a>`);
     const S = ext.sport;
     if (S === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
-    else if (!S) html += `<div class="card"><div class="empty">Sportagenda niet bereikbaar.</div></div>`;
+    else if (!S) html += `<div class="card"><div class="empty">Sportagenda niet bereikbaar${ext.sportErr ? ' (' + esc(ext.sportErr) + ')' : ''}.</div></div>`;
     else {
       const wk = S.filter((e) => e.d - new Date() < 7 * 864e5).slice(0, 6);
       html += `<div class="card">${wk.length ? wk.map((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '•', e.t]; return row({ ic: p[1], t: p[2], s: e.allDay ? e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : e.d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); }).join('') : '<div class="empty">Deze week niets op het programma.' + (S[0] ? ' Volgende: ' + esc(S[0].t) + ', ' + S[0].d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + '.' : '') + '</div>'}</div>`;
@@ -254,7 +254,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Huis & budget', s: 'Opleverdatum, HomeDNA-link, inrichtingsbudget', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Huis & budget', s: 'Opleverdatum, HomeDNA-link, inrichtingsbudget', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 4 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
