@@ -48,7 +48,7 @@
     if (r.status === 401) { saveSess(null); showLogin(); throw new Error('Opnieuw inloggen'); }
     return r;
   }
-  function login() { location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
+  function login() { location.href = URL_ + '/auth/v1/authorize?provider=google&prompt=select_account&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
   function logout() { saveSess(null); localStorage.removeItem('mijn:cache'); location.reload(); }
 
   /* ---------- data ---------- */
@@ -154,7 +154,7 @@
     html += sec('Training', `<a href="https://run.celestintoebast.nl">NickelRun ›</a>`);
     const R = ext.run;
     if (R === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
-    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor dit account.</div></div>`;
+    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).</div></div>`;
     else {
       const w = R.today, n = R.next;
       html += `<div class="card">${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : 'vandaag'), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
