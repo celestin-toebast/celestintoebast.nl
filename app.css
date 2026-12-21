@@ -167,3 +167,21 @@ html,body{background:var(--bg);color:var(--ink)}
 .tile.on{background:rgba(245,200,66,.14);border-color:#f5c842}
 .tile.dev.on{background:rgba(76,194,106,.14);border-color:#4cc26a}
 .logo.stiplogo{background:#1b1d21;border:1px solid var(--line)}
+
+/* ===== Strakker: lijn-iconen, pill-knoppen i.p.v. tekstlinks (v22) ===== */
+svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+.row .ic{color:var(--ink);background:var(--soft);border:1px solid var(--line)}
+.row .ic svg.i{width:19px;height:19px;vertical-align:0}
+.tabbar button span{display:grid;place-items:center;height:24px}
+.tabbar svg.ti{width:23px;height:23px}
+.tabbar button.on svg.ti{stroke-width:2.2}
+.sec{align-items:center}
+.sec a,.sec button,a.lnk{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;line-height:1;cursor:pointer}
+.sec a::after,a.lnk::after{content:'';width:12px;height:12px;background:currentColor;opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.sec button[data-add]::before{content:'';width:12px;height:12px;background:var(--acc);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat}
+.sec a:active,.sec button:active,a.lnk:active{background:var(--line)}
+.sec h2{font-size:12px;letter-spacing:.08em}
+.card{border-radius:18px}
+.btn{border-radius:12px;font-weight:650}
+.quick button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.quick button svg.i{width:17px;height:17px}

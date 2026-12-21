@@ -246,7 +246,7 @@
   // Compacte kaart op Vandaag
   function thuisCard() {
     const T = ext.thuis;
-    let html = sec('Thuis', `<a data-go="huis" href="#">Bedienen ›</a>`);
+    let html = sec('Thuis', `<a data-go="huis" href="#">Bedienen</a>`);
     if (T === undefined) return html + `<div class="card"><div class="empty">Laden…</div></div>`;
     if (!T) return html + `<div class="card"><div class="empty">Thuis ${ext.thuisErr === 'nog niet gekoppeld' ? 'is nog niet gekoppeld.' : 'niet bereikbaar' + (ext.thuisErr ? ' (' + esc(ext.thuisErr) + ')' : '') + '.'}</div></div>`;
     const lampen = alleItems().filter((l) => l.lamp), aan = lampen.filter((l) => l.aan);
@@ -313,7 +313,7 @@
       const mx = Math.max(...ap.map((a) => a.kwh));
       html += sec('Verbruik per apparaat vandaag') + `<div class="card pad">${ap.map((a) => `<div class="apr"><div class="apn">${esc(a.naam)}</div><div class="apb"><i style="width:${Math.max(2, a.kwh / mx * 100)}%"></i></div><div class="apv">${kwh(a.kwh, 2)}</div></div>`).join('')}</div>`;
     }
-    html += `<p class="note">Bijgewerkt ${new Date(T.tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}${ext.rol === 'eigenaar' ? ` · <a class="lnk" href="${esc(C.thuisUrl)}">Home Assistant ›</a>` : ''}</p>`;
+    html += `<p class="note">Bijgewerkt ${new Date(T.tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}${ext.rol === 'eigenaar' ? ` · <a class="lnk" href="${esc(C.thuisUrl)}">Home Assistant</a>` : ''}</p>`;
     return html;
   }
   function applyRol() {
@@ -345,6 +345,62 @@
     v.innerHTML = (({ vandaag: vVandaag, agenda: vAgenda, huis: vHuis, lijsten: vLijsten, meer: vMeer })[view] || vVandaag)();
     bindView(v);
   }
+  /* ---------- iconen: emoji → strakke lijn-iconen (stijl Stip) ---------- */
+  const P = {
+    bulb: '<path d="M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7v.5h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 2.5z"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/>',
+    rain: '<path d="M7 16.5a4 4 0 0 1-.3-8A6 6 0 0 1 18 9a4 4 0 0 1 .5 7.5"/><path d="M8 19v2M12 17v4M16 19v2"/>',
+    home: '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
+    run: '<circle cx="14.5" cy="4.5" r="1.8"/><path d="M6 21l3.6-5.2 3 2.4 1.6-5.4 2.8 3h3M8 11.5l2.2-2.4L13.5 8l1.2 4.8"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    cloudsun: '<path d="M12 3.5v1.2M6 6l.8.8M18 6l-.8.8M3.5 12h1.2"/><path d="M8.6 11.2a3.5 3.5 0 0 1 6.5-1.8"/><path d="M17 20.5H8.5a3.8 3.8 0 1 1 .8-7.5A5 5 0 0 1 18.6 14 3.3 3.3 0 0 1 17 20.5z"/>',
+    cloud: '<path d="M17.5 19H8a5 5 0 1 1 1.1-9.9A6 6 0 0 1 20.4 11 4 4 0 0 1 17.5 19z"/>',
+    snow: '<path d="M12 2.5v19M3.8 7.3l16.4 9.4M3.8 16.7l16.4-9.4"/>',
+    storm: '<path d="M18 16.5a4.5 4.5 0 0 0-1-8.9A6 6 0 0 0 5.5 9.5 4 4 0 0 0 6.5 17.5"/><path d="m13 11-3 5h4l-3 5"/>',
+    bolt: '<path d="M13 2.5 4.5 14H11l-1 7.5L18.5 10H12z"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
+    trophy: '<path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    clip: '<path d="m20 11-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 16.7a1.7 1.7 0 0 1-2.4-2.4L15 6.5"/>',
+    key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8M16 7l3 3M18 5l2 2"/>',
+    shield: '<path d="M12 3 4.5 6v6c0 4.5 3.2 8 7.5 9 4.3-1 7.5-4.5 7.5-9V6z"/>',
+    chart: '<path d="M4 4v16h16M8 15l4-4 3 3 5-6"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/><circle cx="12" cy="12" r="6.5"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5H5l2.6 11.9a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 7.5H6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    on: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
+    off: '<circle cx="12" cy="12" r="5"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+    more: '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+  };
+  const EMO = { '💡': 'bulb', '✅': 'check', '✓': 'check', '👌': 'check', '👍': 'check', '😌': 'check', '🌧': 'rain', '☔': 'rain', '🌦': 'rain', '🏠': 'home', '🏃': 'run', '📅': 'cal', '🔔': 'bell', '⏰': 'bell', '☀': 'sun', '🌤': 'cloudsun', '☁': 'cloud', '🌫': 'cloud', '🌨': 'snow', '❄': 'snow', '⛈': 'storm', '⚡': 'bolt', '🌙': 'moon', '⏳': 'timer', '🏆': 'trophy', '🏁': 'flag', '📁': 'folder', '📦': 'box', '📝': 'pen', '📌': 'pin', '📄': 'doc', '📎': 'clip', '🔑': 'key', '🛡': 'shield', '📈': 'chart', '🖼': 'image', '🔗': 'link', '⚙': 'gear', '👤': 'user', '🛒': 'cart', '✖': 'x', '🟢': 'on', '⚪': 'off' };
+  const svgI = (n, cls) => `<svg class="${cls || 'i'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+  const EMO_RE = new RegExp('(' + Object.keys(EMO).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\uFE0F?', 'gu');
+  function iconify(root) {
+    if (!root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const todo = [];
+    while (w.nextNode()) { const n = w.currentNode; if (n.parentNode && !/^(SCRIPT|STYLE|TEXTAREA|OPTION|TITLE)$/.test(n.parentNode.nodeName) && !n.parentNode.closest('input,textarea,select') && (EMO_RE.lastIndex = 0, EMO_RE.test(n.nodeValue))) todo.push(n); }
+    todo.forEach((n) => {
+      const span = document.createElement('span');
+      const html = esc(n.nodeValue).replace(EMO_RE, (m, e) => svgI(EMO[e])).replace(/\s*›\s*$/, '');
+      span.innerHTML = html; n.replaceWith(...span.childNodes);
+    });
+  }
+  ['view', 'sheet'].forEach((id) => { const el = document.getElementById(id); if (el) new MutationObserver(() => iconify(el)).observe(el, { childList: true, subtree: true, characterData: true }); });
+  document.querySelectorAll('.tabbar button span').forEach((s) => { const k = { vandaag: 'sun', agenda: 'cal', huis: 'home', lijsten: 'list', meer: 'more' }[s.parentNode.dataset.v]; if (k) s.innerHTML = svgI(k, 'ti'); });
   const sec = (title, right) => `<div class="sec"><h2>${title}</h2>${right || ''}</div>`;
   const row = (o) => `<div class="row${o.done ? ' done' : ''}" ${o.id ? `data-open="${o.id}"` : ''} ${o.href ? `data-href="${esc(o.href)}"` : ''}>${o.check !== undefined ? `<button class="check${o.check ? ' on' : ''}" data-toggle="${o.id}" aria-label="Afvinken">${o.check ? '✓' : ''}</button>` : `<div class="ic">${o.ic || '•'}</div>`}<div class="main"><div class="t">${esc(o.t)}</div>${o.s ? `<div class="s">${o.s}</div>` : ''}</div>${o.r ? `<div class="r">${o.r}</div>` : ''}</div>`;
 
@@ -360,7 +416,7 @@
     } else html += `<div class="card pad" data-sheet="settings"><b>🏠 Wanneer krijg je de sleutel?</b><div class="muted small">Tik om je (verwachte) opleverdatum in te vullen voor de aftelklok.</div></div>`;
 
     // training
-    html += sec('Training', `<a href="https://run.celestintoebast.nl">NickelRun ›</a>`);
+    html += sec('Training', `<a href="https://run.celestintoebast.nl">NickelRun</a>`);
     const R = ext.run;
     if (R === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
     else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
@@ -378,11 +434,11 @@
     byKind('optie').filter((o) => o.data.deadline && ['overwegen', 'aangevraagd'].includes(o.data.status) && days(t, o.data.deadline) <= 30).forEach((o) => todo.push({ sort: o.data.deadline, html: row({ id: o.id, ic: '⏳', t: 'Kopersoptie: ' + o.data.titel, s: 'deadline ' + rel(o.data.deadline), r: eur(o.data.prijs) }) }));
     byKind('document').filter((d) => d.data.garantieTot && days(t, d.data.garantieTot) <= 60 && days(t, d.data.garantieTot) >= -7).forEach((d) => todo.push({ sort: d.data.garantieTot, html: row({ id: d.id, ic: '🛡️', t: 'Garantie: ' + d.data.titel, s: 'loopt af ' + rel(d.data.garantieTot) }) }));
     todo.sort((a, b) => a.sort.localeCompare(b.sort));
-    html += sec('Te doen', `<button data-add="klus">+ Klusje</button>`);
+    html += sec('Te doen', `<button data-add="klus">Klusje</button>`);
     html += `<div class="card">${todo.length ? todo.slice(0, 8).map((x) => x.html).join('') : '<div class="empty">Niets dringends. 👌</div>'}</div>`;
 
     // sport
-    html += sec('Sport deze week', `<a href="https://sport.celestintoebast.nl">Sportagenda ›</a>`);
+    html += sec('Sport deze week', `<a href="https://sport.celestintoebast.nl">Sportagenda</a>`);
     const S = ext.sport;
     if (S === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
     else if (!S) html += `<div class="card"><div class="empty">Sportagenda niet bereikbaar${ext.sportErr ? ' (' + esc(ext.sportErr) + ')' : ''}.</div></div>`;
@@ -483,14 +539,14 @@
     const s = settings(), k = sub.wezep;
     let html = top + `<div class="chips" style="margin-top:8px"><button data-wsub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes</button><button data-wsub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button><button data-wsub="document" class="${k === 'document' ? 'on' : ''}">Documenten</button></div>`;
     if (k === 'document') return html + vDocs();
-    if (s.homedna) html += `<div class="note">Officiële stukken staan in <a class="lnk" href="${esc(s.homedna)}">HomeDNA ›</a></div>`;
+    if (s.homedna) html += `<div class="note">Officiële stukken staan in <a class="lnk" href="${esc(s.homedna)}">HomeDNA</a></div>`;
     if (k === 'optie') {
       const op = byKind('optie');
       const sum = (st) => op.filter((o) => st.includes(o.data.status)).reduce((a, o) => a + (+o.data.prijs || 0), 0);
       html += `<div class="card stats" style="margin-top:8px"><div><b>${eur(sum(['akkoord'])) || '€ 0'}</b><span>akkoord</span></div><div><b>${eur(sum(['overwegen', 'aangevraagd'])) || '€ 0'}</b><span>open</span></div><div><b>${op.filter((o) => ['overwegen', 'aangevraagd'].includes(o.data.status) && o.data.deadline).length}</b><span>met deadline</span></div></div>`;
       const order = { overwegen: 0, aangevraagd: 1, akkoord: 2, afgewezen: 3 };
       const list = op.slice().sort((a, b) => (order[a.data.status] - order[b.data.status]) || (a.data.deadline || '9').localeCompare(b.data.deadline || '9'));
-      html += sec('Opties & meerwerk', `<button data-add="optie">+ Toevoegen</button>`);
+      html += sec('Opties & meerwerk', `<button data-add="optie">Toevoegen</button>`);
       html += `<div class="card">${list.length ? list.map((o) => row({ id: o.id, ic: o.data.status === 'akkoord' ? '✅' : o.data.status === 'afgewezen' ? '✖︎' : '⏳', t: o.data.titel, s: [o.data.ruimte, o.data.deadline ? 'deadline ' + fmt(o.data.deadline) : '', '<span class="pill ' + (o.data.status === 'akkoord' ? 'ok' : o.data.status === 'afgewezen' ? '' : 'warn') + '">' + o.data.status + '</span>'].filter(Boolean).join(' · '), r: eur(o.data.prijs), done: o.data.status === 'afgewezen' })).join('') : '<div class="empty">Nog geen kopersopties. Voeg toe wat je overweegt, met prijs en deadline.</div>'}</div>`;
       return html;
     }
@@ -554,7 +610,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 21 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 22 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -584,7 +640,7 @@
     const sc = SCHEMA[kind], d = Object.assign({}, preset || {}, item ? item.data : {});
     let extra = '';
     if (kind === 'document') extra = item && d.path ? `<div class="card" style="margin-bottom:12px">${row({ ic: '📄', t: d.bestand || 'Bestand', s: 'Tik om te openen', href: '#doc:' + d.path })}</div>` : `<label class="f"><span>Bestand (pdf, foto…)</span><input type="file" name="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"></label>`;
-    if (kind === 'document' && item && d.url) extra += `<p><a class="lnk" href="${esc(d.url)}" target="_blank" rel="noopener">Link openen ›</a></p>`;
+    if (kind === 'document' && item && d.url) extra += `<p><a class="lnk" href="${esc(d.url)}" target="_blank" rel="noopener">Link openen</a></p>`;
     openSheet(`<h3>${item ? sc.title : 'Nieuw: ' + sc.title.toLowerCase()}</h3><form id="frm">${extra}${sc.fields.map((f) => field(f, d[f[0]] != null ? d[f[0]] : (Array.isArray(f[2]) ? (f[0] === 'ruimte' && sub.room ? sub.room : f[2][0]) : ''))).join('')}<div class="acts">${item ? '<button type="button" class="btn danger" id="btnDel">Verwijderen</button>' : ''}<button class="btn primary">Opslaan</button></div></form>`);
     $$('[data-href]', $('#sheet')).forEach((el) => el.onclick = () => openDoc(el.dataset.href.slice(5)).catch((e) => toast(e.message)));
     $('#frm').onsubmit = async (e) => {
