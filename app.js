@@ -104,7 +104,11 @@
       if (!r.ok) throw new Error('NickelRun lezen gaf ' + r.status);
       const rows = await r.json();
       const core = rows[0] && rows[0].data && rows[0].data['loopcoach:v1'] ? JSON.parse(rows[0].data['loopcoach:v1']) : null;
-      const all = []; ((core && core.plan && core.plan.weeks) || []).forEach((w) => (w.workouts || []).forEach((x) => all.push(x)));
+      const SOORT = { fartlek: 'Fartlek', easy: 'Rustige duurloop', rustig: 'Rustige duurloop', long: 'Lange duurloop', lang: 'Lange duurloop', tempo: 'Tempoloop', threshold: 'Drempeltraining', interval: 'Intervaltraining', intervals: 'Intervaltraining', recovery: 'Herstelloop', herstel: 'Herstelloop', strides: 'Versnellingen', race: 'Wedstrijd', wedstrijd: 'Wedstrijd' };
+      const naam = (x) => x.title || x.name || SOORT[String(x.type || '').toLowerCase()] || (x.type ? String(x.type).charAt(0).toUpperCase() + String(x.type).slice(1) : 'Training');
+      const all = []; ((core && core.plan && core.plan.weeks) || []).forEach((w) => (w.workouts || []).forEach((x) => { if (x && x.date) all.push(Object.assign({}, x, { title: naam(x) })); }));
+      const P = (core && core.plan) || {};
+      if (P.raceDate && !all.some((x) => x.type === 'race')) all.push({ date: String(P.raceDate).slice(0, 10), type: 'race', title: P.goalLabel || 'Wedstrijd', km: null });
       const t = today(), done = new Set(((core && core.acts) || []).map((a) => (a.date || a.start || '').slice(0, 10)));
       const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
       ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
@@ -276,7 +280,7 @@
     else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
     else {
       const w = R.today, n = R.next;
-      html += `<div class="card">${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : 'vandaag'), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
+      html += `<div class="card">${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
     }
 
     // te doen
@@ -312,8 +316,8 @@
       const [ic, txt] = WMO(W.current.weather_code), dl = W.daily;
       wx = `<div class="wx"><span class="e">${ic}</span><b>${Math.round(W.current.temperature_2m)}°</b><span class="muted small">${txt} · ${Math.round(dl.temperature_2m_min[0])}–${Math.round(dl.temperature_2m_max[0])}° · regen ${dl.precipitation_probability_max[0]}%</span></div>`;
       const R = ext.run;
-      if (R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(R.today.title.toLowerCase())} in een droog moment of neem een jack mee.`);
-      if (R && R.next && R.next.date === ymd(Date.now() + 864e5) && dl.precipitation_probability_max[1] >= 60) tips.push(`🌧️ Morgen ${dl.precipitation_probability_max[1]}% kans op regen bij je ${esc(R.next.title.toLowerCase())}.`);
+      if (R && R.today && !R.doneToday && dl.precipitation_probability_max[0] >= 60) tips.push(`🌧️ ${dl.precipitation_probability_max[0]}% kans op regen vandaag: plan je ${esc(String(R.today.title || 'training').toLowerCase())} in een droog moment of neem een jack mee.`);
+      if (R && R.next && R.next.date === ymd(Date.now() + 864e5) && dl.precipitation_probability_max[1] >= 60) tips.push(`🌧️ Morgen ${dl.precipitation_probability_max[1]}% kans op regen bij je ${esc(String(R.next.title || 'training').toLowerCase())}.`);
       if (dl.temperature_2m_min[1] <= 0) tips.push(`❄️ Morgen vriest het (${Math.round(dl.temperature_2m_min[1])}°): ruiten krabben, gladheid bij het hardlopen.`);
     }
     const T = ext.thuis, uur = new Date().getHours();
@@ -456,7 +460,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 7 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 8 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
