@@ -183,6 +183,40 @@
     return out.sort((a, b) => a.d - b.d);
   }
   const FN = () => URL_ + '/functions/v1/mijn';
+  /* ---------- Team: wat wacht en hoe de zakelijke taken ervoor staan (uit het portaal, alleen lezen, niet bewaard) ---------- */
+  async function loadTeam() {
+    if (!sess || loadTeam.bezig) return;
+    loadTeam.bezig = true;
+    try {
+      await refresh();
+      const r = await fetch(FN() + '?a=team', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && Array.isArray(j.wacht)) { ext.team = j; ext.teamErr = ''; }
+      else if (r.status === 502) ext.teamErr = (j && j.fout) || 'niet bereikbaar';   // oude cijfers blijven staan, met de fout erbij
+      else { ext.team = null; ext.teamErr = ''; }   // nog niet gekoppeld of geen toegang: geen blok
+    } catch (e) { ext.teamErr = 'geen verbinding'; }
+    loadTeam.om = Date.now(); loadTeam.bezig = false; render();
+  }
+  function teamBlok() {
+    const T = ext.team; if (!T && !ext.teamErr) return '';
+    const link = (u) => /^https:\/\//.test(u || '') ? u : '';
+    const n = (x, een, meer) => x + ' ' + (x === 1 ? een : meer);
+    const WAT = {
+      social: (w) => ['📣', n(w.aantal, 'post nakijken', 'posts nakijken'), (w.eerste ? 'eerste ' + rel(w.eerste) + ': ' : '') + w.voorbeelden[0]],
+      aanvraag: (w) => ['📝', n(w.aantal, 'offerteaanvraag wacht', 'offerteaanvragen wachten'), 'al langer dan 2 dagen: ' + w.voorbeelden.join(', ')],
+      melding: (w) => ['💬', n(w.aantal, 'nieuwe melding', 'nieuwe meldingen'), 'van een collega, sinds ' + rel(w.eerste)]
+    };
+    const wanneer = (l) => !l ? '' : l.length > 10 ? rel(l.slice(0, 10)) + ' ' + l.slice(11, 16) : fmt(l);
+    let html = sec('Team', T ? `<span class="muted small">bijgewerkt ${new Date(T.opgehaald).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span>` : '');
+    let r = ext.teamErr ? row({ ic: '⚠️', t: 'Portaal niet bijgewerkt', s: esc(ext.teamErr) }) : '';
+    if (T) {
+      const w = T.wacht.filter((x) => WAT[x.soort]).map((x) => { const [ic, t, s] = WAT[x.soort](x); return row({ ic, t, s: esc(s), href: link(x.link) }); });
+      r += w.join('') || (T.fouten.length ? '' : row({ ic: '✅', t: 'Niets wacht op jou', s: 'Alles is bij' }));
+      if (T.fouten.length) r += row({ ic: '⚠️', t: 'Niet alles kon gelezen worden', s: esc(T.fouten.join(', ')) });
+      r += T.team.map((x) => `<div class="trow"><span class="tst ${x.stand === 'ok' ? 'ok' : x.stand === 'uit' ? '' : 'let'}"></span><span class="tnm">${esc(x.naam)}</span><span class="ttx">${esc(x.tekst)}${x.laatst && x.stand !== 'uit' ? ' ' + esc(wanneer(x.laatst)) : ''}</span></div>`).join('');
+    }
+    return html + `<div class="card team">${r}</div>`;
+  }
   async function loadAgenda() {
     const ags = settings().agendas || [];
     if (!ags.length) { ext.agenda = []; ext.agendaErr = ''; render(); return; }
@@ -421,6 +455,7 @@
     let html = `<div class="stiprij" id="stipRij"><div><div class="stipzegt"></div><p class="muted">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>`;
     html += briefing();
     html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Stip… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
+    html += teamBlok();
     // huis-countdown
     if (s.oplevering) {
       const d = days(t, s.oplevering);
@@ -642,7 +677,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 37 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 38 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -849,7 +884,7 @@
   }
   function go(v) { view = v; localStorage.setItem('mijn:view', v); $('#view').scrollTop = 0; render(); }
   $$('#tabbar button').forEach((b) => b.onclick = () => {
-    if (b.dataset.v === view) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); loadThuis(); loadRun(); loadWeather(); loadAgenda(); toast('Bijgewerkt'); return; }
+    if (b.dataset.v === view) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); loadThuis(); loadRun(); loadWeather(); loadAgenda(); loadTeam(); toast('Bijgewerkt'); return; }
     go(b.dataset.v);
   });
   $('#btnAdd').onclick = () => {
@@ -864,10 +899,10 @@
     $('#login').hidden = true; $('#shell').hidden = false;
     try { await loadAll(); } catch (e) { toast(e.message); }
     loadThuis();
-    loadRun(); loadSport(); loadWeather(); loadAgenda();
+    loadRun(); loadSport(); loadWeather(); loadAgenda(); loadTeam();
     let tik = 0;
     setInterval(() => { if (document.visibilityState !== 'visible') return; tik++; if (tik % 10 === 0) loadThuis(); else if (view === 'huis' || view === 'vandaag') loadThuis(true); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; loadThuis(true); if (Date.now() - (loadWeather.om || 0) > 30 * 6e4 && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) loadWeather(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; loadThuis(true); if (Date.now() - (loadTeam.om || 0) > 10 * 6e4) loadTeam(); if (Date.now() - (loadWeather.om || 0) > 30 * 6e4 && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) loadWeather(); });
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -224,3 +224,7 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .stipvak{width:140px;height:144px;flex:none;margin:-6px 0 0 -10px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stipvak img,.stipvak canvas{display:block;width:140px;height:144px}
 .stiplogin{margin-bottom:8px}
+/* Team */
+.trow{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.tst{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}.tst.ok{background:var(--ok)}.tst.let{background:var(--warn)}
+.tnm{font-weight:600;flex:none}.ttx{color:var(--muted);margin-left:auto;text-align:right;min-width:0}

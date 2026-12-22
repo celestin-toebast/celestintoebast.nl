@@ -4,6 +4,8 @@
 //  ?a=ochtend[&test=1] ochtendmelding via de Home Assistant-app (cron 07:00) · ?a=snel POST via Siri met snelToken
 //  ?a=idee          (met login, alleen OWNER_EMAIL) POST {tekst}: zet een idee als los bestand in Inbox/ van de Obsidian-kluis. Via Siri: ?a=snel met "idee …"
 //                   Secrets: KLUIS_TOKEN (GitHub-sleutel, alleen Contents van de kluis), KLUIS_REPO (eigenaar/naam)
+//  ?a=team          (met login, alleen OWNER_EMAIL) blok "Team": wat wacht en hoe de zakelijke taken ervoor staan, uit het portaal. Alleen lezen, niets bewaard.
+//                   Secrets: PORTAAL_TOKEN (eigen alleen-lezen sleutel uit het portaal), PORTAAL_URL (adres van het overzicht)
 //  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
 //                   POST: {entity, actie|helderheid|kleur} · {scene} · {alles:"uit"} · {groep:"buiten", aan}
@@ -607,6 +609,20 @@ Deno.serve(async (req) => {
       if (!tekst) return new Response(JSON.stringify({ ok: false, fout: "leeg idee" }), { status: 400, headers: js });
       const k = await ideeNaarKluis(tekst);
       return new Response(JSON.stringify(k), { status: k.ok ? 200 : 502, headers: js });
+    }
+    if (q.get("a") === "team") {
+      const js = { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" };
+      const nee = (status: number, fout: string) => new Response(JSON.stringify({ fout }), { status, headers: js });
+      const { data: u } = await admin.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+      if ((u?.user?.email || "").toLowerCase() !== OWNER) return nee(403, "geen toegang");
+      const url = (Deno.env.get("PORTAAL_URL") || "").trim(), token = (Deno.env.get("PORTAAL_TOKEN") || "").trim();
+      if (!url || !token) return nee(503, "nog niet gekoppeld");
+      try {
+        const r = await fetch(url, { headers: { Authorization: "Bearer " + token }, redirect: "error", signal: AbortSignal.timeout(12000) });
+        if (!r.ok) { console.error("portaal", r.status); return nee(502, r.status === 401 || r.status === 404 ? "de sleutel van het portaal werkt niet meer" : "het portaal gaf " + r.status); }
+        const d = await r.json();
+        return new Response(JSON.stringify({ opgehaald: d.opgehaald, wacht: d.wacht || [], team: d.team || [], fouten: d.fouten || [] }), { headers: js });
+      } catch (e) { console.error("portaal", e instanceof Error ? e.message : e); return nee(502, "het portaal reageert niet"); }
     }
     if (q.get("a") === "snel") {
       // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
