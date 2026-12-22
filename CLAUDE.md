@@ -1,0 +1,18 @@
+# Voor Claude: Stip
+
+Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl (PWA op zijn iPhone). Nederlands, eenvoudige taal.
+
+## Indeling
+- `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `config.js`: de app (geen build-stap).
+- `widget.js`: Scriptable-widget voor het iPhone-beginscherm.
+- `winkel/`: winkelscherm (`index.html`) en beheerpagina (`beheer.html`) voor de tv in de winkel.
+- `supabase/functions/mijn/index.ts`: Edge Function (agenda, Thuis/Home Assistant, Siri, widget, meldingen, cron).
+- `supabase/*.sql`: pg_cron-taken.
+
+## Regels
+- Deze repo is **openbaar**: geen privé- of huisgegevens, prijzen, tokens of sleutels in git. Gegevens staan in Supabase (`mijn_items`).
+- Bij elke wijziging aan de app: `?v=` in index.html en de cache-naam in sw.js ophogen, en "Versie" in app.js.
+- Pushen naar `main` = live via GitHub Pages.
+- De Edge Function wordt gedeployd via het Supabase-dashboard (codevenster → Deploy updates), "Verify JWT" uit.
+- NickelRun-gegevens alleen lezen. Home Assistant is het huis van zijn ouders: lampen van de ouders niet automatiseren zonder overleg.
+- Na werk: projectnotitie `Projecten/Stip.md` in de Obsidian-kluis (Vaultlestin) bijwerken.
