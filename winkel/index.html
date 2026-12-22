@@ -15,26 +15,24 @@
 </style>
 </head>
 <body>
-<div id="leeg" hidden>Nog geen slides<small>Zet foto's of video's in de map winkel/slides op GitHub. Ze verschijnen hier binnen een paar minuten.</small></div>
+<div id="leeg" hidden>Nog geen slides<small>Voeg ze toe via celestintoebast.nl/winkel/beheer.html. Ze verschijnen hier binnen een paar minuten.</small></div>
 <script>
-/* Winkelscherm Veluwenkamp: toont alle foto's en video's uit winkel/slides, op volgorde van bestandsnaam.
-   Foto's 12 seconden, video's tot het einde. Kijkt elke 10 minuten of er iets nieuws is. */
+/* Winkelscherm Veluwenkamp: toont de slides uit slides.json op volgorde.
+   Foto's 12 seconden (of eigen tijd), video's tot het einde. Kijkt elke 5 minuten of er iets nieuws is. */
 (function () {
-  const API = 'https://api.github.com/repos/celestin-toebast/celestintoebast.nl/contents/winkel/slides?ref=main';
-  const DUUR = 12000, VERVERS = 10 * 60 * 1000;
-  const FOTO = /\.(jpe?g|png|webp|gif)$/i, VIDEO = /\.(mp4|webm|mov|m4v)$/i;
+  // Slides staan in de opslag celestin-toebast/winkelscherm (GitHub Pages); volgorde en tijden in slides.json. Beheer: /winkel/beheer.html
+  const BASIS = 'https://celestin-toebast.github.io/winkelscherm/';
+  const DUUR = 12000, VERVERS = 5 * 60 * 1000;
+  const VIDEO = /\.(mp4|webm|mov|m4v)$/i;
   let lijst = [], i = -1, huidig = null, timer = null;
 
   async function laad() {
     try {
-      const r = await fetch(API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+      const r = await fetch(BASIS + 'slides.json?t=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      const nieuw = j.filter((f) => f.type === 'file' && (FOTO.test(f.name) || VIDEO.test(f.name)))
-        .sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }))
-        .map((f) => ({ naam: f.name, url: 'slides/' + encodeURIComponent(f.name) + '?v=' + f.sha.slice(0, 8), video: VIDEO.test(f.name) }));
-      lijst = nieuw;
-      try { localStorage.setItem('winkel:lijst', JSON.stringify(nieuw)); } catch (e) {}
+      const j = await r.json(), v = (j.bijgewerkt || '').replace(/\D/g, '');
+      lijst = (j.slides || []).map((s) => ({ naam: s.naam, url: BASIS + 'slides/' + encodeURIComponent(s.naam) + '?v=' + v, video: VIDEO.test(s.naam), sec: +s.sec || 12 }));
+      try { localStorage.setItem('winkel:lijst', JSON.stringify(lijst)); } catch (e) {}
     } catch (e) {
       if (!lijst.length) { try { lijst = JSON.parse(localStorage.getItem('winkel:lijst') || '[]'); } catch (x) {} }
     }
@@ -57,7 +55,7 @@
       const im = new Image(); im.src = it.url; im.alt = '';
       im.onerror = volgende;
       el.appendChild(im);
-      timer = setTimeout(volgende, DUUR);
+      timer = setTimeout(volgende, (it.sec || 12) * 1000);
     }
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));

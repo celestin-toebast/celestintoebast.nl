@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Winkelscherm beheren</title>
+<style>
+  :root{--bg:#101114;--card:#1b1d21;--soft:#23262b;--line:#2c3036;--ink:#f4f5f6;--muted:#9aa0a8;--acc:#ef2b32;--ok:#4cc26a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+  main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+  h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0}
+  h1::after{content:'';display:inline-block;width:.2em;height:.2em;border-radius:50%;background:var(--acc);margin-left:.07em}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-weight:650;cursor:pointer;text-decoration:none}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn:disabled{opacity:.5;cursor:default}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .drop{border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--muted);margin-bottom:22px;transition:.15s}
+  .drop.over{border-color:var(--acc);color:var(--ink);background:rgba(239,43,50,.06)}
+  .drop b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .sl{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:grab;position:relative}
+  .sl.drag{opacity:.4} .sl.doel{outline:2px solid var(--acc)}
+  .th{aspect-ratio:16/9;background:#000;display:flex;align-items:center;justify-content:center;position:relative}
+  .th img,.th video{width:100%;height:100%;object-fit:contain;pointer-events:none}
+  .nr{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);border-radius:8px;padding:2px 8px;font-weight:700;font-size:13px}
+  .vid{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.7);border-radius:8px;padding:2px 8px;font-size:12px}
+  .info{padding:10px 12px;display:flex;align-items:center;gap:8px}
+  .info .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  select{background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;height:30px;font:inherit;font-size:13px}
+  .ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
+  .ib:hover{border-color:var(--muted)} .ib.del:hover{border-color:var(--acc);color:var(--acc)}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:rgba(22,24,27,.96);border-top:1px solid var(--line);padding:12px 24px;display:flex;justify-content:center;gap:12px;align-items:center;transform:translateY(100%);transition:.2s}
+  .bar.on{transform:none}
+  .f{display:block;margin:14px 0} .f span{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .f input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;font:inherit}
+  ol{padding-left:20px;margin:8px 0} li{margin:6px 0}
+  code{background:var(--soft);padding:1px 6px;border-radius:6px}
+  #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#2c3036;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+  #toast.on{opacity:1}
+  .leeg{text-align:center;padding:40px;color:var(--muted)}
+  .prog{height:4px;background:var(--soft);border-radius:2px;overflow:hidden;margin-top:12px;display:none}
+  .prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Winkelscherm</h1><div class="muted small">Foto's en video's voor de tv in de winkel. Wijzigingen staan binnen een paar minuten op de tv.</div></div>
+    <div style="display:flex;gap:8px"><a class="btn" href="./" target="_blank">Bekijk scherm</a><button class="btn" id="btnSleutel">Sleutel</button></div>
+  </div>
+
+  <section id="setup" class="card" hidden>
+    <h2 style="margin-top:0">Eenmalig instellen</h2>
+    <p class="muted">Deze pagina zet je foto's in een eigen GitHub-opslag (<code>celestin-toebast/winkelscherm</code>). Daarvoor heb je een sleutel nodig die alleen bij die opslag mag. De sleutel blijft alleen op deze computer staan.</p>
+    <label class="f"><span>GitHub-sleutel (begint met github_pat_)</span><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <button class="btn primary" id="btnOpslaan">Opslaan en verbinden</button>
+    <p class="muted small" id="setupMsg"></p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="drop" id="drop"><b>Sleep foto's of video's hierheen</b><br><span class="small">of <button class="btn" id="btnKies" style="height:32px;margin-top:8px">kies bestanden</button> · jpg, png, webp of mp4 · video's het liefst onder 50 MB</span>
+      <input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
+      <div class="prog" id="prog"><i></i></div>
+    </div>
+    <div class="muted small" style="margin-bottom:10px">Sleep de blokken om de volgorde te veranderen. Foto's staan standaard 12 seconden in beeld; video's spelen tot het einde.</div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<div class="bar" id="bar"><span>Volgorde of tijden gewijzigd</span><button class="btn" id="btnTerug">Ongedaan</button><button class="btn primary" id="btnBewaar">Opslaan</button></div>
+<div id="toast"></div>
+<script>
+(function () {
+  'use strict';
+  const REPO = 'celestin-toebast/winkelscherm', API = 'https://api.github.com/repos/' + REPO + '/contents/';
+  const PAGES = 'https://celestin-toebast.github.io/winkelscherm/';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const VIDEO = /\.(mp4|webm|mov|m4v)$/i;
+  let tok = localStorage.getItem('winkel:token') || '';
+  let lijst = [], bewaard = '[]', manSha = null, shas = {};
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2500); };
+  const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
+  const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+
+  async function gh(pad, opt) {
+    const r = await fetch(API + pad, Object.assign({ cache: 'no-store' }, opt, { headers: Object.assign({ Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, (opt && opt.headers) || {}) }));
+    if (r.status === 401) throw new Error('Sleutel klopt niet of is verlopen');
+    if (r.status === 403) throw new Error('Sleutel mag hier niet schrijven (rechten: Contents → Read and write)');
+    return r;
+  }
+
+  async function laad() {
+    // bestanden in slides/
+    const r = await gh('slides');
+    const files = r.status === 404 ? [] : await r.json();
+    if (!r.ok && r.status !== 404) throw new Error('Laden mislukt (' + r.status + ')');
+    shas = {}; (Array.isArray(files) ? files : []).forEach((f) => { if (f.type === 'file') shas[f.name] = f.sha; });
+    // volgorde uit slides.json
+    let man = { slides: [] }; manSha = null;
+    const m = await gh('slides.json');
+    if (m.ok) { const j = await m.json(); manSha = j.sha; try { man = JSON.parse(unb64(j.content)); } catch (e) {} }
+    const bekend = new Set();
+    lijst = (man.slides || []).filter((s) => shas[s.naam] && !bekend.has(s.naam) && bekend.add(s.naam));
+    Object.keys(shas).filter((n) => !bekend.has(n) && /\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$/i.test(n)).sort().forEach((n) => lijst.push({ naam: n, sec: 12 }));
+    bewaard = JSON.stringify(lijst); teken(); balk();
+  }
+
+  function teken() {
+    const g = $('#grid');
+    if (!lijst.length) { g.innerHTML = '<div class="leeg" style="grid-column:1/-1">Nog geen slides. Sleep hierboven je eerste foto\'s erin.</div>'; return; }
+    g.innerHTML = lijst.map((s, i) => {
+      const url = PAGES + 'slides/' + encodeURIComponent(s.naam) + '?v=' + (shas[s.naam] || '').slice(0, 8);
+      const vid = VIDEO.test(s.naam);
+      return `<div class="sl" draggable="true" data-i="${i}"><div class="th">${vid ? `<video src="${url}#t=1" muted preload="metadata"></video><span class="vid">video</span>` : `<img src="${url}" alt="" loading="lazy">`}<span class="nr">${i + 1}</span></div>
+        <div class="info"><span class="nm" title="${esc(s.naam)}">${esc(s.naam)}</span>${vid ? '' : `<select data-sec="${i}" title="Seconden in beeld">${[8, 12, 20, 30].map((x) => `<option value="${x}"${(s.sec || 12) === x ? ' selected' : ''}>${x}s</option>`).join('')}</select>`}
+        <button class="ib" data-op="${i}" title="Omhoog">↑</button><button class="ib" data-neer="${i}" title="Omlaag">↓</button><button class="ib del" data-del="${i}" title="Verwijderen">✕</button></div></div>`;
+    }).join('');
+    g.querySelectorAll('[data-op]').forEach((b) => b.onclick = () => wissel(+b.dataset.op, -1));
+    g.querySelectorAll('[data-neer]').forEach((b) => b.onclick = () => wissel(+b.dataset.neer, 1));
+    g.querySelectorAll('[data-sec]').forEach((s) => s.onchange = () => { lijst[+s.dataset.sec].sec = +s.value; balk(); });
+    g.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => verwijder(+b.dataset.del));
+    let van = null;
+    g.querySelectorAll('.sl').forEach((el) => {
+      el.ondragstart = (e) => { van = +el.dataset.i; el.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; };
+      el.ondragend = () => { el.classList.remove('drag'); g.querySelectorAll('.doel').forEach((x) => x.classList.remove('doel')); };
+      el.ondragover = (e) => { if (van === null) return; e.preventDefault(); el.classList.add('doel'); };
+      el.ondragleave = () => el.classList.remove('doel');
+      el.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); const naar = +el.dataset.i; if (van === null || van === naar) return; const [x] = lijst.splice(van, 1); lijst.splice(naar, 0, x); van = null; teken(); balk(); };
+    });
+  }
+  function wissel(i, d) { const j = i + d; if (j < 0 || j >= lijst.length) return; [lijst[i], lijst[j]] = [lijst[j], lijst[i]]; teken(); balk(); }
+  const balk = () => $('#bar').classList.toggle('on', JSON.stringify(lijst) !== bewaard);
+
+  async function bewaarVolgorde(bericht) {
+    const body = { message: bericht || 'Volgorde winkelscherm', content: b64(JSON.stringify({ slides: lijst, bijgewerkt: new Date().toISOString() }, null, 1)) };
+    if (manSha) body.sha = manSha;
+    const r = await gh('slides.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('Opslaan mislukt (' + r.status + ')');
+    manSha = (await r.json()).content.sha; bewaard = JSON.stringify(lijst); balk();
+  }
+
+  const veiligeNaam = (n) => { const m = /\.([a-z0-9]+)$/i.exec(n), ext = m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg'; let base = n.replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'slide'; let naam = base + '.' + ext, k = 2; while (shas[naam] || lijst.some((s) => s.naam === naam)) naam = base + '-' + (k++) + '.' + ext; return naam; };
+  const leesB64 = (f) => new Promise((ok, nee) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = nee; r.readAsDataURL(f); });
+
+  async function upload(files) {
+    files = Array.from(files).filter((f) => /^(image|video)\//.test(f.type));
+    if (!files.length) { toast('Alleen foto\'s of video\'s'); return; }
+    const te = files.find((f) => f.size > 95 * 1024 * 1024); if (te) { toast(te.name + ' is te groot (max. 95 MB)'); return; }
+    const p = $('#prog'), pi = p.querySelector('i'); p.style.display = 'block';
+    let n = 0;
+    try {
+      for (const f of files) {
+        pi.style.width = Math.round(n / files.length * 100) + '%';
+        const naam = veiligeNaam(f.name);
+        const r = await gh('slides/' + encodeURIComponent(naam), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Slide toegevoegd: ' + naam, content: await leesB64(f) }) });
+        if (!r.ok) throw new Error(f.name + ': uploaden mislukt (' + r.status + ')');
+        shas[naam] = (await r.json()).content.sha; lijst.push({ naam, sec: 12 }); n++;
+      }
+      pi.style.width = '100%';
+      await bewaarVolgorde('Slides toegevoegd'); teken();
+      toast(n + (n === 1 ? ' slide' : ' slides') + ' toegevoegd');
+    } catch (e) { toast(e.message); if (n) { try { await bewaarVolgorde(); } catch (x) {} teken(); } }
+    setTimeout(() => { p.style.display = 'none'; pi.style.width = 0; }, 800);
+  }
+
+  async function verwijder(i) {
+    const s = lijst[i]; if (!confirm('"' + s.naam + '" van het scherm halen?')) return;
+    try {
+      const r = await gh('slides/' + encodeURIComponent(s.naam), { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Slide verwijderd: ' + s.naam, sha: shas[s.naam] }) });
+      if (!r.ok && r.status !== 404) throw new Error('Verwijderen mislukt (' + r.status + ')');
+      delete shas[s.naam]; lijst.splice(i, 1); await bewaarVolgorde('Slide verwijderd'); teken(); toast('Verwijderd');
+    } catch (e) { toast(e.message); }
+  }
+
+  function toon() {
+    $('#setup').hidden = !!tok; $('#app').hidden = !tok;
+    if (tok) laad().catch((e) => { toast(e.message); if (/Sleutel/.test(e.message)) { $('#setup').hidden = false; $('#setupMsg').textContent = e.message; } });
+  }
+  $('#btnOpslaan').onclick = async () => {
+    const t = $('#tok').value.trim(); if (!t) return;
+    tok = t; $('#setupMsg').textContent = 'Verbinden…';
+    try { const r = await fetch('https://api.github.com/repos/' + REPO, { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Error(r.status === 404 ? 'Opslag "winkelscherm" niet gevonden, of de sleutel mag er niet bij' : 'Sleutel werkt niet (' + r.status + ')');
+      localStorage.setItem('winkel:token', t); $('#tok').value = ''; $('#setupMsg').textContent = ''; toon(); }
+    catch (e) { tok = ''; $('#setupMsg').textContent = e.message; }
+  };
+  $('#btnSleutel').onclick = () => { if (confirm('Sleutel van deze computer wissen? Je moet hem daarna opnieuw invullen.')) { localStorage.removeItem('winkel:token'); tok = ''; toon(); } };
+  $('#btnBewaar').onclick = async () => { const b = $('#btnBewaar'); b.disabled = true; try { await bewaarVolgorde(); toast('Opgeslagen, staat zo op de tv'); } catch (e) { toast(e.message); } b.disabled = false; };
+  $('#btnTerug').onclick = () => { lijst = JSON.parse(bewaard); teken(); balk(); };
+  $('#btnKies').onclick = () => $('#file').click();
+  $('#file').onchange = (e) => { upload(e.target.files); e.target.value = ''; };
+  const d = $('#drop');
+  ['dragenter', 'dragover'].forEach((t) => d.addEventListener(t, (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) { e.preventDefault(); d.classList.add('over'); } }));
+  ['dragleave', 'drop'].forEach((t) => d.addEventListener(t, () => d.classList.remove('over')));
+  d.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files); } });
+  window.addEventListener('dragover', (e) => e.preventDefault()); window.addEventListener('drop', (e) => e.preventDefault());
+  toon();
+})();
+</script>
+</body>
+</html>
