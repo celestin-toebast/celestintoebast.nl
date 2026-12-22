@@ -17,7 +17,7 @@
   const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2000); stipBij(t); };
   // Stip leeft mee met wat er gebeurt (stip/stip-app.js)
   const stip = (wat, ...a) => { if (window.Stip) window.Stip[wat](...a); };
-  const stipBij = (t) => { if (/^(Opgeslagen|Idee staat|Sfeer aangezet)/.test(t)) stip('doe', 'gelukt', 2800); else if (/^(Lukte niet|Niet verstuurd)|mislukt|failed|fetch|error/i.test(t)) stip('doe', 'oeps', 3600); };
+  const stipBij = (t) => { if (/^Idee staat/.test(t)) stip('doe', 'noteert', 5000); else if (/^(Opgeslagen|Sfeer aangezet)/.test(t)) stip('doe', 'gelukt', 2800); else if (/^(Lukte niet|Niet verstuurd)|mislukt|failed|fetch|error/i.test(t)) stip('doe', 'oeps', 3600); };
 
   const ROOMS = ['Algemeen', 'Woonkamer', 'Keuken', 'Hal', 'Toilet', 'Slaapkamer 1', 'Slaapkamer 2', 'Slaapkamer 3', 'Badkamer', 'Zolder', 'Tuin', 'Buiten'];
   const DOC_TYPES = ['Tekening', 'Offerte', 'Contract', 'Garantie', 'Factuur', 'Handleiding', 'Overig'];
@@ -334,11 +334,12 @@
     if (alleenThuis && view !== 'huis') { view = 'huis'; sub.huis = 'nu'; }
   }
   async function loadWeather() {
-    const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614;
+    const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614; loadWeather.om = Date.now();
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=3`);
       ext.weer = await r.json();
     } catch (e) { ext.weer = null; }
+    stip('weer', ext.weer);
     render();
   }
 
@@ -641,7 +642,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 36 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 37 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -866,7 +867,7 @@
     loadRun(); loadSport(); loadWeather(); loadAgenda();
     let tik = 0;
     setInterval(() => { if (document.visibilityState !== 'visible') return; tik++; if (tik % 10 === 0) loadThuis(); else if (view === 'huis' || view === 'vandaag') loadThuis(true); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadThuis(true); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; loadThuis(true); if (Date.now() - (loadWeather.om || 0) > 30 * 6e4 && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) loadWeather(); });
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
