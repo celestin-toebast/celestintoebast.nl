@@ -4,6 +4,7 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 
 ## Indeling
 - `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `config.js`: de app (geen build-stap).
+- `stip/`: het 3D-poppetje. `stip3d.js` = figuur en emoties, `stip-app.js` = plek en reacties in de app, `three-0.170.min.js` = 3D-bibliotheek (ongewijzigd). `icons/stip.png` is het plaatje zolang 3D laadt.
 - `widget.js`: Scriptable-widget voor het iPhone-beginscherm.
 - `winkel/`: winkelscherm (`index.html`) en beheerpagina (`beheer.html`) voor de tv in de winkel.
 - `supabase/functions/mijn/index.ts`: Edge Function (agenda, Thuis/Home Assistant, Siri, widget, meldingen, cron).
