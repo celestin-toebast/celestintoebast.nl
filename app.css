@@ -209,3 +209,9 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .cpc-f span{white-space:nowrap}
 .quick.snel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .quick.snel button.on{background:rgba(245,200,66,.14);border-color:#f5c842}
+.schema{margin-top:10px;padding:6px 16px}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.srow:last-child{border-bottom:0}
+.srow .sd{width:64px;color:var(--muted);font-size:13px;text-transform:capitalize}
+.srow .st{flex:1;font-weight:600}
+.srow .sk{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}

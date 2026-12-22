@@ -426,7 +426,7 @@
     } else html += `<div class="card pad" data-sheet="settings"><b>🏠 Wanneer krijg je de sleutel?</b><div class="muted small">Tik om je (verwachte) opleverdatum in te vullen voor de aftelklok.</div></div>`;
 
     // training
-    html += sec('Training', `<a href="https://run.celestintoebast.nl">NickelRun</a>`);
+    html += sec('Training');
     const R = ext.run;
     if (R === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
     else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
@@ -435,7 +435,12 @@
       const doel = w && !R.doneToday ? w : (n && days(t, n.date) <= 2 ? n : null);
       const B = doel ? besteLoopUur(doel.date) : null;
       const bRow = B ? row({ ic: B.kans >= 60 ? '☔️' : '🌤️', t: 'Beste moment ' + (doel === w ? 'vandaag' : rel(doel.date)) + ': ' + String(B.uur).padStart(2, '0') + ':00', s: `${B.kans}% kans op regen · ${Math.round(B.temp)}° · wind ${Math.round(B.wind)} km/u${B.vak ? ' · vakantie' : ''}` }) : '';
-      html += `<div class="card">${bRow}${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')), href: 'https://run.celestintoebast.nl' }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag', href: 'https://run.celestintoebast.nl' })}${n ? row({ ic: '📅', t: n.title, s: (n.km ? n.km + ' km · ' : '') + rel(n.date), href: 'https://run.celestintoebast.nl' }) : ''}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen', href: 'https://run.celestintoebast.nl' }) : ''}</div>`;
+      html += `<div class="card">${bRow}${w ? row({ ic: R.doneToday ? '✅' : '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + (R.doneToday ? 'gedaan' : (w.desc ? esc(w.desc) : 'vandaag')) }) : row({ ic: '😌', t: 'Rustdag', s: 'Geen training gepland vandaag' })}${R.race && R.race.date >= t ? row({ ic: '🏁', t: R.race.title, s: 'nog ' + days(t, R.race.date) + ' dagen' }) : ''}</div>`;
+      // Schema komende 7 dagen (alleen tonen, geen link)
+      {
+        const eind = ymd(Date.now() + 7 * 864e5), wk = (ext.runAll || []).filter((x) => x.date > t && x.date <= eind).sort((a, b) => a.date.localeCompare(b.date));
+        if (wk.length) html += `<div class="card schema">${wk.map((x) => `<div class="srow"><span class="sd">${new Date(x.date + 'T12:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric' })}</span><span class="st">${esc(x.title)}</span><span class="sk">${x.km ? x.km + ' km' : ''}</span></div>`).join('')}</div>`;
+      }
     // CPC-voorspeller
     {
       const CPC = '2027-03-14', DOEL = 6540, nog = days(t, CPC), cp = ext.cpc;
@@ -550,7 +555,7 @@
 
   function appsGrid() {
     const s = settings();
-    const apps = [['🏃', 'NickelRun', 'Training', 'https://run.celestintoebast.nl'], ['🏆', 'Sport', 'Agenda', 'https://sport.celestintoebast.nl'], ['📈', 'Cockpit', 'Werk · SEO', 'https://cockpit.celestintoebast.nl'], ['🏠', 'Thuis', 'Energie · lampen', C.thuisUrl]];
+    const apps = [['🏆', 'Sport', 'Agenda', 'https://sport.celestintoebast.nl'], ['📈', 'Cockpit', 'Werk · SEO', 'https://cockpit.celestintoebast.nl'], ['🏠', 'Thuis', 'Energie · lampen', C.thuisUrl]];
     if (s.homedna) apps.push(['📁', 'HomeDNA', 'Woningdossier', s.homedna]);
     return `<div class="grid">${apps.map(([e, n, d, u]) => `<a class="tile" href="${esc(u)}"><div class="e">${e}</div><b>${n}</b><span>${d}</span></a>`).join('')}</div>`;
   }
@@ -633,7 +638,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 33 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 34 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
