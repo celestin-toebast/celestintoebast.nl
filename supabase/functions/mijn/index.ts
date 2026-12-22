@@ -2,6 +2,8 @@
 //  ?a=ics&url=...   (met login)  haalt een agenda-ICS op die in je eigen instellingen staat (omzeilt CORS)
 //  ?a=feed&t=TOKEN  (zonder login) privé agenda-feed met je herinneringen, klusjes en deadlines, met meldingen
 //  ?a=ochtend[&test=1] ochtendmelding via de Home Assistant-app (cron 07:00) · ?a=snel POST via Siri met snelToken
+//  ?a=idee          (met login, alleen OWNER_EMAIL) POST {tekst}: zet een idee als los bestand in Inbox/ van de Obsidian-kluis. Via Siri: ?a=snel met "idee …"
+//                   Secrets: KLUIS_TOKEN (GitHub-sleutel, alleen Contents van de kluis), KLUIS_REPO (eigenaar/naam)
 //  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
 //                   POST: {entity, actie|helderheid|kleur} · {scene} · {alles:"uit"} · {groep:"buiten", aan}
@@ -292,6 +294,47 @@ function amsNaarIso(y: number, m: number, d: number, h: number, mi: number) {
   const off = (Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", hourCycle: "h23" }).format(guess)) - guess.getUTCHours() + 24) % 24;
   return new Date(guess.getTime() - off * 3600e3).toISOString();
 }
+// ---- Ideeën naar de Obsidian-kluis (los bestand in Inbox/, via GitHub) ----
+const KLUIS_TOKEN = (Deno.env.get("KLUIS_TOKEN") || "").trim();
+const KLUIS_REPO = (Deno.env.get("KLUIS_REPO") || "").trim();
+const IDEE = /^(?:(?:ik heb )?(?:een |nieuw )?idee)(?![\p{L}\p{N}])[\s:,.\-]*/iu;
+// Geeft de tekst van het idee terug, of null als de zin niet met "idee" begint
+function ideeLees(tekst: string, soortIn?: string): string | null {
+  const t = tekst.trim();
+  if (!IDEE.test(t)) return soortIn === "idee" ? t : null;
+  const r = t.replace(IDEE, "").trim();
+  return r ? r.charAt(0).toUpperCase() + r.slice(1) : "";
+}
+function ideeBestand(tekst: string, nu = new Date()) {
+  const P = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(nu);
+  const g = (x: string) => P.find((p) => p.type === x)!.value;
+  const datum = `${g("year")}-${g("month")}-${g("day")}`;
+  const regel = tekst.split("\n")[0].replace(/\s+/g, " ").trim();
+  let titel = regel;
+  if (titel.length > 60) titel = titel.slice(0, 60).replace(/\s+\S*$/, "") + "…";
+  // Alleen letters, cijfers, spatie en streepje: veilig voor Windows, Obsidian-links en de GitHub-URL
+  const naam = titel.replace(/[^\p{L}\p{N} \-]/gu, "").replace(/\s+/g, " ").trim() || "idee";
+  return {
+    pad: `Inbox/${datum} ${g("hour")}${g("minute")}${g("second")} ${naam}.md`,
+    inhoud: `---\ndatum: ${datum}\ntijd: "${g("hour")}:${g("minute")}"\nbron: Stip\nstatus: nieuw\ntags: [idee]\n---\n# ${titel}\n\n${tekst.trim()}\n\nVia [[Stip]]\n`,
+  };
+}
+async function ideeNaarKluis(tekst: string): Promise<{ ok: boolean; fout?: string }> {
+  if (!KLUIS_TOKEN || !KLUIS_REPO) return { ok: false, fout: "kluis niet ingesteld" };
+  const { pad, inhoud } = ideeBestand(tekst);
+  let bin = ""; for (const b of new TextEncoder().encode(inhoud)) bin += String.fromCharCode(b);
+  try {
+    const r = await fetch(`https://api.github.com/repos/${KLUIS_REPO}/contents/${pad.split("/").map(encodeURIComponent).join("/")}`, {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + KLUIS_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "stip", "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Idee via Stip", content: btoa(bin) }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.ok) return { ok: true };
+    console.error("kluis", r.status);
+    return { ok: false, fout: r.status === 401 ? "GitHub-sleutel verlopen of fout" : "GitHub gaf " + r.status };
+  } catch { return { ok: false, fout: "GitHub niet bereikbaar" }; }
+}
 function snelLees(tekst: string, soortIn?: string, wanneerIn?: string) {
   let t = tekst.trim().replace(/\s+/g, " ");
   let soort = ["notitie", "klus", "herinnering", "aankoop"].includes(String(soortIn)) ? String(soortIn) : "";
@@ -554,6 +597,17 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("mijn_items").select("id").eq("kind", "instelling");
       return new Response(JSON.stringify({ rijen: data?.length ?? null, fout: error?.message || null, nieuw: !!Deno.env.get("SUPABASE_SECRET_KEYS"), oud: !!Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") }), { headers: { "Content-Type": "application/json" } });
     }
+    if (q.get("a") === "idee") {
+      // Vanuit de app, met login: alleen de eigenaar
+      const js = { ...h, "Content-Type": "application/json" };
+      const { data: u } = await admin.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+      if ((u?.user?.email || "").toLowerCase() !== OWNER) return new Response(JSON.stringify({ ok: false, fout: "geen toegang" }), { status: 403, headers: js });
+      const b = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+      const tekst = String(b.tekst || "").trim().slice(0, 5000);
+      if (!tekst) return new Response(JSON.stringify({ ok: false, fout: "leeg idee" }), { status: 400, headers: js });
+      const k = await ideeNaarKluis(tekst);
+      return new Response(JSON.stringify(k), { status: k.ok ? 200 : 502, headers: js });
+    }
     if (q.get("a") === "snel") {
       // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
       const b = req.method === "POST" ? await req.json().catch(() => ({})) : Object.fromEntries(q.entries());
@@ -561,6 +615,16 @@ Deno.serve(async (req) => {
       if (t.length < 32) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       const { data: own } = await zoekToken("snelToken", t);
       if (!own?.[0]) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      const tp = { "Content-Type": "text/plain; charset=utf-8" };
+      const idee = ideeLees(String(b.tekst || ""), b.soort);
+      if (idee !== null) {
+        if (!idee) return new Response("Ik hoorde geen idee. Zeg: idee, en dan wat je bedacht.", { status: 400, headers: tp });
+        const k = await ideeNaarKluis(idee.slice(0, 5000));
+        if (k.ok) return new Response("✓ Idee staat in Obsidian: " + idee.slice(0, 120), { headers: tp });
+        // Niets kwijtraken: lukt de kluis niet, dan als notitie in Stip bewaren
+        const { error: e2 } = await admin.from("mijn_items").insert({ user_id: own[0].user_id, kind: "notitie", data: { titel: ("Idee: " + idee).slice(0, 120), tekst: idee, via: "Siri" } });
+        return new Response(e2 ? "Opslaan mislukt" : `Obsidian lukt niet (${k.fout}). Bewaard als notitie in Stip.`, { status: e2 ? 500 : 200, headers: tp });
+      }
       const r = snelLees(String(b.tekst || ""), b.soort, b.wanneer);
       if (!r.titel) return new Response("Ik hoorde niets. Probeer het nog eens.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       const { error } = await admin.from("mijn_items").insert({ user_id: own[0].user_id, kind: r.soort, data: r.data });
