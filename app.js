@@ -14,7 +14,10 @@
   const days = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
   const fmt = (s, o) => s ? new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString('nl-NL', o || { day: 'numeric', month: 'short' }) : '';
   const rel = (s) => { const d = days(today(), s); return d === 0 ? 'vandaag' : d === 1 ? 'morgen' : d === -1 ? 'gisteren' : d < 0 ? Math.abs(d) + ' dagen geleden' : d < 7 ? 'over ' + d + ' dagen' : fmt(s); };
-  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2000); };
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2000); stipBij(t); };
+  // Stip leeft mee met wat er gebeurt (stip/stip-app.js)
+  const stip = (wat, ...a) => { if (window.Stip) window.Stip[wat](...a); };
+  const stipBij = (t) => { if (/^(Opgeslagen|Idee staat|Sfeer aangezet)/.test(t)) stip('doe', 'gelukt', 2800); else if (/^(Lukte niet|Niet verstuurd)|mislukt|failed|fetch|error/i.test(t)) stip('doe', 'oeps', 3600); };
 
   const ROOMS = ['Algemeen', 'Woonkamer', 'Keuken', 'Hal', 'Toilet', 'Slaapkamer 1', 'Slaapkamer 2', 'Slaapkamer 3', 'Badkamer', 'Zolder', 'Tuin', 'Buiten'];
   const DOC_TYPES = ['Tekening', 'Offerte', 'Contract', 'Garantie', 'Factuur', 'Handleiding', 'Overig'];
@@ -414,7 +417,7 @@
 
   function vVandaag() {
     const s = settings(), t = today(), h = new Date().getHours();
-    let html = `<p class="muted" style="margin:0 0 4px">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p>`;
+    let html = `<div class="stiprij" id="stipRij"><div><div class="stipzegt"></div><p class="muted">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>`;
     html += briefing();
     html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Stip… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
     // huis-countdown
@@ -638,7 +641,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 35 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 36 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -810,7 +813,9 @@
 
   function bindView(v) {
     $$('[data-sub]', v).forEach((b) => b.onclick = () => { sub[view] = b.dataset.sub; render(); });
-    const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) askClaude(q); };
+    const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) { stip('doe', 'denkt', 8000); askClaude(q); } };
+    const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') stip('luisterKlaar'); }, 150); }
+    stip('plaats', $('#stipRij', v));
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
     $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
@@ -833,7 +838,7 @@
     $$('.chart .bar', v).forEach((g) => g.onclick = () => { const t = g.closest('.chart').querySelector('.tip'); if (t) t.textContent = g.dataset.tip; });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
       e.stopPropagation(); const it = items.find((i) => i.id === b.dataset.toggle); if (!it) return;
-      b.classList.toggle('on'); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
+      b.classList.toggle('on'); if (!it.data.gedaan) stip('doe', 'gelukt', 2800); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
     });
     $$('[data-open]', v).forEach((el) => el.onclick = () => { const it = items.find((i) => i.id === el.dataset.open); if (it) editItem(it.kind, it); });
     $$('[data-href]', v).forEach((el) => el.onclick = () => {
