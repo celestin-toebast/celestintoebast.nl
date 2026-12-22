@@ -207,3 +207,5 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .cpc-f{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
 .cpc-f .ok{color:var(--ok);font-weight:600}
 .cpc-f span{white-space:nowrap}
+.quick.snel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick.snel button.on{background:rgba(245,200,66,.14);border-color:#f5c842}

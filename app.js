@@ -257,6 +257,9 @@
     const lampen = alleItems().filter((l) => l.lamp), aan = lampen.filter((l) => l.aan);
     let c = `<div class="card pad" data-go="huis"><div class="thuisnu"><b>${vermogenTxt(T.vermogen)}</b><span class="muted small">nu${T.vandaag ? ' · vandaag ' + kwh(T.vandaag.afname) + ' afgenomen · ' + kwh(T.vandaag.teruglevering) + ' terug' : ''}</span></div>`;
     c += `<div class="muted small" style="margin:8px 0 4px">${aan.length ? aan.length + ' lamp' + (aan.length > 1 ? 'en' : '') + ' aan' : 'Alle lampen uit'}</div>`;
+    const buitenAan = lampen.some((l) => l.aan && /buiten|oprit/i.test(l.naam));
+    const wk = (T.ruimtes || []).find((r) => r.naam === 'Woonkamer'), wkAan = !!(wk && wk.items.some((l) => l.lamp && l.aan));
+    c += `<div class="quick snel" style="margin:6px 0 10px"><button data-buiten="${buitenAan ? 0 : 1}" class="${buitenAan ? 'on' : ''}">🌙 Buiten ${buitenAan ? 'uit' : 'aan'}</button>${wk ? `<button data-ruimte="Woonkamer" data-aan="${wkAan ? 0 : 1}" class="${wkAan ? 'on' : ''}">💡 Woonkamer ${wkAan ? 'uit' : 'aan'}</button>` : ''}</div>`;
     if (aan.length) c += `<div class="lampen">${aan.map((l) => `<button class="lamp on" data-lamp="${esc(l.id)}">💡 ${esc(l.naam)}</button>`).join('')}<button class="lamp" data-allesuit>Alles uit</button></div>`;
     return html + c + '</div>';
   }
@@ -630,7 +633,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 31 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 32 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -799,6 +802,7 @@
     $$('[data-wsub]', v).forEach((b) => b.onclick = () => { sub.wezep = b.dataset.wsub; render(); });
     $$('[data-lampsheet]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); lampSheet(b.dataset.lampsheet); });
     $$('[data-scene]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ scene: b.dataset.scene }, 'Sfeer aangezet'); });
+    $$('[data-ruimte]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const aanZ = b.dataset.aan === '1'; thuisDoe({ ruimte: b.dataset.ruimte, aan: aanZ }, b.dataset.ruimte + (aanZ ? ' aan' : ' uit')); });
     $$('[data-buiten]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ groep: 'buiten', aan: b.dataset.buiten === '1' }, b.dataset.buiten === '1' ? 'Buitenlampen aan' : 'Buitenlampen uit'); });
     $$('.chart .bar', v).forEach((g) => g.onclick = () => { const t = g.closest('.chart').querySelector('.tip'); if (t) t.textContent = g.dataset.tip; });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {

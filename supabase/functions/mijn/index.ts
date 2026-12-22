@@ -629,6 +629,11 @@ Deno.serve(async (req) => {
         } else if (b.groep === "buiten") {
           const ids = st.filter((x) => (x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.")) && BUITEN.test(naamVan(x)) && isLamp(x.entity_id, naamVan(x))).map((x) => x.entity_id);
           await perDomein(ids, b.aan ? "turn_on" : "turn_off");
+        } else if (b.ruimte) {
+          const t: any = await thuis(true);
+          const R = (t.ruimtes || []).find((r: any) => r.naam === String(b.ruimte));
+          if (!R) return new Response("onbekende ruimte", { status: 400, headers: h });
+          await perDomein(R.items.filter((i: any) => i.lamp).map((i: any) => i.id), b.aan ? "turn_on" : "turn_off");
         } else if (b.scene) {
           const sc = String(b.scene);
           if (!/^scene\.[a-z0-9_]+$/.test(sc) || !bestaat(sc)) return new Response("ongeldig", { status: 400, headers: h });
