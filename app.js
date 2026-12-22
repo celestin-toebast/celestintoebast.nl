@@ -638,7 +638,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 34 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 35 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -772,7 +772,7 @@
         <li>Zoek <b>Haal inhoud op van URL</b> en voeg toe (laat alles standaard staan).</li>
         <li>Zoek <b>Toon melding</b> en voeg toe; hij toont wat er is opgeslagen.</li>
       </ol>
-      <p class="note"><b>Zo praat je ertegen:</b><br>"Herinner me morgen om 9 uur aan de container" → herinnering met melding<br>"Klusje: lamp schuur vervangen" → klusje<br>"Kopen: hardloopsokken" → aankooplijst<br>Al het andere → notitie</p>
+      <p class="note"><b>Zo praat je ertegen:</b><br>"Herinner me morgen om 9 uur aan de container" → herinnering met melding<br>"Klusje: lamp schuur vervangen" → klusje<br>"Kopen: hardloopsokken" → aankooplijst<br>"Idee: sensor in de gang" → Inbox in Obsidian<br>Al het andere → notitie</p>
       <p class="note">Deel je link met niemand: wie hem heeft, kan dingen in je Stip zetten. Nieuwe nodig? Instellingen → Nieuwe sleutel maken.</p>`);
     $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
@@ -789,9 +789,23 @@
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
   }
+  function nieuwIdee() {
+    openSheet(`<h3>Nieuw idee</h3><form id="frm"><label class="f"><span>Wat heb je bedacht?</span><textarea name="tekst" required placeholder="bv. Bewegingssensor in de gang van Wezep"></textarea></label><p class="note">Komt als losse notitie in de Inbox van Obsidian, op je pc binnen ongeveer 5 minuten als Obsidian open staat.</p><div class="acts"><button class="btn primary">Naar Obsidian</button></div></form>`);
+    const ta = $('#frm textarea'); ta.focus();
+    $('#frm').onsubmit = async (e) => {
+      e.preventDefault(); const tekst = ta.value.trim(); if (!tekst) return;
+      const btn = e.target.querySelector('.btn.primary'); btn.disabled = true; btn.textContent = 'Versturen…';
+      try {
+        const r = await fetch(FN() + '?a=idee', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ tekst }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error('Niet verstuurd: ' + (j.fout || r.status));
+        closeSheet(); toast('Idee staat in Obsidian');
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Naar Obsidian'; }
+    };
+  }
   function quickAdd() {
-    openSheet(`<h3>Snel toevoegen</h3><div class="card">${row({ ic: '🔔', t: 'Herinnering', s: 'met melding op je iPhone', href: '#add:herinnering' })}${row({ ic: '✅', t: 'Klusje', s: 'iets om te doen', href: '#add:klus' })}${row({ ic: '📝', t: 'Notitie', s: 'idee, maat, lijstje', href: '#add:notitie' })}${row({ ic: '🏠', t: 'Keuze voor het huis', href: '#add:keuze' })}${row({ ic: '🛒', t: 'Aankoop', href: '#add:aankoop' })}</div>`);
-    $$('[data-href]', $('#sheet')).forEach((el) => el.onclick = () => { const k = el.dataset.href.slice(5); closeSheet(); setTimeout(() => editItem(k, null, k === 'aankoop' ? { lijst: 'aankoop' } : null), 50); });
+    openSheet(`<h3>Snel toevoegen</h3><div class="card">${row({ ic: '🔔', t: 'Herinnering', s: 'met melding op je iPhone', href: '#add:herinnering' })}${row({ ic: '✅', t: 'Klusje', s: 'iets om te doen', href: '#add:klus' })}${row({ ic: '📝', t: 'Notitie', s: 'maat, lijstje', href: '#add:notitie' })}${row({ ic: '💡', t: 'Idee', s: 'naar je Inbox in Obsidian', href: '#add:idee' })}${row({ ic: '🏠', t: 'Keuze voor het huis', href: '#add:keuze' })}${row({ ic: '🛒', t: 'Aankoop', href: '#add:aankoop' })}</div>`);
+    $$('[data-href]', $('#sheet')).forEach((el) => el.onclick = () => { const k = el.dataset.href.slice(5); closeSheet(); if (k === 'idee') { setTimeout(nieuwIdee, 50); return; } setTimeout(() => editItem(k, null, k === 'aankoop' ? { lijst: 'aankoop' } : null), 50); });
   }
 
   function bindView(v) {
