@@ -633,7 +633,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 32 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 33 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -802,7 +802,14 @@
     $$('[data-wsub]', v).forEach((b) => b.onclick = () => { sub.wezep = b.dataset.wsub; render(); });
     $$('[data-lampsheet]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); lampSheet(b.dataset.lampsheet); });
     $$('[data-scene]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ scene: b.dataset.scene }, 'Sfeer aangezet'); });
-    $$('[data-ruimte]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const aanZ = b.dataset.aan === '1'; thuisDoe({ ruimte: b.dataset.ruimte, aan: aanZ }, b.dataset.ruimte + (aanZ ? ' aan' : ' uit')); });
+    $$('[data-ruimte]', v).forEach((b) => b.onclick = async (e) => {
+      e.stopPropagation(); const aanZ = b.dataset.aan === '1';
+      const R = ((ext.thuis && ext.thuis.ruimtes) || []).find((r) => r.naam === b.dataset.ruimte); if (!R) return;
+      const doel = R.items.filter((l) => l.lamp && l.aan !== aanZ); if (!doel.length) { toast('Staat al ' + (aanZ ? 'aan' : 'uit')); return; }
+      doel.forEach((l) => { l.aan = aanZ; }); render();
+      for (const l of doel) await thuisDoe({ entity: l.id, actie: aanZ ? 'aan' : 'uit' });
+      toast(b.dataset.ruimte + (aanZ ? ' aan' : ' uit'));
+    });
     $$('[data-buiten]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); thuisDoe({ groep: 'buiten', aan: b.dataset.buiten === '1' }, b.dataset.buiten === '1' ? 'Buitenlampen aan' : 'Buitenlampen uit'); });
     $$('.chart .bar', v).forEach((g) => g.onclick = () => { const t = g.closest('.chart').querySelector('.tip'); if (t) t.textContent = g.dataset.tip; });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
