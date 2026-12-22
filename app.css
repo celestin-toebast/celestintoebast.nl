@@ -216,11 +216,11 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .srow .st{flex:1;font-weight:600}
 .srow .sk{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 
-/* Stip, het 3D-poppetje (v36) */
+/* Stip, het 3D-poppetje */
 .stiprij{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .stiprij>div:last-child{min-width:0;flex:1}
 .stiprij p{margin:4px 0 0;font-size:14px}
 .stipzegt{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25;min-height:1.25em}
-.stipvak{width:128px;height:132px;flex:none;margin:-6px 0 0 -10px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.stipvak img,.stipvak canvas{display:block;width:128px;height:132px}
+.stipvak{width:140px;height:144px;flex:none;margin:-6px 0 0 -10px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stipvak img,.stipvak canvas{display:block;width:140px;height:144px}
 .stiplogin{margin-bottom:8px}
