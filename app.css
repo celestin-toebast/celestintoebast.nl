@@ -228,3 +228,8 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .trow{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--line);font-size:13.5px}
 .tst{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}.tst.ok{background:var(--ok)}.tst.let{background:var(--warn)}
 .tnm{font-weight:600;flex:none}.ttx{color:var(--muted);margin-left:auto;text-align:right;min-width:0}
+/* Leider: doelen, kansen en resultaat */
+.ld{padding:12px 16px;border-top:1px solid var(--line)}.ld:first-child{border-top:0}.ld.tik{cursor:pointer}
+.ldt{font-weight:600}.ldt .pill{margin-left:4px;font-weight:500}
+.ld p,.ldk p{margin:4px 0 0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}.ld .acts{margin-top:10px}
+.ldk{padding:12px 16px;margin-top:12px}.ldk summary{cursor:pointer;font-size:14px}

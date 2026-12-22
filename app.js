@@ -183,7 +183,7 @@
     return out.sort((a, b) => a.d - b.d);
   }
   const FN = () => URL_ + '/functions/v1/mijn';
-  /* ---------- Team: wat wacht en hoe de zakelijke taken ervoor staan (uit het portaal, alleen lezen, niet bewaard) ---------- */
+  /* ---------- Team: wat wacht en hoe de zakelijke taken ervoor staan (uit het portaal, niet bewaard) ---------- */
   async function loadTeam() {
     if (!sess || loadTeam.bezig) return;
     loadTeam.bezig = true;
@@ -211,11 +211,63 @@
     let r = ext.teamErr ? row({ ic: '⚠️', t: 'Portaal niet bijgewerkt', s: esc(ext.teamErr) }) : '';
     if (T) {
       const w = T.wacht.filter((x) => WAT[x.soort]).map((x) => { const [ic, t, s] = WAT[x.soort](x); return row({ ic, t, s: esc(s), href: link(x.link) }); });
+      const L = T.leider;
+      if (L && L.kansen.length) w.unshift(row({ ic: '💡', t: n(L.kansen.length, 'kans', 'kansen') + ' voor jou', s: esc(L.kansen[0].titel), href: '#leider' }));
       r += w.join('') || (T.fouten.length ? '' : row({ ic: '✅', t: 'Niets wacht op jou', s: 'Alles is bij' }));
       if (T.fouten.length) r += row({ ic: '⚠️', t: 'Niet alles kon gelezen worden', s: esc(T.fouten.join(', ')) });
+      if (L) {
+        const stand = [L.loopt.length ? L.loopt.length + ' in de maak' : '', L.resultaat.length ? n(L.resultaat.length, 'resultaat', 'resultaten') : ''].filter(Boolean).join(' · ');
+        r += row({ ic: '🎯', t: L.doelen.length ? n(L.doelen.length, 'doel', 'doelen') + ' voor je team' : 'Zet een doel voor je team', s: stand || (L.doelen.length ? esc(L.doelen[0].tekst) : 'Dan weten ze wat nu het belangrijkst is'), href: '#leider' });
+      }
       r += T.team.map((x) => `<div class="trow"><span class="tst ${x.stand === 'ok' ? 'ok' : x.stand === 'uit' ? '' : 'let'}"></span><span class="tnm">${esc(x.naam)}</span><span class="ttx">${esc(x.tekst)}${x.laatst && x.stand !== 'uit' ? ' ' + esc(wanneer(x.laatst)) : ''}</span></div>`).join('');
     }
     return html + `<div class="card team">${r}</div>`;
+  }
+  /* ---------- Leider: doelen zetten, kansen goedkeuren en resultaat zien (blad vanuit Team) ---------- */
+  const GEBIED = { alles: 'Alles', portaal: 'Portaal', website: 'Website' };
+  const OORDEEL = { beter: '📈 Beter', gelijk: '➖ Gelijk', slechter: '📉 Slechter', onduidelijk: '❔ Niet duidelijk' };
+  async function leiderPost(b) {
+    await refresh();
+    const r = await fetch(FN() + '?a=team', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.leider) throw new Error('Lukte niet: ' + ((j && j.fout) || 'probeer het zo nog eens'));
+    if (ext.team) ext.team.leider = j.leider;
+    render();
+  }
+  function leiderSheet() {
+    const L = ext.team && ext.team.leider; if (!L) return;
+    const g = (x) => `<span class="pill">${esc(GEBIED[x.gebied] || x.gebied)}</span>`, dag = (d) => fmt(String(d).slice(0, 10));
+    const lnk = (x) => /^https:\/\//.test(x.link || '') ? ` <a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">Bekijken</a>` : '';
+    const vak = (t, inh, rechts) => sec(t, rechts) + `<div class="card">${inh}</div>`;
+    const blok = (k, inh) => `<div class="ld"><div class="ldt">${esc(k.titel)} ${g(k)}</div>${inh}</div>`;
+    let h = '<h3>Je team aansturen</h3>';
+    if (L.kansen.length) h += vak('Kansen', L.kansen.map((k) => blok(k, `<p>${esc(k.uitleg)}${lnk(k)}</p><p><b>Verwacht:</b> ${esc(k.winst)}</p><div class="acts"><button class="btn" data-besluit="nee" data-id="${+k.id}">Nee</button><button class="btn primary" data-besluit="ja" data-id="${+k.id}">Ja, doen</button></div>`)).join(''));
+    h += vak('Doelen', L.doelen.map((d) => `<div class="ld tik" data-doel="${+d.id}"><div class="ldt">${esc(d.tekst)} ${g(d)}</div></div>`).join('') || '<div class="empty">Nog geen doel. Bijvoorbeeld: meer offerteaanvragen via de website.</div>', L.doelen.length < L.max_doelen ? '<button class="btn" data-doel="0">+ Doel</button>' : '');
+    if (L.loopt.length) h += vak('In de maak', L.loopt.map((k) => blok(k, k.status === 'bezig' ? '<p>Hier wordt aan gewerkt</p>' : `<p>Goedgekeurd, begint bij de volgende ronde</p><div class="acts"><button class="btn" data-besluit="nee" data-id="${+k.id}">Toch niet</button></div>`)).join(''));
+    if (L.resultaat.length) h += vak('Resultaat', L.resultaat.map((k) => blok(k, k.status === 'gemeten'
+      ? `<p><b>${OORDEEL[k.oordeel] || esc(k.oordeel)}</b></p>${k.nulmeting ? `<p>Eerst: ${esc(k.nulmeting)}</p>` : ''}<p>Nu: ${esc(k.meting)}${lnk(k)}</p>`
+      : `<p>Live sinds ${dag(k.live)}${k.meten_op ? ', effect meten op ' + dag(k.meten_op) : ''}${lnk(k)}</p>`)).join(''));
+    if (L.klein.length) h += `<details class="card ldk"><summary>${L.klein.length} ${L.klein.length === 1 ? 'kleine fout' : 'kleine fouten'} zelf opgelost deze week</summary>${L.klein.map((k) => `<p>${esc(k.titel)}${lnk(k)}</p>`).join('')}</details>`;
+    openSheet(h);
+    const S = $('#sheet');
+    $$('[data-besluit]', S).forEach((b) => b.onclick = async () => {
+      if (leiderSheet.bezig) return;
+      leiderSheet.bezig = true; b.disabled = true;
+      try {
+        await leiderPost({ actie: 'besluit', id: +b.dataset.id, besluit: b.dataset.besluit });
+        toast(b.dataset.besluit === 'ja' ? 'Opgeslagen: dit wordt opgepakt' : 'Opgeslagen: dit gaat niet door');
+        if (!S.hidden) leiderSheet();
+      } catch (e) { toast(e.message); b.disabled = false; }
+      leiderSheet.bezig = false;
+    });
+    $$('[data-doel]', S).forEach((b) => b.onclick = () => doelSheet(L.doelen.find((d) => +d.id === +b.dataset.doel)));
+  }
+  function doelSheet(d) {
+    const opties = [['alles', 'Allebei'], ['portaal', 'Portaal'], ['website', 'Website']].map(([k, v]) => `<option value="${k}"${d && d.gebied === k ? ' selected' : ''}>${v}</option>`).join('');
+    openSheet(`<h3>${d ? 'Doel wijzigen' : 'Nieuw doel'}</h3><form id="frm"><label class="f"><span>Wat is nu het belangrijkst?</span><textarea name="tekst" maxlength="200" required placeholder="Bijvoorbeeld: meer offerteaanvragen via de website">${esc(d ? d.tekst : '')}</textarea></label><label class="f"><span>Voor wie</span><select name="gebied">${opties}</select></label><div class="acts">${d ? '<button type="button" class="btn danger" id="btnDel">Weghalen</button>' : ''}<button class="btn primary">Opslaan</button></div></form>`);
+    const doe = async (b, btn) => { btn.disabled = true; try { await leiderPost(b); toast('Opgeslagen'); leiderSheet(); } catch (e) { toast(e.message); btn.disabled = false; } };
+    $('#frm').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); doe({ actie: 'doel', id: d ? +d.id : 0, gebied: f.get('gebied'), tekst: String(f.get('tekst')).trim() }, $('.btn.primary', e.target)); };
+    if (d) $('#btnDel').onclick = (e) => doe({ actie: 'doel_weg', id: +d.id }, e.target);
   }
   async function loadAgenda() {
     const ags = settings().agendas || [];
@@ -677,7 +729,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 38 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 39 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -879,7 +931,7 @@
     $$('[data-open]', v).forEach((el) => el.onclick = () => { const it = items.find((i) => i.id === el.dataset.open); if (it) editItem(it.kind, it); });
     $$('[data-href]', v).forEach((el) => el.onclick = () => {
       const h = el.dataset.href;
-      if (h === '#settings') editSettings(); else if (h === '#logout') logout(); else location.href = h;
+      if (h === '#settings') editSettings(); else if (h === '#leider') leiderSheet(); else if (h === '#logout') logout(); else location.href = h;
     });
   }
   function go(v) { view = v; localStorage.setItem('mijn:view', v); $('#view').scrollTop = 0; render(); }

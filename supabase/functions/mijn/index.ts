@@ -4,8 +4,9 @@
 //  ?a=ochtend[&test=1] ochtendmelding via de Home Assistant-app (cron 07:00) · ?a=snel POST via Siri met snelToken
 //  ?a=idee          (met login, alleen OWNER_EMAIL) POST {tekst}: zet een idee als los bestand in Inbox/ van de Obsidian-kluis. Via Siri: ?a=snel met "idee …"
 //                   Secrets: KLUIS_TOKEN (GitHub-sleutel, alleen Contents van de kluis), KLUIS_REPO (eigenaar/naam)
-//  ?a=team          (met login, alleen OWNER_EMAIL) blok "Team": wat wacht en hoe de zakelijke taken ervoor staan, uit het portaal. Alleen lezen, niets bewaard.
-//                   Secrets: PORTAAL_TOKEN (eigen alleen-lezen sleutel uit het portaal), PORTAAL_URL (adres van het overzicht)
+//  ?a=team          (met login, alleen OWNER_EMAIL) blok "Team": wat wacht en hoe de zakelijke taken ervoor staan, uit het portaal. Niets bewaard.
+//                   POST {actie:"doel", id?, gebied, tekst} · {actie:"doel_weg", id} · {actie:"besluit", id, besluit:"ja"|"nee"}: doelen en kansen voor de Claude-taken
+//                   Secrets: PORTAAL_TOKEN (eigen sleutel uit het portaal), PORTAAL_URL (adres van het overzicht)
 //  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
 //                   POST: {entity, actie|helderheid|kleur} · {scene} · {alles:"uit"} · {groep:"buiten", aan}
@@ -618,10 +619,19 @@ Deno.serve(async (req) => {
       const url = (Deno.env.get("PORTAAL_URL") || "").trim(), token = (Deno.env.get("PORTAAL_TOKEN") || "").trim();
       if (!url || !token) return nee(503, "nog niet gekoppeld");
       try {
-        const r = await fetch(url, { headers: { Authorization: "Bearer " + token }, redirect: "error", signal: AbortSignal.timeout(12000) });
+        let body: URLSearchParams | undefined;
+        if (req.method === "POST") {
+          const b = (await req.json().catch(() => null)) || {};
+          if (!["doel", "doel_weg", "besluit"].includes(b.actie)) return nee(400, "onbekende actie");
+          body = new URLSearchParams({ actie: b.actie, id: String(Number(b.id) || 0) });
+          for (const k of ["gebied", "tekst", "besluit"]) if (typeof b[k] === "string") body.set(k, b[k].slice(0, 500));
+        }
+        const r = await fetch(url, { method: body ? "POST" : "GET", body, headers: { Authorization: "Bearer " + token }, redirect: "error", signal: AbortSignal.timeout(12000) });
+        if (body && r.status === 400) return nee(400, String((await r.json().catch(() => ({}))).fout || "niet opgeslagen"));
         if (!r.ok) { console.error("portaal", r.status); return nee(502, r.status === 401 || r.status === 404 ? "de sleutel van het portaal werkt niet meer" : "het portaal gaf " + r.status); }
         const d = await r.json();
-        return new Response(JSON.stringify({ opgehaald: d.opgehaald, wacht: d.wacht || [], team: d.team || [], fouten: d.fouten || [] }), { headers: js });
+        if (body) return new Response(JSON.stringify({ leider: d.leider || null }), { headers: js });
+        return new Response(JSON.stringify({ leider: d.leider || null, opgehaald: d.opgehaald, wacht: d.wacht || [], team: d.team || [], fouten: d.fouten || [] }), { headers: js });
       } catch (e) { console.error("portaal", e instanceof Error ? e.message : e); return nee(502, "het portaal reageert niet"); }
     }
     if (q.get("a") === "snel") {
