@@ -746,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 49 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 50 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -900,20 +900,20 @@
     $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
   function widgetUitleg() {
-    const scriptUrl = location.origin + '/widget.js', eigen = settings().widgetToken || '';
+    const scriptUrl = location.origin + '/widget.js', eigen = settings().widgetToken || '', snel = settings().snelToken || '';
     openSheet(`<h3>Widget "Stip"</h3><ol class="steps">
       <li>Installeer de gratis app <b>Scriptable</b> uit de App Store.</li>
-      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>. Je sleutel zit er al in, dus deel het script met niemand.</li>
+      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>. Je sleutels zitten er al in, dus deel het script met niemand: wie het heeft, kan dingen in je Stip zetten.</li>
       <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b>, <b>groot</b> of <b>klein</b> → Voeg toe.</li>
       <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>.</li></ol>
       <p class="note"><b>Had je de widget al?</b> Open in Scriptable je script <b>Stip</b>, wis alles en plak het nieuwe script.</p>
       <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>.</p>
-      <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, de tegels en <b>Idee</b>. Dat opent in Safari: log daar één keer in. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
+      <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, en de tegels. Dat opent in Safari: log daar één keer in. ${snel ? '<b>Idee</b>, <b>Herinner</b> en <b>Kopen</b> slaan direct op, zonder Safari.' : 'Wil je dat <b>Idee</b> direct opslaat, zonder Safari? Zet dan eerst Siri aan in Instellingen.'} iOS ververst widgets ongeveer elke 15–30 minuten.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => {
       if (!/^[0-9a-f]{48}$/.test(eigen)) { toast('Zet eerst de widget aan in Instellingen'); return; }
       // iOS staat kopiëren alleen toe direct bij de tik: daarom eerst het klembord, dan pas ophalen
-      const maak = async () => { const r = await fetch(scriptUrl, { cache: 'no-store' }); if (!r.ok) throw new Error('script ' + r.status); return new Blob([(await r.text()).replace('const EIGEN = "";', `const EIGEN = "${eigen}";`)], { type: 'text/plain' }); };
+      const maak = async () => { const r = await fetch(scriptUrl, { cache: 'no-store' }); if (!r.ok) throw new Error('script ' + r.status); return new Blob([(await r.text()).replace('const EIGEN = "";', `const EIGEN = "${eigen}";`).replace('const SNEL = "";', `const SNEL = "${/^[0-9a-f]{32,64}$/.test(snel) ? snel : ''}";`)], { type: 'text/plain' }); };
       try {
         if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': maak() })]);
         else await navigator.clipboard.writeText(await (await maak()).text());
