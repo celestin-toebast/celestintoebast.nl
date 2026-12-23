@@ -1,16 +1,18 @@
 // Stip Sprint: een renspel met drie banen. app.js roept alleen start() aan, de rest regelt dit bestand zelf.
-// Veeg opzij = andere baan, omhoog = springen, omlaag = duiken. Sleutels spaar je voor de winkel.
+// Veeg opzij = andere baan, omhoog = springen (nog eens in de lucht = salto), omlaag = duiken. Sleutels spaar je voor de winkel.
+// Dit bestand is het spel zelf. spel-wereld.js is het beeld: omgevingen, dingen op straat, brokstukken en gloed. spel-mech.js is cyborg-Stip.
 // start() geeft { stap, teken, veeg, tik, staat, sluit } terug, zodat het spel ook zonder beeldlus te testen is.
 const V = new URL(import.meta.url).search;
-const { THREE, EMOTIES, maakStip, maakPodium } = await import(new URL('./stip3d.js' + V, import.meta.url));
+const { THREE, maakPodium } = await import(new URL('./stip3d.js' + V, import.meta.url));
+const { maakWereld, zoneOp, ZONES, BAAN, ZICHT, DAK } = await import(new URL('./spel-wereld.js' + V, import.meta.url)), { maakMech, LAK } = await import(new URL('./spel-mech.js' + V, import.meta.url));
 
 const SLEUTEL = 'stip:spel', TAU = Math.PI * 2;
 const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
 const lees = () => { try { return JSON.parse(localStorage.getItem(SLEUTEL)) || {}; } catch (e) { return {}; } };
 const bewaar = (d) => { try { localStorage.setItem(SLEUTEL, JSON.stringify(Object.assign(lees(), d))); } catch (e) { /* privémodus: niet bewaren */ } };
 
-const SCHAAL = .62, BAAN = 1.95, SPRONG = 11.6, ZWAAR = 36, DUIK = .62, ZICHT = 78;   // maten in meters, Stip is ongeveer 1,7 hoog
-const snelheid = (af) => 10.5 + 10.5 * (1 - Math.exp(-af / 1700));
+const SPRONG = 12.6, ZWAAR = 38, DUIK = .5;   // maten in meters, Stip is ongeveer 1,7 hoog
+const snelheid = (af) => 14 + 15 * (1 - Math.exp(-af / 1700));
 
 /* ---------- winkel ---------- */
 const PRIJS = [40, 100, 220, 450, 800];
@@ -19,27 +21,10 @@ export const UPGRADES = {
   koffie: { naam: 'Koffie', wat: (n) => `Turbo duurt ${DUUR(n).toFixed(1).replace('.', ',')} seconden` },
   magneet: { naam: 'Magneet', wat: (n) => `Trekt ${DUUR(n).toFixed(1).replace('.', ',')} seconden sleutels aan` },
   dubbel: { naam: 'Ster', wat: (n) => `Dubbele punten, ${DUUR(n).toFixed(1).replace('.', ',')} seconden` },
-  helm: { naam: 'Bouwhelm', wat: (n) => `Vangt ${1 + Math.floor(n / 2)} ${n < 2 ? 'botsing' : 'botsingen'} op` + (n % 2 ? ', half op weg naar meer' : '') },
+  schild: { naam: 'Schild', wat: (n) => `Vangt ${1 + Math.floor(n / 2)} ${n < 2 ? 'botsing' : 'botsingen'} op` + (n % 2 ? ', half op weg naar meer' : '') },
   geluk: { naam: 'Geluk', wat: (n) => n ? `${n * 12}% vaker iets speciaals` : 'Vaker iets speciaals op straat' }
 };
-const KLEDING = { hoofdband: ['Hoofdband', 0], zonnebril: ['Zonnebril', 120], laarzen: ['Regenlaarzen', 180], elfmuts: ['Elfenmuts', 260], slaapmuts: ['Slaapmuts', 400] };
-
-/* ---------- houdingen voor het spel ---------- */
 const nu = new Date(), WINTER = nu.getMonth() === 11 || nu.getMonth() < 2;
-const ren = EMOTIES.hardlopen.houding, sin = (t, n = 1) => Math.sin(TAU * t * n);
-const SPEL = {
-  spelren: { naam: 'Rent', duur: .56, extra: ['stof'], houding: (t) => ({ ...ren(t), om: 0 }) },
-  spelsprong: { naam: 'Springt', duur: 1, houding: (t) => ({ om: 0, y: .1, rek: .08, rx: -.06, wy: .1, volgt: 0, lidO: .4, krul: -.25, mond: { juich: 1 },
-    Lx: 1.12, Ly: 1.5, Lz: .35, Lp: -.1, Lr: -.3 + .1 * sin(t, 3), Lg: .1, Rx: 1.12, Ry: 1.5, Rz: .35, Rp: -.1, Rr: -.3 - .1 * sin(t, 3), Rg: .1, zl: .3, yl: .28, pl: .5, zr: -.25, yr: .14, pr: -.5 }) },
-  spelduik: { naam: 'Duikt', duur: .3, extra: ['stof'], houding: (t) => ({ om: 0, y: -.04, rek: -.46 + .02 * sin(t), rx: .12, rz: .05 * sin(t), wy: -.05, volgt: 0, lidB: .3, krul: .5, lok: .45, mond: { oh: 1 },
-    Lx: 1.35, Ly: .36, Lz: -.25, Lp: 2.2, Lr: -.5, Lg: .3, Rx: 1.35, Ry: .36, Rz: -.25, Rp: 2.2, Rr: -.5, Rg: .3, zl: .4, yl: .05, pl: .35, zr: .4, yr: .05, pr: .35 }) },
-  spelbots: { ...EMOTIES.oeps, extra: ['druppel'] }, spelrecord: { ...EMOTIES.gelukt, extra: ['confetti'] }, spelwacht: { ...EMOTIES.hallo }
-};
-for (const n in SPEL) EMOTIES[n] = { ...SPEL[n], soort: 'gevoel', attr: [] };
-function kleed(stuk, helm) {
-  const voet = stuk === 'laarzen' ? 'laarzen' : 'schoenen', hoofd = helm ? ['bouwhelm'] : stuk === 'laarzen' ? ['hoofdband'] : [stuk];
-  for (const n in SPEL) EMOTIES[n].attr = [voet, ...hoofd, ...(SPEL[n].extra || [])];
-}
 
 /* ---------- geluid: korte piepjes, volgt de stille stand van de iPhone ---------- */
 function maakGeluid() {
@@ -51,291 +36,297 @@ function maakGeluid() {
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(hard, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + duur);
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + duur + .02);
   };
+  let zand = null;                                      // ruis voor klappen en de hi-hat
+  const ruis = (duur, hoog, hard, soort = 'lowpass') => {
+    if (stil || !ctx) return; const t = ctx.currentTime;
+    if (!zand) { zand = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = zand.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); b.buffer = zand; f.type = soort; f.frequency.value = hoog; g.gain.setValueAtTime(hard, t); g.gain.exponentialRampToValueAtTime(.0001, t + duur); b.connect(f).connect(g).connect(ctx.destination); b.start(t); b.stop(t + duur);
+  };
   return {
     wek() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) { ctx = null; } },
     get stil() { return stil; }, wissel() { stil = !stil; bewaar({ stil }); return stil; },
+    klap: (hard = .2) => ruis(.28, 500, hard), dreun: () => { toon(130, 38, .4, 'sine', .3); ruis(.4, 320, .3); }, salto: () => toon(360, 1100, .22, 'triangle', .11), rakelings: (n) => { const f = 700 * Math.pow(2, Math.min(n, 12) / 12); toon(f, f * 1.5, .09, 'sine', .1); }, alarm: () => [0, .3, .6].forEach((t) => toon(620, 420, .2, 'square', .05, t)),
     sprong: () => toon(300, 620, .14, 'triangle'), sleutel: (n) => { const f = 880 * Math.pow(2, Math.min(n, 7) / 12); toon(f, f, .07, 'sine', .1); toon(f * 1.5, f * 1.5, .12, 'sine', .1, .06); },
     turbo: () => [392, 523, 659, 784].forEach((f, i) => toon(f, f, .12, 'triangle', .12, i * .07)), weg: () => toon(200, 90, .12, 'square', .05),
     bots: () => { toon(240, 60, .35, 'sawtooth', .1); }, record: () => [523, 659, 784, 1047].forEach((f, i) => toon(f, f, .18, 'triangle', .13, .25 + i * .12)),
     duik: () => toon(420, 170, .16, 'triangle', .1), stap: () => toon(240, 330, .06, 'sine', .05), au: () => toon(160, 80, .18, 'square', .07), koop: () => [659, 988].forEach((f, i) => toon(f, f, .14, 'triangle', .13, i * .09)),
     // eigen deuntje: een loopje van 32 tellen, per tel aangeroepen
     maat(n) { const b = [0, 0, 7, 0, 5, 5, 9, 5, 0, 0, 7, 0, 7, 7, 10, 7], m = [12, -1, 16, 19, -1, 16, 21, -1, 19, -1, 16, 12, 14, -1, 11, -1, 12, -1, 16, 19, -1, 24, 21, -1, 19, 21, 19, 16, 14, 11, 12, -1], hz = (k) => 131 * Math.pow(2, k / 12);
-      if (n % 2 === 0) { const f = hz(b[(n >> 1) % 16]); toon(f, f * .98, .2, 'triangle', .07); } const k = m[n % 32]; if (k >= 0) toon(hz(k + 12), hz(k + 12), .1, 'sine', .028); },
+      const z = [0, 0, -4, -2][(n >> 5) % 4];         // elke 32 tellen een andere grondtoon
+      if (n % 4 === 0) toon(120, 42, .13, 'sine', .16); if (n % 8 === 4) ruis(.1, 1800, .05, 'bandpass'); if (n % 2) ruis(.035, 7000, .025, 'highpass');
+      const f = hz(b[(n >> 1) % 16] + z); if (n % 4 !== 0) toon(f, f * .99, .1, 'sawtooth', .022); if (n % 2 === 0) toon(f, f * .98, .18, 'triangle', .07);
+      const k = m[n % 32]; if (k >= 0 && (n >> 6) % 2 === 0) toon(hz(k + z + 12), hz(k + z + 12), .11, 'square', .012); else if (k >= 0) toon(hz(k + z + 24), hz(k + z + 24), .09, 'sine', .03); },
     dicht() { if (ctx) ctx.close().catch(() => {}); ctx = null; }
   };
-}
-
-/* ---------- de wereld: Stip rent van de camera af, dus afstand d = min z ---------- */
-function maakWereld(scene) {
-  const mat = (color, meer = {}) => new THREE.MeshLambertMaterial({ color, ...meer }), wit = () => mat(0xffffff);
-  const M = { wit: wit(), karton: mat(0xc9935a), tape: mat(0xe9d3a4), rood: mat(0xe5383b), oranje: mat(0xff7a1f), staal: mat(0xaab4bd), blauw: mat(0x2f6fd6), hout: mat(0xc08a4e), geel: mat(0xffc93c, { emissive: 0x8a5e00 }), koffie: mat(0x4a2a17), donker: mat(0x2b2f3a), groen: mat(0x2c8f63), ruit: mat(0x9fd0ea), lamp: new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), glim: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false }) };
-  const G = { bol: new THREE.SphereGeometry(1, 18, 12), doos: new THREE.BoxGeometry(1, 1, 1), rol: new THREE.CylinderGeometry(1, 1, 1, 20), kegel: new THREE.ConeGeometry(1, 1, 20), ring: new THREE.TorusGeometry(1, .3, 8, 20), boog: new THREE.TorusGeometry(1, .34, 10, 20, Math.PI), kap: new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2) };
-  { const s = new THREE.Shape(); s.moveTo(-.5, 0); s.lineTo(0, 1); s.lineTo(.5, 0); s.closePath(); G.dak = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); G.dak.translate(0, 0, -.5); }
-  { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const h = i / 10 * TAU + Math.PI / 2, r = i % 2 ? .45 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(h) * r, Math.sin(h) * r); } s.closePath(); G.ster = new THREE.ExtrudeGeometry(s, { depth: .3, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }); G.ster.translate(0, 0, -.15); }
-  const zet = (geo, m, ouder, p, s, r) => { const o = new THREE.Mesh(geo, m); o.position.set(...p); o.scale.set(...[].concat(s, s, s).slice(0, 3)); if (r) o.rotation.set(...r); ouder.add(o); return o; };
-
-  const gras = mat(WINTER ? 0xe8f0f7 : 0x7cc466), weg = mat(WINTER ? 0x7d8593 : 0x747b88), stoep = mat(WINTER ? 0xd5dbe6 : 0xd9c6a5), streep = mat(0xf4f1e6);
-  const vlak = (m, x, b, y) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(b, 220), m); o.rotation.x = -Math.PI / 2; o.position.set(x, y, -90); scene.add(o); };
-  vlak(gras, 0, 160, -.03); vlak(stoep, 0, 9.4, -.015); vlak(weg, 0, BAAN * 3 + .3, 0); for (const k of [-1, 1]) vlak(streep, k * (BAAN * 1.5 + .1), .1, .01);
-
-  // decor schuift mee en komt vooraan weer terug. Elk onderdeel is één InstancedMesh, dus weinig tekenwerk.
-  const decor = [], ACHTER = 14;
-  function rij(geo, m, lengte, stuks, traag = 1) {     // stuks: [{ x, y, d, s:[..], r, kleur }]
-    const mesh = new THREE.InstancedMesh(geo, m, stuks.length), o = new THREE.Object3D(), k = new THREE.Color();
-    stuks.forEach((p, i) => { o.position.set(p.x, p.y, 0); o.scale.set(...p.s); o.rotation.set(0, p.r || 0, 0); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); if (p.kleur !== undefined) mesh.setColorAt(i, k.set(p.kleur)); });
-    mesh.frustumCulled = false; scene.add(mesh); decor.push({ mesh, lengte, stuks, traag });
-  }
-  const toeval = (i) => { const x = Math.sin(i * 127.1 + 11.3) * 43758.5; return x - Math.floor(x); };
-  const HUIS = [0xf2c9a1, 0xe58f7b, 0xf6e3b4, 0xa9cfe0, 0xd98c5f, 0xc4dbb0, 0xf3b6a5], n = 20, br = 5, L = n * br;
-  const huizen = [], daken = [], ramen = [], deuren = [], schoor = [], steiger = [], plank = [];
-  for (const k of [-1, 1]) for (let i = 0; i < n; i++) {
-    const q = i + (k > 0 ? 40 : 0), h = 3.2 + toeval(q) * 1.7, d = i * br, x = k * 8.6, voor = x - k * 2.02;
-    if (toeval(q + 5) < .12) continue;                  // af en toe een open plek
-    const bouw = toeval(q + 77) < .22;                  // en af en toe een huis in aanbouw, met steiger
-    huizen.push({ x, y: h / 2, d, s: [4, h, 4.5], kleur: bouw ? 0xc9806a : HUIS[(i * 3 + (k > 0 ? 2 : 0)) % 7] });
-    if (bouw) { for (const a of [-2, 0, 2]) steiger.push({ x: voor - k * .7, y: 2.4, d: d + a, s: [.05, 4.8, .05] }); for (const y of [1.6, 3.2]) plank.push({ x: voor - k * .4, y, d, s: [.8, .08, 4.6] }); }
-    else { daken.push({ x, y: h, d, s: [4.8, 2, 4.4], r: Math.PI / 2, kleur: WINTER ? 0xf7fbff : [0xa8483a, 0x5b6270, 0x8d4f35][q % 3] }); schoor.push({ x: x + k * .6, y: h + 1.4, d: d - 1.1, s: [.5, 1.3, .5] }); }
-    for (const a of [-1.1, 1.1]) for (const y of [1.15, 2.6]) if (!(a > 0 && y < 2) && y < h - .4) ramen.push({ x: voor, y, d: d + a, s: [.06, .85, 1] });
-    deuren.push({ x: voor, y: .8, d: d + 1.1, s: [.08, 1.6, .85], kleur: [0x2f6fd6, 0xd81f26, 0x1f8f55, 0x33363d][q % 4] });
-  }
-  const ruit = mat(0xffffff, { emissive: 0xffc861, emissiveIntensity: 0 });
-  rij(G.doos, wit(), L, huizen); rij(G.dak, wit(), L, daken); rij(G.doos, ruit, L, ramen); rij(G.doos, wit(), L, deuren); rij(G.doos, mat(0x8d5a48), L, schoor); rij(G.rol, M.staal, L, steiger); rij(G.doos, M.hout, L, plank);
-  const stam = [], kruin = [], paal = [], lampje = [], arm = [], strepen = [], Lb = 96;
-  for (const k of [-1, 1]) {
-    for (let i = 0; i < 8; i++) { const q = i + (k > 0 ? 20 : 0), d = i * 12 + toeval(q) * 4, s = .75 + toeval(q + 9) * .35, x = k * 5.2; stam.push({ x, y: .7 * s, d, s: [.12, 1.4 * s, .12] }); kruin.push({ x, y: 2 * s, d, s: [.8 * s, 1.1 * s, .8 * s], kleur: WINTER ? 0xdfeaf2 : [0x4fa64a, 0x3f9550, 0x6db84c][q % 3] }); }
-    for (let i = 0; i < 4; i++) { const d = i * 24 + 8 + (k > 0 ? 12 : 0); paal.push({ x: k * 3.9, y: 2, d, s: [.06, 4, .06] }); arm.push({ x: k * 3.6, y: 4, d, s: [.7, .07, .07] }); lampje.push({ x: k * 3.3, y: 3.92, d, s: [.2, .1, .16] }); }
-    for (let i = 0; i < 24; i++) strepen.push({ x: k * BAAN / 2, y: .008, d: i * 4, s: [.09, .01, 1.7] });
-  }
-  const licht = mat(0xffffff, { emissive: 0xffd27a, emissiveIntensity: .15 });
-  rij(G.rol, mat(0x7a5236), Lb, stam); rij(G.bol, wit(), Lb, kruin); rij(G.rol, M.donker, Lb, paal); rij(G.doos, M.donker, Lb, arm); rij(G.bol, licht, Lb, lampje); rij(G.doos, streep, Lb, strepen);
-  const wolken = []; for (let i = 0; i < 30; i++) { const g = Math.floor(i / 3), k = g % 2 ? 1 : -1; wolken.push({ x: k * (4 + toeval(g) * 22) + (i % 3) * 2.6, y: 19 + toeval(g + 4) * 12 + (i % 3 === 1 ? .8 : 0), d: g * 12, s: i % 3 === 1 ? [3, 1.8, 1.5] : [2.2, 1.2, 1.3] }); }
-  const wolk = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, fog: false }); rij(G.bol, wolk, 120, wolken, .12);
-  const zonM = new THREE.MeshBasicMaterial({ color: 0xffe08a, fog: false }); zet(G.bol, zonM, scene, [9, 30, -110], 5);
-
-  const vlok = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d'); k.fillStyle = '#fff'; k.beginPath(); k.arc(16, 16, 14, 0, TAU); k.fill(); return new THREE.CanvasTexture(c); };
-  let sneeuw = null; const N = 160;
-  if (WINTER) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); sneeuw = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, map: vlok(), size: .15, transparent: true, opacity: .9, depthWrite: false })); sneeuw.frustumCulled = false; scene.add(sneeuw); }
-
-  // dag, avond, nacht, ochtend: de lucht verandert terwijl je loopt
-  const LUCHT = [[0x9ad6f7, 0xffffff, 1.5, 0, 0xffe08a], [0xffb98a, 0xffd9b8, 1.15, .7, 0xff8a4c], [0x27315f, 0x8fa4e8, .85, 1.5, 0xf4f1dc], [0xf6b9c0, 0xffe3dc, 1.15, .5, 0xffc9a0]].map(([l, h, k, r, z]) => ({ l: new THREE.Color(l), h: new THREE.Color(h), k, r, z: new THREE.Color(z) }));
-  const uur = nu.getHours(), begin = uur < 6 || uur >= 21 ? 2 : uur < 9 ? 3 : uur >= 17 ? 1 : 0;
-  const hemel = new THREE.HemisphereLight(0xffffff, 0xb8a58e, 1.5); scene.add(hemel); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0xffffff, 34, ZICHT - 2);
-  function lucht(af) {
-    const f = begin + af / 700, a = LUCHT[Math.floor(f) % 4], b = LUCHT[(Math.floor(f) + 1) % 4], k = klem((f % 1 - .6) / .4), r = lerp(a.r, b.r, k);
-    scene.background.lerpColors(a.l, b.l, k); scene.fog.color.copy(scene.background); hemel.color.lerpColors(a.h, b.h, k); hemel.intensity = lerp(a.k, b.k, k);
-    ruit.emissiveIntensity = r * .75; ruit.color.set(0xcfe6f2).multiplyScalar(1 - r * .4); licht.emissiveIntensity = .15 + r; zonM.color.lerpColors(a.z, b.z, k); wolk.opacity = .85 - r * .4;
-  }
-  function schuif(af, tijd) {
-    for (const p of decor) { const m = p.mesh.instanceMatrix, o = af * p.traag; for (let i = 0; i < p.stuks.length; i++) m.array[i * 16 + 14] = ACHTER - (((p.stuks[i].d - o + ACHTER) % p.lengte) + p.lengte) % p.lengte; m.needsUpdate = true; }
-    if (sneeuw) { const p = sneeuw.geometry.attributes.position; for (let i = 0; i < N; i++) p.setXYZ(i, toeval(i) * 18 - 9, 9 - ((tijd * (1.1 + toeval(i + 50)) + toeval(i + 100) * 9) % 9), 6 - (((toeval(i + 150) * 26 - af * .8) % 26) + 26) % 26); p.needsUpdate = true; }
-    lucht(af);
-  }
-
-  // Dingen op straat. l = lengte. wijze: 'spring' (eroverheen), 'duik' (eronderdoor), 'wijk' (andere baan) of 'pak'
-  const bel = (g, kl) => { const b = zet(G.bol, new THREE.MeshBasicMaterial({ color: kl, transparent: true, opacity: .28, depthWrite: false }), g, [0, 0, 0], .72); return b; };
-  const zweef = (g, s) => { g.userData.leef = (t) => { s.rotation.y = t * 2.2; s.position.y = .07 * Math.sin(t * 5); }; };
-  const SOORT = {
-    dozen: { wijze: 'spring', l: .9, tot: .8, maak: (g) => { for (const [x, h, r] of [[-.42, .85, .08], [.45, .7, -.12]]) { zet(G.doos, M.karton, g, [x, h / 2, 0], [.82, h, .8], [0, r, 0]); zet(G.doos, M.tape, g, [x, h / 2 + .005, 0], [.16, h, .815], [0, r, 0]); } } },
-    kegels: { wijze: 'spring', l: .6, tot: .75, maak: (g) => { for (const x of [-.55, 0, .55]) { zet(G.kegel, M.oranje, g, [x, .48, 0], [.24, .94, .24]); zet(G.rol, M.wit, g, [x, .45, 0], [.155, .14, .155]); zet(G.doos, M.oranje, g, [x, .04, 0], [.52, .08, .52]); } } },
-    hek: { wijze: 'spring', l: .3, tot: .85, maak: (g) => { for (const x of [-.75, .75]) { zet(G.doos, M.wit, g, [x, .5, 0], [.12, 1, .12]); zet(G.doos, M.staal, g, [x, .04, 0], [.14, .08, .6]); } for (let i = 0; i < 5; i++) zet(G.doos, i % 2 ? M.wit : M.rood, g, [-.7 + i * .35, .72, .02], [.35, .32, .1]); } },
-    balk: { wijze: 'duik', l: .4, maak: (g) => { for (const x of [-.88, .88]) zet(G.rol, M.staal, g, [x, 1.35, 0], [.06, 2.7, .06]); zet(G.doos, M.hout, g, [0, 2.62, 0], [1.9, .1, .7]); for (let i = 0; i < 6; i++) zet(G.doos, i % 2 ? M.donker : M.geel, g, [-.79 + i * .316, 1.62, .02], [.317, .55, .14]); zet(G.doos, M.staal, g, [0, 2.2, 0], [1.8, .06, .06]); } },
-    was: { wijze: 'duik', l: .4, maak: (g) => { for (const x of [-.9, .9]) zet(G.rol, M.hout, g, [x, 1.25, 0], [.06, 2.5, .06]); zet(G.doos, M.wit, g, [0, 2.4, 0], [1.8, .03, .03]); for (const [x, m] of [[-.52, M.rood], [0, M.wit], [.52, M.blauw]]) { zet(G.doos, m, g, [x, 1.95, 0], [.4, .9, .05]); zet(G.doos, m, g, [x, 2.2, 0], [.5, .24, .05]); } } },
-    bus: { wijze: 'wijk', l: 5.4, maak: (g) => { zet(G.doos, M.rood, g, [0, 1.55, -.55], [1.66, 2.3, 4.2]); zet(G.doos, M.wit, g, [0, 1.75, -.55], [1.68, .4, 4.21]); zet(G.doos, M.wit, g, [0, 1.02, 2.05], [1.6, 1.3, 1.1]); zet(G.doos, M.ruit, g, [0, 1.3, 2.6], [1.4, .55, .06]); zet(G.doos, M.donker, g, [0, .45, 2.62], [1.6, .22, .08]); for (const x of [-.55, .55]) zet(G.bol, M.lamp, g, [x, .72, 2.6], [.15, .15, .08]); for (const x of [-.78, .78]) for (const z of [-1.8, 1.7]) zet(G.rol, M.donker, g, [x, .38, z], [.38, .22, .38], [0, 0, Math.PI / 2]); } },
-    container: { wijze: 'wijk', l: 3.4, maak: (g) => { zet(G.doos, M.groen, g, [0, .95, 0], [1.7, 1.7, 3.4]); for (const y of [.25, 1.78]) zet(G.doos, M.donker, g, [0, y, 0], [1.76, .12, 3.46]); for (let i = 0; i < 4; i++) zet(G.doos, M.donker, g, [-.6 + i * .4, 1, 1.71], [.06, 1.4, .05]); for (const [x, z, s] of [[-.4, .8, .45], [.3, .2, .55], [-.1, -.9, .5], [.4, 1.1, .35]]) zet(G.doos, z > .5 ? M.karton : M.hout, g, [x, 1.95, z], s, [.3, x * 3, .2]); } },
-    stenen: { wijze: 'wijk', l: 1.3, maak: (g) => { zet(G.doos, M.hout, g, [0, .1, 0], [1.6, .16, 1.25]); for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) zet(G.doos, (x + y) % 2 ? M.rood : M.oranje, g, [-.5 + x * .5, .38 + y * .4, 0], [.48, .38, 1.15]); } },
-    sleutel: { wijze: 'pak', maak: (g) => { const s = new THREE.Group(); g.add(s); zet(G.ring, M.geel, s, [0, .2, 0], [.17, .17, .2]); zet(G.doos, M.geel, s, [0, -.14, 0], [.09, .42, .09]); zet(G.doos, M.geel, s, [.1, -.31, 0], [.16, .08, .09]); zet(G.doos, M.geel, s, [.08, -.17, 0], [.12, .08, .09]); g.userData.leef = (t) => { s.rotation.y = t * 3.2; }; } },
-    koffie: { wijze: 'pak', maak: (g) => { const s = new THREE.Group(); g.add(s); bel(g, 0xffb46a); zet(G.rol, M.wit, s, [0, 0, 0], [.27, .46, .27]); zet(G.rol, M.koffie, s, [0, .225, 0], [.22, .03, .22]); zet(G.ring, M.wit, s, [.3, 0, 0], [.13, .13, .16]); zet(G.rol, M.rood, s, [0, -.02, 0], [.275, .12, .275]); zweef(g, s); } },
-    magneet: { wijze: 'pak', maak: (g) => { const s = new THREE.Group(); g.add(s); bel(g, 0xff7b80); zet(G.boog, M.rood, s, [0, .06, 0], [.27, .27, .3]); for (const x of [-.27, .27]) { zet(G.rol, M.rood, s, [x, -.03, 0], [.092, .2, .092]); zet(G.rol, M.staal, s, [x, -.2, 0], [.094, .16, .094]); } zweef(g, s); } },
-    helm: { wijze: 'pak', maak: (g) => { const s = new THREE.Group(); g.add(s); bel(g, 0xffe27a); zet(G.kap, M.geel, s, [0, -.08, 0], [.38, .34, .4]); zet(G.rol, M.geel, s, [0, -.08, .06], [.44, .05, .5]); zet(G.doos, M.wit, s, [0, .1, 0], [.09, .36, .6]); zweef(g, s); } },
-    dubbel: { wijze: 'pak', maak: (g) => { const s = new THREE.Group(); g.add(s); bel(g, 0xb9a4ff); zet(G.ster, M.geel, s, [0, 0, 0], .36); zweef(g, s); } }
-  };
-  const vrij = {};
-  function haal(soort) { const l = vrij[soort] = vrij[soort] || []; let g = l.pop(); if (!g) { g = new THREE.Group(); SOORT[soort].maak(g); scene.add(g); } g.visible = true; g.rotation.set(0, 0, 0); return g; }
-  function terug(d) { d.g.visible = false; vrij[d.soort].push(d.g); }
-  const schaduw = zet(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x101820, transparent: true, opacity: .3, depthWrite: false }), scene, [0, .03, 0], 1, [-Math.PI / 2, 0, 0]);
-  return { SOORT, haal, terug, schuif, schaduw };
 }
 
 /* ---------- het spel ---------- */
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const LUID = (stil) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>' + (stil ? '<path d="m16 9.5 5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>') + '</svg>';
 const SLEUTELTJE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8M16 7l3 3"/></svg>';
-const ZIN = { dozen: 'Au, een verhuisdoos!', kegels: 'Kegels omver, Stip ook.', hek: 'Dat hek was net te hoog.', balk: 'Bukken had gekund!', was: 'Verstrikt in de was.', bus: 'Tuut tuut, de verhuisbus!', container: 'Boem, een container.', stenen: 'Stenen winnen altijd.' };
-const NAAM = { koffie: 'Koffie-turbo!', magneet: 'Magneet!', helm: 'Bouwhelm op!', dubbel: 'Dubbele punten!' };
+const ZIN = { dozen: 'Au, een verhuisdoos!', kegels: 'Kegels omver, Stip ook.', hek: 'Dat hek was net te hoog.', ton: 'Omver gerold.', pakket: 'Bezorgd op je hoofd.', balk: 'Bukken had gekund!', buizen: 'Kling, tegen de buizen.', vracht: 'Toet toet, de verhuiswagen!', container: 'Boem, een container.', oprit: 'De oprit van de verkeerde kant.', stenen: 'Stenen winnen altijd.', kogel: 'De sloopkogel was sneller.' };
+const NAAM = { koffie: 'Koffie-turbo!', magneet: 'Magneet!', schild: 'Schild aan!', dubbel: 'Dubbele punten!' }, KLEUR = { koffie: 0xff8a30, magneet: 0xff3040, schild: 0x39d8ff, dubbel: 0x8a5cff };
+const TROTTOIR = { straat: 0xffffff, bouw: 0xc79a62, tunnel: 0x9aa4b8, stad: 0x9fb8ff, brug: 0xd8e0ea };
 
-export function start({ ouder = document.body, klaar, lus = true } = {}) {
+export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = {}) {
   const el = document.createElement('div'); el.className = 'spel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Stip Sprint');
-  el.innerHTML = `<div class="spel-top"><div><b class="spel-punten">0</b><span class="spel-sleutels">${SLEUTELTJE}<i>0</i></span><div class="spel-kracht"></div></div><div class="spel-knop"><button type="button" data-geluid aria-label="Geluid aan of uit"></button><button type="button" data-dicht aria-label="Spel sluiten">${X}</button></div></div>
-    <div class="spel-roep" aria-hidden="true"></div>
+  el.innerHTML = `<div class="spel-top"><div><b class="spel-punten">0</b><div class="spel-regel"><span class="spel-sleutels">${SLEUTELTJE}<i>0</i></span><span class="spel-combo" hidden></span></div><div class="spel-kracht"></div></div><div class="spel-knop"><button type="button" data-geluid aria-label="Geluid aan of uit"></button><button type="button" data-dicht aria-label="Spel sluiten">${X}</button></div></div>
+    <div class="spel-roep" aria-hidden="true"></div><div class="spel-plus" aria-hidden="true"></div>
     <div class="spel-vak" aria-live="polite"><h2></h2><p></p><div class="spel-winkel" hidden></div><div class="spel-acts"><button type="button" class="btn big" data-winkel></button><button type="button" class="btn primary big" data-speel></button></div></div>`;
   const $ = (s) => el.querySelector(s), stilM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });   // lukt dit niet, dan vangt app.js de fout
-  r.toneMapping = THREE.NeutralToneMapping; el.prepend(r.domElement); ouder.append(el);
-  const { scene, zon, vloer } = maakPodium(r); zon.castShadow = false; scene.remove(vloer);
-  const wereld = maakWereld(scene), stip = maakStip({ lagen: 10 }); stip.groep.scale.setScalar(SCHAAL); scene.add(stip.groep);
-  const cam = new THREE.PerspectiveCamera(60, 1, .1, 160), geluid = maakGeluid();
+  r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; el.prepend(r.domElement); ouder.append(el);
+  const { scene, zon, vloer } = maakPodium(r); scene.remove(vloer);
+  const cam = new THREE.PerspectiveCamera(60, 1, .1, 320), geluid = maakGeluid();
+  const wereld = maakWereld(THREE, { r, scene, cam, zon, WINTER, uur: nu.getHours() });
+  // om hem heen: 'houder' staat op straat, 'tol' draait om zijn midden (salto, vallen)
+  const houder = new THREE.Group(), tol = new THREE.Group(), MID = .95, mech = maakMech(THREE, wereld.voeg); tol.position.y = MID; mech.pak.position.y = -MID; mech.pak.scale.set(1.14, 1.06, 1.14); tol.add(mech.pak); houder.add(tol); scene.add(houder);
 
-  let ratio = Math.min(devicePixelRatio, 2), breed = false;
-  function maat() { const b = el.clientWidth || 1, h = el.clientHeight || 1; breed = b > h; r.setPixelRatio(ratio); r.setSize(b, h, false); cam.aspect = b / h; cam.fov = breed ? 46 : 64; cam.updateProjectionMatrix(); }
+  let kw = kwaliteit ?? klem(lees().kw ?? 3, 0, 3), breed = false;
+  const ratio = () => Math.min(devicePixelRatio, [1, 1.5, 1.5, 2][kw]);
+  function maat() { const b = el.clientWidth || 1, h = el.clientHeight || 1; breed = b > h; r.setPixelRatio(ratio()); r.setSize(b, h, false); wereld.maat(b, h, ratio()); cam.aspect = b / h; }
+  if (kw < 3) wereld.kwaliteit(kw); else zon.castShadow = true;
 
-  let spaar = lees(); spaar = { record: spaar.record || 0, sleutels: spaar.sleutels || 0, niveau: spaar.niveau || {}, kleding: spaar.kleding || ['hoofdband'], aan: spaar.aan || 'hoofdband', geleerd: !!spaar.geleerd };
+  let spaar = lees(); spaar = { record: spaar.record || 0, sleutels: spaar.sleutels || 0, niveau: spaar.niveau || {}, lakken: spaar.lakken || ['stip'], lak: spaar.lak || 'stip', geleerd: !!spaar.geleerd };
   const niveau = (n) => klem(spaar.niveau[n] || 0, 0, PRIJS.length);
-  let fase = 'wacht', winkel = false, af = 0, score = 0, tijd = 0, x = 0, baan = 0, vorigeBaan = 0, y = 0, vy = 0, duik = 0, wil = '', wilKlok = 0, pakte = 0, helm = 0, veilig = 0, strompel = 0, volgende = 0, speciaalBij = 0, sinds = 0, schud = 0, dingen = [], houding = '', reeks = 0, reeksTijd = -9, mijl = 500, roepKlok = 0, veiligeBaan = 0, les = -1, draai = 0, tel = 0, telKlok = 0;
+  let fase = 'wacht', winkel = false, af = 0, score = 0, tijd = 0, x = 0, vx = 0, baan = 0, wisselTijd = -9, y = 0, vy = 0, grond = true, coyote = 0, duik = 0, salto = 0, saltos = 0, wil = '', wilKlok = 0, pakte = 0, helm = 0, veilig = 0, strompel = 0, volgende = 0, speciaalBij = 0, sinds = 0, trauma = 0, flits = 0, langzaam = 0, dingen = [], houding = '', reeks = 0, reeksTijd = -9, mijl = 1000, roepKlok = 0, plusKlok = 0, veiligeBaan = 0, vorigeVrij = false, les = -1, draai = 0, tel = 0, telKlok = 0, combo = 0, comboKlok = 0, zone = 0, getoond = true;
+  let droneBij = 900, drone = null, sq = 0, sqv = 0, val = null, bezetTot = [0, 0, 0];
   const kracht = { koffie: 0, magneet: 0, dubbel: 0 }, vol = {};
-  const pose = (n, opnieuw) => { if (n !== houding || opnieuw) { houding = n; stip.zet(n); } };
+  const maal = () => 1 + Math.min(7, Math.floor(combo / 4)), pose = (n) => { houding = n; };
   const tekst = (s, t) => { const e = $(s); if (e.textContent !== t) e.textContent = t; };
   function roep(t, ms = 1400) { const e = $('.spel-roep'); e.textContent = t; e.classList.remove('aan'); void e.offsetWidth; e.style.animationDuration = ms + 'ms'; e.classList.add('aan'); clearTimeout(roepKlok); roepKlok = setTimeout(() => e.classList.remove('aan'), ms); }
+  function plus(t) { const e = $('.spel-plus'); e.textContent = t; e.classList.remove('aan'); void e.offsetWidth; e.classList.add('aan'); clearTimeout(plusKlok); plusKlok = setTimeout(() => e.classList.remove('aan'), 700); }
   const saldo = () => tekst('.spel-sleutels i', String(fase === 'loop' || fase === 'pauze' ? pakte : spaar.sleutels));
+  const schok = (k) => { if (!stilM) trauma = Math.min(1, trauma + k); };
+  function erbij(p, n = 1, t = '') { const oud = maal(); score += p * maal() * (kracht.dubbel > 0 ? 2 : 1); combo += n; comboKlok = 5; if (t) plus(`${t} +${p * maal()}`); if (maal() > oud) geluid.rakelings(maal() + 4); }
 
   /* vensters en winkel */
   let menu = ['', '', ''];
-  function paneel(...m) { if (m.length) menu = m; $('.spel-vak').hidden = false; el.classList.toggle('winkelt', winkel); tekst('.spel-vak h2', winkel ? 'Winkel' : menu[0]); tekst('.spel-vak p', winkel ? `Je hebt ${spaar.sleutels} sleutels.` : menu[1]); tekst('[data-speel]', menu[2]); $('[data-winkel]').textContent = winkel ? 'Terug' : 'Winkel'; $('[data-winkel]').hidden = fase === 'pauze'; $('.spel-winkel').hidden = !winkel; if (winkel) toonWinkel(); saldo(); }
+  const toonPak = () => mech.upgrades(Object.fromEntries(Object.keys(UPGRADES).map((k) => [k, niveau(k)])), helm);
+  function paneel(...m) { if (m.length) menu = m; getoond = true; $('.spel-vak').hidden = false; tekst('.spel-vak h2', winkel ? 'Winkel' : menu[0]); tekst('.spel-vak p', winkel ? `Je hebt ${spaar.sleutels} sleutels.` : menu[1]); tekst('[data-speel]', menu[2]); $('[data-winkel]').textContent = winkel ? 'Terug' : 'Winkel'; $('[data-winkel]').hidden = fase === 'pauze'; $('.spel-winkel').hidden = !winkel; if (winkel) toonWinkel(); saldo(); }
   function toonWinkel() {
-    const knop = (soort, id, t, uit, aan) => `<button type="button" data-${soort}="${id}" ${uit ? 'disabled' : ''} class="${aan ? 'aan' : ''}">${t}</button>`, prijs = (p) => `${SLEUTELTJE}${p}`;
+    const knop = (soort, id, t, uit) => `<button type="button" data-${soort}="${id}" ${uit ? 'disabled' : ''}>${t}</button>`, prijs = (p) => `${SLEUTELTJE}${p}`;
     const vak = $('.spel-winkel'), hoog = vak.scrollTop;
     vak.innerHTML = '<h3>Upgrades</h3>' + Object.entries(UPGRADES).map(([id, u]) => { const n = niveau(id), p = PRIJS[n]; return `<div class="spel-rij"><div><b>${u.naam}</b><span>${u.wat(n)}</span><i class="spel-stip" aria-label="Niveau ${n} van ${PRIJS.length}">${PRIJS.map((_, i) => `<u class="${i < n ? 'vol' : ''}"></u>`).join('')}</i></div>${p === undefined ? '<em>Vol</em>' : knop('koop', id, prijs(p), spaar.sleutels < p)}</div>`; }).join('')
-      + '<h3>Kleding</h3>' + Object.entries(KLEDING).map(([id, [naam, p]]) => { const heeft = spaar.kleding.includes(id); return `<div class="spel-rij"><div><b>${naam}</b></div>${spaar.aan === id ? '<em>Aan</em>' : heeft ? knop('kleed', id, 'Aandoen') : knop('kleed', id, prijs(p), spaar.sleutels < p)}</div>`; }).join('');
+      + '<h3>Kleur</h3>' + Object.entries(LAK).map(([id, [naam, p, a, , c]]) => { const heeft = spaar.lakken.includes(id), hex = (q) => '#' + q.toString(16).padStart(6, '0'); return `<div class="spel-rij"><u class="spel-lak" style="background:linear-gradient(135deg,${hex(a)} 60%,${hex(c)} 60%)"></u><div><b>${naam}</b></div>${spaar.lak === id ? '<em>Aan</em>' : knop('lak', id, heeft ? 'Spuiten' : prijs(p), !heeft && spaar.sleutels < p)}</div>`; }).join('');
     vak.scrollTop = hoog;
   }
   function koop(p) { if (spaar.sleutels < p) return false; spaar.sleutels -= p; if (p) geluid.koop(); return true; }
   $('.spel-winkel').onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return; geluid.wek(); const u = b.dataset.koop, k = b.dataset.kleed;
+    const b = e.target.closest('button'); if (!b) return; geluid.wek(); const u = b.dataset.koop, l = b.dataset.lak;
     if (u && koop(PRIJS[niveau(u)])) spaar.niveau = { ...spaar.niveau, [u]: niveau(u) + 1 };
-    if (k && (spaar.kleding.includes(k) || koop(KLEDING[k][1]))) { if (!spaar.kleding.includes(k)) spaar.kleding = [...spaar.kleding, k]; spaar.aan = k; kleed(k, false); pose('spelwacht', true); }
-    bewaar(spaar); paneel();
+    if (l && (spaar.lakken.includes(l) || koop(LAK[l][1]))) { if (!spaar.lakken.includes(l)) spaar.lakken = [...spaar.lakken, l]; spaar.lak = l; mech.kleur(l); }
+    bewaar(spaar); toonPak(); paneel();
   };
 
   function begin() {
-    dingen.forEach(wereld.terug); dingen = []; af = score = x = baan = vorigeBaan = y = vy = duik = pakte = helm = veilig = strompel = reeks = veiligeBaan = 0; wil = ''; tel = 0; for (const k in kracht) kracht[k] = 0; volgende = 6; speciaalBij = 150 + Math.random() * 120; mijl = 500; les = spaar.geleerd ? -1 : 0;
-    fase = 'loop'; winkel = false; el.classList.remove('winkelt'); $('.spel-vak').hidden = true; kleed(spaar.aan, false); pose('spelren', true); saldo();
-    if (les === 0) roep('Veeg opzij', 3200);
+    dingen.forEach(wereld.terug); dingen = []; af = score = x = vx = baan = y = vy = duik = salto = pakte = helm = veilig = strompel = reeks = veiligeBaan = combo = trauma = flits = langzaam = zone = 0; wisselTijd = -9; grond = true; val = null; drone = null; droneBij = 900; bezetTot = [0, 0, 0]; vorigeVrij = false; wil = ''; tel = 0; for (const k in kracht) kracht[k] = 0; volgende = 4; speciaalBij = 170 + Math.random() * 120; mijl = 1000; les = spaar.geleerd ? -1 : 0;
+    wereld.ringen.forEach((q) => { q.visible = false; }); tol.quaternion.identity(); fase = 'loop'; winkel = false; $('.spel-vak').hidden = true; toonPak(); pose('spelren'); saldo();
+    roep(les === 0 ? 'Veeg opzij' : ZONES[0][2], les === 0 ? 2600 : 1400);
   }
-  function einde(soort) {
-    fase = 'einde'; sinds = 0; $('.spel-roep').classList.remove('aan'); schud = stilM ? 0 : .35; for (const k in kracht) kracht[k] = 0; duik = 0; geluid.bots(); const p = Math.floor(score), oud = spaar.record, nieuw = p > oud;
-    spaar.sleutels += pakte; if (nieuw) { spaar.record = p; geluid.record(); } bewaar(spaar);
-    pose(nieuw ? 'spelrecord' : 'spelbots');
-    paneel(nieuw ? 'Nieuw record: ' + p : p + ' punten', (nieuw ? '' : ZIN[soort] + ' ') + `${Math.floor(af)} meter en ${pakte} ${pakte === 1 ? 'sleutel' : 'sleutels'}.` + (nieuw ? '' : ` Record: ${oud}.`), 'Nog een keer');
+  function einde(d) {
+    // Stip stuitert terug als een bal, eerst in slow motion
+    const v = tempo(); fase = 'einde'; sinds = 0; getoond = false; langzaam = stilM ? 0 : .55; flits = .8; schok(1); drone = null; duik = salto = 0; for (const k in kracht) kracht[k] = 0; geluid.dreun(); geluid.bots(); $('.spel-roep').classList.remove('aan');
+    if (d.def.wijze !== 'wijk' && d.def.wijze !== 'kogel') raakWeg(d, v * .7); val = { vx: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random() * 2) + (d.def.wijze === 'kogel' ? Math.sign(x - d.bx || 1) * 7 : 0), vy: 8.5, vz: 4.5, z: 0, wx: 11, wz: (Math.random() - .5) * 8, klaar: false }; pose('spelval');
+    wereld.vonk(26, x, y + .9, -.4, { kleur: 0xffd27a, kracht: 4, spreid: 7, op: 6, maat: .08 }); wereld.vonk(14, x, y + .6, 0, { kleur: 0xffffff, spreid: 4, op: 2, zw: 2, maat: .16 });
+    const p = Math.floor(score), oud = spaar.record, nieuw = p > oud; spaar.sleutels += pakte; if (nieuw) spaar.record = p; bewaar(spaar);
+    val.toon = () => { getoond = true; if (nieuw) geluid.record(); pose(nieuw ? 'spelrecord' : 'spelbots'); paneel(nieuw ? 'Nieuw record: ' + p : p + ' punten', (nieuw ? '' : ZIN[d.soort] + ' ') + `${Math.floor(af)} meter en ${pakte} ${pakte === 1 ? 'sleutel' : 'sleutels'}.` + (nieuw ? '' : ` Record: ${oud}.`), 'Nog een keer'); };
   }
   function pauze() { if (fase !== 'loop') return; fase = 'pauze'; paneel('Even pauze', 'Stip wacht op je.', 'Verder'); }
   function tik() {                                      // de grote knop, of spatie
-    if (winkel) { winkel = false; }
+    if (winkel) winkel = false;
     if (fase === 'pauze') { fase = 'loop'; $('.spel-vak').hidden = true; return; }
-    if (fase === 'wacht' || (fase === 'einde' && sinds > .5)) begin();
+    if (fase === 'wacht' || (fase === 'einde' && getoond)) begin();
   }
 
+  /* hoogte van de straat: containers, wagens en opritten tellen mee */
+  const hoogte = (d) => d.def.helling ? d.def.dak * klem((.1 - d.d) / d.def.l) : d.def.dak;
+  function bodem(b = null) { let h = 0; for (const d of dingen) { if (d.def.wijze !== 'wijk' || d.brok) continue; if (b === null ? Math.abs(d.x - x) > BAAN / 2 : d.baan !== b) continue; if (d.d > .25 || d.d + d.def.l < -.25) continue; const k = hoogte(d); if (k <= y + .55 && k > h) h = k; } return h; }
+  const bezet = (b) => dingen.find((d) => d.baan === b && d.def.wijze === 'wijk' && !d.brok && d.d < .4 && d.d + d.def.l > -.4 && hoogte(d) > y + .55);
+
   /* bediening */
-  const bezet = (b) => dingen.some((d) => d.baan === b && d.def.wijze === 'wijk' && !d.weg && d.d < .5 && d.d + d.def.l > -.5);
-  function veeg(kant) {
+  function struikel(k) { strompel = 4; combo = 0; schok(.45); geluid.au(); roep('Oei!', 700); wereld.vonk(12, x + k * .8, y + .8, 0, { kleur: 0xffc060, kracht: 4, spreid: 4, op: 3 }); }
+  function veeg(richting) {
     if (fase !== 'loop') return;
-    if (kant === 'links' || kant === 'rechts') {
-      const b = baan + (kant === 'links' ? -1 : 1); if (b < -1 || b > 1) return;
-      if (bezet(b) && !(kracht.koffie > 0) && veilig <= 0) {   // tegen de zijkant: één keer struikelen mag, twee keer kort achter elkaar niet
-        if (strompel > 0) return raak(dingen.find((d) => d.baan === b && d.def.wijze === 'wijk')); strompel = 4; schud = stilM ? 0 : .2; geluid.au(); roep('Oei!', 700); x += (b - baan) * .5; return;
+    if (richting === 'links' || richting === 'rechts') {
+      const b = baan + (richting === 'links' ? -1 : 1); if (b < -1 || b > 1) return; const muur = bezet(b);
+      if (muur && !(kracht.koffie > 0) && veilig <= 0) {   // tegen de zijkant: één keer struikelen mag, twee keer kort achter elkaar niet
+        if (strompel > 0) return raak(muur); vx = (b - baan) * 16; return struikel(b - baan);
       }
-      vorigeBaan = baan; baan = b; geluid.stap();
-    } else if (kant === 'op') { if (y <= 0) { vy = SPRONG; y = .001; duik = 0; wil = ''; geluid.sprong(); pose('spelsprong'); } else { wil = 'op'; wilKlok = .16; } }
-    else if (y > 0) { vy = Math.min(vy, -21); wil = 'neer'; wilKlok = .5; } else { duik = DUIK; wil = ''; geluid.duik(); pose('spelduik'); }
+      baan = b; wisselTijd = tijd; geluid.stap();
+    } else if (richting === 'op') {
+      if (grond || coyote > 0) { vy = SPRONG; grond = false; coyote = 0; duik = 0; saltos = 0; wil = ''; sqv += 5; geluid.sprong(); pose('spelsprong'); wereld.vonk(7, x, y + .1, .2, { kleur: 0xffffff, spreid: 2.4, op: 1, zw: 3, maat: .11 }); }
+      else if (!saltos && (vy > -5 || y - bodem() > 1.4)) { saltos = 1; salto = .42; vy = Math.max(vy, 0) * .5 + 6.6; geluid.salto(); erbij(25, 2, 'Salto!'); wereld.vonk(12, x, y + .8, .3, { kleur: 0x66d9ff, kracht: 3, spreid: 3, op: 1, zw: 1 }); }
+      else { wil = 'op'; wilKlok = .16; }
+    } else if (!grond) { vy = Math.min(vy, -24); wil = 'neer'; wilKlok = .5; } else { duik = DUIK; wil = ''; sqv -= 4; geluid.duik(); pose('spelduik'); }
   }
 
   /* straat vullen */
-  const zetNeer = (soort, b, d, hoog = 0, rijdt = 0) => { const g = wereld.haal(soort), def = wereld.SOORT[soort]; dingen.push({ soort, g, def, baan: b, x: b * BAAN, y: hoog, d, rijdt, weg: 0 }); };
-  const kies = (l) => l[Math.floor(Math.random() * l.length)];
+  function zetNeer(soort, b, d, hoog = 0, rijdt = 0) { const g = wereld.haal(soort), def = wereld.SOORT[soort], q = { soort, g, def, baan: b, x: b * BAAN, y: hoog, d, rijdt, t: Math.random() * 9 }; dingen.push(q); return q; }
+  const kies = (l) => l[Math.floor(Math.random() * l.length)], LAAG = ['dozen', 'kegels', 'hek'], HOOG = ['balk', 'buizen'];
+  function sleutels(b, d, n, stap, hoog = .75) { for (let i = 0; i < n; i++) zetNeer('sleutel', b, d + i * stap, hoog); }
+  function boog(b, d, v, top = 2.6) { const s = v * .085; for (let i = -2; i <= 2; i++) zetNeer('sleutel', b, d + i * s, top - .3 * i * i); }
+  // een rij containers om overheen te rennen, met een oprit ervoor
+  function trein(b, D, v) {
+    let d = D; zetNeer('oprit', b, d); d += 3.55; const n = 2 + Math.floor(Math.random() * 3); sleutels(b, d + 1, 4, 1.5, DAK + .75);
+    for (let i = 0; i < n; i++) { const s = kies(['container', 'container', 'vracht']); zetNeer(s, b, d); d += wereld.SOORT[s].l; if (i < n - 1) { const gat = v * (.16 + Math.random() * .16); boog(b, d + gat / 2, v, DAK + 2.5); d += gat; } }
+    bezetTot[b + 1] = af + d + v * .35;
+  }
   function nieuw(v) {                                   // één rij: er is altijd minstens één baan waar je door kunt
     const D = ZICHT; let lengte = 0;
     if (les >= 0) {
       const l = les++; for (const b of [-1, 0, 1]) { if (l === 0 && b) continue; if (l < 3) zetNeer(['stenen', 'dozen', 'balk'][l], b, D); }
-      if (l >= 3) { les = -1; spaar.geleerd = true; bewaar({ geleerd: true }); } volgende = v * 2.1; return;
+      if (l >= 3) { les = -1; spaar.geleerd = true; bewaar({ geleerd: true }); } volgende = v * 1.9; return;
     }
-    const dicht = [-1, 0, 1].map((b) => dingen.some((d) => d.rijdt && d.baan === b && d.d > D - 8));   // hier komt nog een bus aan: baan vrijhouden
-    if (Math.random() < .5) { const n = klem(veiligeBaan + kies([-1, 1]), -1, 1); veiligeBaan = n; } const vrij = veiligeBaan, druk = klem(af / 1400);
-    let boog = false;
-    for (const b of [-1, 0, 1]) {
-      if (dicht[b + 1]) continue; const k = Math.random();
-      if (b === vrij) { if (k < .34 + .2 * druk) { const s = kies(['dozen', 'kegels', 'hek', 'balk', 'was']); zetNeer(s, b, D); boog = wereld.SOORT[s].wijze === 'spring' ? 'over' : 'onder'; } }
-      else if (k < .42 + .2 * druk) { const s = kies(af > 200 ? ['stenen', 'container', 'container', 'bus'] : ['stenen', 'container']), rijdt = s === 'bus' && af > 450 && Math.random() < .5 ? .55 : 0; zetNeer(s, b, D * (1 + rijdt), 0, rijdt); if (!rijdt) lengte = Math.max(lengte, wereld.SOORT[s].l); }
-      else if (k < .74 + .12 * druk) zetNeer(kies(['dozen', 'kegels', 'hek', 'balk', 'was']), b, D);
+    if (drone) { volgende = v * .5; return; }
+    if (af > droneBij) { drone = { fase: 'komt', t: 0, n: 0, klok: 3.4, x: 0, doel: 0 }; volgende = v * 1.2; return; }
+    const druk = klem(af / 1800), dicht = [-1, 0, 1].map((b) => bezetTot[b + 1] > af + D - 2 || dingen.some((d) => d.rijdt && d.baan === b && d.d > D - 9));   // hier staat of komt al iets groots
+    const open = [-1, 0, 1].filter((b) => !dicht[b + 1]); if (!open.length) { volgende = v * .4; return; }
+    if (!open.includes(veiligeBaan) || Math.random() < .62) { const buur = open.filter((b) => Math.abs(b - veiligeBaan) === 1); veiligeBaan = buur.length ? kies(buur) : open.includes(veiligeBaan) ? veiligeBaan : kies(open); }
+    const vrij = veiligeBaan, soort = Math.random();
+    if (open.length === 3 && af > 160 && soort < .13) { trein(kies(open.filter((b) => b !== vrij)), D, v); volgende = v * .5; return; }
+    if (open.length === 3 && af > 420 && soort < .24 + .08 * druk) {          // sloopkogel: zijn plek is zo gekozen dat je veilige baan echt vrij is
+      const k = zetNeer('kogel', 0, D), doel = kies([-1, 0, 1].filter((b) => b !== vrij)), W = 2.3; k.w = W; k.fase = Math.asin(doel * BAAN / 2.4) + (Math.random() < .5 && !doel ? Math.PI : 0) - W * (tijd + D / v); sleutels(vrij, D - 2, 4, 1.5); vorigeVrij = false; volgende = v * lerp(1.05, .85, druk); return;
+    }
+    let hier = '';
+    if (open.length === 3 && soort > 1 - .14 - .1 * druk) {                  // hele breedte dicht: springen of duiken is de enige uitweg
+      const hoog = Math.random() < .5, rolt = !hoog && af > 300 && Math.random() < .6; for (const b of open) zetNeer(rolt ? 'ton' : kies(hoog ? HOOG : LAAG), b, D * (rolt ? 1.35 : 1), 0, rolt ? .35 : 0); hier = hoog ? 'onder' : 'over';
+    } else for (const b of open) {
+      const k = Math.random();
+      if (b === vrij) { if (k < .42 + .3 * druk) { const s = kies([...LAAG, ...HOOG]); zetNeer(s, b, D); hier = wereld.SOORT[s].wijze === 'spring' ? 'over' : 'onder'; } }
+      else if (k < .5 + .22 * druk) { const s = kies(af > 120 ? ['stenen', 'container', 'container', 'vracht', 'vracht'] : ['stenen', 'container']), rijdt = s === 'vracht' && af > 260 && Math.random() < .65 ? .5 : 0; zetNeer(s, b, D * (1 + rijdt), 0, rijdt); if (!rijdt) lengte = Math.max(lengte, wereld.SOORT[s].l); }
+      else if (k < .9) zetNeer(kies([...LAAG, ...HOOG]), b, D);
     }
     // sleutels wijzen de weg, soms ligt er iets speciaals
-    if (af > speciaalBij && !boog) { speciaalBij = af + (210 + Math.random() * 170) / (1 + niveau('geluk') * .12); zetNeer(kies(['koffie', 'magneet', 'helm', 'dubbel']), vrij, D + lengte / 2, .95); }
-    else if (boog === 'over') { const s = v * .1; for (let i = -2; i <= 2; i++) zetNeer('sleutel', vrij, D + .3 + i * s, 2.35 - .27 * i * i); }
-    else if (Math.random() < .8) for (let i = 0; i < 5; i++) zetNeer('sleutel', vrij, D + (boog ? 1.6 : -1) + i * 1.5, .7);
-    volgende = lengte + v * lerp(1.12, .86, klem(af / 2600)) + Math.random() * v * .35;
+    if (af > speciaalBij && !hier) { speciaalBij = af + (260 + Math.random() * 200) / (1 + niveau('geluk') * .12); zetNeer(kies(['koffie', 'magneet', 'schild', 'dubbel']), vrij, D + lengte / 2, .95); }
+    else if (hier === 'over') boog(vrij, D + .3, v); else if (Math.random() < .75) sleutels(vrij, D + (hier ? 1.8 : -1), 5, 1.6);
+    volgende = lengte + v * Math.max(hier && vorigeVrij ? .82 : .66, lerp(1.02, .7, druk) + Math.random() * .22); vorigeVrij = !!hier;
   }
 
+  /* de pakketdrone: vliegt voor je uit en gooit pakjes. Een rode ring laat zien waar */
+  function droneStap(dt, v) {
+    const q = drone; q.t += dt; q.klok -= dt; q.x += (q.doel * BAAN - q.x) * (1 - Math.exp(-dt * 7));
+    if (q.fase === 'komt') { if (!q.riep && q.t > .8) { q.riep = true; roep('Pas op, pakketdrone!', 1800); geluid.alarm(); } if (q.klok <= 0) { q.fase = 'gooit'; q.klok = 0; } }
+    else if (q.fase === 'gooit' && q.klok <= 0) {
+      const D = v * 1.15, over = 12 + Math.min(10, Math.floor(af / 500)); if (q.n++ >= over) { q.fase = 'weg'; q.klok = 1.6; droneBij = af + 1100 + Math.random() * 500; return; }
+      const buur = [-1, 0, 1].filter((b) => Math.abs(b - veiligeBaan) === 1), alles = q.n > 3 && q.n % 4 === 0; if (Math.random() < .75) veiligeBaan = kies(buur);
+      for (const b of [-1, 0, 1]) if (alles || b !== veiligeBaan) { const p = zetNeer('pakket', b, D, 5.2 + Math.random() * .6); p.valt = 0; q.doel = b; }
+      if (!alles) sleutels(veiligeBaan, D - 1, 2, 1.6); q.klok = lerp(.98, .76, klem(af / 3000)) + (alles ? .12 : 0);
+    } else if (q.fase === 'weg' && q.klok <= 0) { drone = null; pakte += 15; saldo(); erbij(250, 4, 'Drone verslagen!'); geluid.turbo(); volgende = v * .5; }
+  }
+
+  function raakWeg(d, v) { wereld.breek(d, v, Math.sign(d.x - x) || (Math.random() < .5 ? -1 : 1)); d.weg = .001; geluid.klap(.25); wereld.vonk(16, d.x, 1, -.6, { kleur: 0xffb050, kracht: 4, spreid: 6, op: 5, mee: -v * .5 }); }
   function raak(d) {
-    if (kracht.koffie > 0) { d.weg = .001; geluid.weg(); score += 25; return; }
+    if (kracht.koffie > 0) { raakWeg(d, tempo()); erbij(25, 1); schok(.3); return; }
     if (veilig > 0) return;
-    if (helm > 0) { helm--; veilig = 1.3; d.weg = .001; geluid.weg(); geluid.au(); schud = stilM ? 0 : .2; roep(helm ? 'Helm houdt nog!' : 'Gered door je helm!'); if (!helm) { kleed(spaar.aan, false); pose(houding, true); } return; }
-    einde(d.soort);
+    if (helm > 0) { helm--; veilig = 1.3; combo = 0; raakWeg(d, tempo()); geluid.au(); schok(.6); langzaam = stilM ? 0 : .18; roep(helm ? 'Schild houdt nog!' : 'Schild gebroken!'); toonPak(); wereld.vonk(34, x, y + 1, 0, { kleur: KLEUR.schild, kracht: 4, spreid: 6, op: 4, maat: .07 }); return; }
+    einde(d);
   }
   function pak(d) {
-    if (d.soort === 'sleutel') { pakte++; score += kracht.dubbel > 0 ? 20 : 10; reeks = tijd - reeksTijd < .6 ? reeks + 1 : 0; reeksTijd = tijd; geluid.sleutel(reeks); saldo(); return; }
-    geluid.turbo(); roep(NAAM[d.soort]);
-    if (d.soort === 'helm') { helm = 1 + Math.floor(niveau('helm') / 2); kleed(spaar.aan, true); pose(houding, true); } else kracht[d.soort] = vol[d.soort] = DUUR(niveau(d.soort));
+    if (d.soort === 'sleutel') { pakte++; reeks = tijd - reeksTijd < .6 ? reeks + 1 : 0; reeksTijd = tijd; geluid.sleutel(reeks); erbij(10, .15); wereld.vonk(6, d.x, d.y, 0, { kleur: 0xffc040, kracht: 4, spreid: 2.4, op: 2.4, maat: .05, duur: .4 }); saldo(); return; }
+    geluid.turbo(); roep(NAAM[d.soort]); flits = 0; wereld.vonk(30, d.x, d.y, 0, { kleur: KLEUR[d.soort], kracht: 5, spreid: 6, op: 5, maat: .08 }); sqv += 6;
+    if (d.soort === 'schild') { helm = 1 + Math.floor(niveau('schild') / 2); toonPak(); } else kracht[d.soort] = vol[d.soort] = DUUR(niveau(d.soort));
   }
 
   function stapje(dt) {                                 // één klein rekenstapje, zodat snel lopen nooit door een doos heen gaat
-    const v = tempo(); af += v * dt; score += v * dt * (kracht.dubbel > 0 ? 2 : 1);
-    if (y > 0) { vy -= ZWAAR * dt; y += vy * dt; if (y <= 0) { y = vy = 0; if (wil) { const w = wil; wil = ''; veeg(w); } if (y <= 0 && !duik) pose('spelren'); } }
-    if (duik > 0) { duik -= dt; if (duik <= 0) { duik = 0; if (y <= 0) pose('spelren'); } }
+    const v = tempo(); af += v * dt; score += v * dt * maal() * (kracht.dubbel > 0 ? 2 : 1);
+    // springen, vallen en landen op wat er onder hem staat
+    const h = bodem(); if (coyote > 0) coyote -= dt;
+    if (grond) { if (h < y - .12) { grond = false; vy = 0; coyote = .09; saltos = 0; if (!duik) pose('spelsprong'); } else y = h; }
+    else {
+      vy -= ZWAAR * dt; y += vy * dt;
+      if (vy <= 0 && y <= h) { const klap = -vy; y = h; vy = 0; grond = true; salto = 0; sqv -= klap * .42; if (klap > 9) { wereld.vonk(9, x, y + .08, .1, { kleur: TROTTOIR[ZONES[zone][0]], spreid: 3.2, op: 1.2, zw: 3, maat: .12, mee: 3 }); schok(klap > 20 ? .28 : .07); } if (wil) { const w = wil; wil = ''; veeg(w); } if (grond && !duik) pose('spelren'); }
+    }
+    if (duik > 0 && (duik -= dt) <= 0) { duik = 0; if (grond) pose('spelren'); } if (salto > 0) salto -= dt;
     if (wilKlok > 0 && (wilKlok -= dt) <= 0) wil = '';
-    const doel = baan * BAAN, sx = 15.5 * dt; x = Math.abs(doel - x) <= sx ? doel : x + Math.sign(doel - x) * sx;
+    // opzij: een stevige veer, dus hij schiet los, zwaait en staat meteen stil
+    vx += ((baan * BAAN - x) * 620 - vx * 46) * dt; x += vx * dt;
     for (const k in kracht) if (kracht[k] > 0 && (kracht[k] -= dt) <= 0) { kracht[k] = 0; if (k === 'koffie') veilig = 1.2; }
-    if (veilig > 0) veilig -= dt; if (strompel > 0) strompel -= dt;
-    if ((volgende -= v * dt) <= 0) nieuw(v);
+    if (veilig > 0) veilig -= dt; if (strompel > 0) strompel -= dt; if (comboKlok > 0 && (comboKlok -= dt) <= 0) combo = 0;
+    if ((volgende -= v * dt) <= 0) nieuw(v); if (drone) droneStap(dt, v); if (fase !== 'loop') return;
     for (let i = dingen.length - 1; i >= 0; i--) {
-      const d = dingen[i], p = d.def.wijze === 'pak'; d.d -= v * (1 + d.rijdt) * dt;
-      if (d.weg) d.weg += dt;
-      if (p && d.soort === 'sleutel' && kracht.magneet > 0 && d.d < 11 && d.d > -1) { const k = 1 - Math.exp(-dt * 13); d.x += (x - d.x) * k; d.y += (y + .8 - d.y) * k; }
-      if (d.d + (d.def.l || 0) < -9 || d.weg > 1.2) { wereld.terug(d); dingen.splice(i, 1); continue; }
+      const d = dingen[i], w = d.def.wijze, p = w === 'pak', vor = d.d; d.d -= v * (1 + (d.brok ? 0 : d.rijdt)) * dt; if (d.weg) d.weg += dt;
+      if (d.valt !== undefined) { d.valt -= 24 * dt; d.y += d.valt * dt; if (d.y <= 0) { d.y = 0; if (!d.plof) { d.plof = true; geluid.klap(.1); wereld.vonk(7, d.x, .1, -d.d, { kleur: 0xd8c8b0, spreid: 3, op: 1.6, zw: 4, maat: .12, mee: v }); schok(.07); } d.valt = d.valt < -4 ? d.valt * -.25 : 0; } }
+      if (w === 'kogel') d.bx = 2.4 * Math.sin(d.w * tijd + d.fase);
+      if (p && d.soort === 'sleutel' && kracht.magneet > 0 && d.d < 13 && d.d > -1) { const k = 1 - Math.exp(-dt * 15); d.x += (x - d.x) * k; d.y += (y + .8 - d.y) * k; }
+      if (d.d + (d.def.l || 0) < -9 || d.weg > 1.6) { wereld.terug(d); dingen.splice(i, 1); continue; }
       if (d.weg) continue;
-      if (p) { if (Math.abs(d.d) < .6 && Math.abs(d.x - x) < .95 && d.y > y - .35 && d.y < y + (duik ? 1.2 : 2.1)) { wereld.terug(d); dingen.splice(i, 1); pak(d); } continue; }
-      if (d.d > .32 || d.d + d.def.l < -.32 || Math.abs(d.x - x) > BAAN / 2) continue;
-      const w = d.def.wijze; if (w === 'spring' && y > d.def.tot - .12) continue; if (w === 'duik' && duik > 0 && y < .3) continue;
+      if (p) { if (Math.abs(d.d) < .65 && Math.abs(d.x - x) < .95 && d.y > y - .4 && d.y < y + (duik ? 1.2 : 2.15)) { wereld.terug(d); dingen.splice(i, 1); pak(d); } continue; }
+      // rakelings: net op tijd opzij, of er vlak langs of overheen
+      if (vor > 0 && d.d <= 0 && !d.rand) { d.rand = true; const zij = Math.abs(d.x - x); if ((w === 'wijk' && d.baan !== baan && tijd - wisselTijd < .24 && zij < BAAN * 1.3) || (w === 'spring' && zij < 1 && y > .1 && y < d.def.tot + .32) || (w === 'kogel' && y < 2 && Math.abs(d.bx - x) < 2.1)) { geluid.rakelings(combo); erbij(15, 1, 'Rakelings!'); } }
+      if (d.d > .3 || d.d + d.def.l < -.3) continue;
+      if (w === 'kogel') { if (y < 2 && Math.abs(d.bx - x) < 1.2) raak(d); if (fase !== 'loop') return; continue; }
+      if (Math.abs(d.x - x) > BAAN / 2) continue;
+      if (w === 'wijk' && y >= hoogte(d) - .55) continue; if (w === 'spring' && y > d.def.tot - .16) continue; if (w === 'duik' && ((duik > 0 && y < .3) || y > 2.6)) continue;
+      if (w === 'wijk' && d.d < -.6 && baan === d.baan && strompel <= 0 && !(kracht.koffie > 0) && veilig <= 0) { const k = d.baan || Math.sign(x - d.x) * -1 || 1; baan = d.baan - k; x = d.x - k * (BAAN / 2 + .02); vx = -k * 9; struikel(k); continue; }   // er van opzij in: terugkaatsen
       raak(d); if (fase !== 'loop') return;
     }
-    if (les > 0 && les < 4) { const n = dingen.find((d) => d.def.wijze !== 'pak' && d.d > 0 && !d.gezegd && d.d < v * 1.7); if (n) { dingen.forEach((d) => { if (Math.abs(d.d - n.d) < 1) d.gezegd = true; }); roep(n.def.wijze === 'spring' ? 'Veeg omhoog' : n.def.wijze === 'duik' ? 'Veeg omlaag' : 'Veeg opzij', 1500); } }
-    if (af >= mijl) { roep(mijl + ' meter!'); mijl += 500; }
+    if (les > 0 && les < 4) { const n = dingen.find((d) => d.def.wijze !== 'pak' && d.d > 0 && !d.gezegd && d.d < v * 1.5); if (n) { dingen.forEach((d) => { if (Math.abs(d.d - n.d) < 1) d.gezegd = true; }); roep(n.def.wijze === 'spring' ? 'Veeg omhoog' : n.def.wijze === 'duik' ? 'Veeg omlaag' : 'Veeg opzij', 1300); } }
+    const z = zoneOp(af); if (z !== zone) { zone = z; if (les < 0 && !drone) roep(ZONES[z][2]); }
+    if (af >= mijl) { erbij(100, 0, mijl + ' meter!'); mijl += 1000; }
   }
-  const tempo = () => snelheid(af) * (kracht.koffie > 0 ? 1.45 : 1);
+  const tempo = () => fase === 'loop' ? snelheid(af) * (kracht.koffie > 0 ? 1.4 : 1) : 0;
 
   const balkjes = {};
   function toonKracht() {
-    for (const [k, naam] of [['koffie', 'Turbo'], ['magneet', 'Magneet'], ['dubbel', 'x2'], ['helm', 'Helm']]) {
-      const w = k === 'helm' ? helm : kracht[k]; let b = balkjes[k];
-      if (!b) { b = balkjes[k] = document.createElement('div'); b.innerHTML = `<span></span><i><u></u></i>`; b.hidden = true; $('.spel-kracht').append(b); }
-      if (b.hidden === w > 0) b.hidden = !(w > 0); if (w > 0) { const t = k === 'helm' && helm > 1 ? naam + ' ×' + helm : naam; if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.lastChild.firstChild.style.transform = `scaleX(${k === 'helm' ? 1 : w / vol[k]})`; }
+    for (const [k, naam] of [['koffie', 'Turbo'], ['magneet', 'Magneet'], ['dubbel', 'Dubbel'], ['schild', 'Schild']]) {
+      const w = k === 'schild' ? helm : kracht[k]; let b = balkjes[k];
+      if (!b) { b = balkjes[k] = document.createElement('div'); b.innerHTML = '<span></span><i><u></u></i>'; b.hidden = true; $('.spel-kracht').append(b); }
+      if (b.hidden === w > 0) b.hidden = !(w > 0); if (w > 0) { const t = k === 'schild' && helm > 1 ? naam + ' ×' + helm : naam; if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.lastChild.firstChild.style.transform = `scaleX(${k === 'schild' ? 1 : w / vol[k]})`; }
     }
+    const c = $('.spel-combo'), aan = fase === 'loop' && maal() > 1; if (c.hidden === aan) c.hidden = !aan; if (aan) { tekst('.spel-combo', '×' + maal()); c.style.opacity = comboKlok < 1.5 ? .55 : 1; }
   }
 
-  function stap(dt) {
-    dt = Math.min(dt, .05); if (fase === 'pauze') return; tijd += dt;
+  let spoor = 0;
+  function stap(echt) {
+    echt = Math.min(echt, .05); if (fase === 'pauze') return;
+    let dt = echt; if (langzaam > 0) { langzaam -= echt; dt = echt * .28; } tijd += dt;
     if (fase === 'loop') {
-      const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n && fase === 'loop'; i++) stapje(dt / n);
-      telKlok -= dt; if (telKlok <= 0) { geluid.maat(tel++); telKlok = Math.max(0, telKlok + 15 / (126 + 26 * klem(af / 2500)) * 2 / (kracht.koffie > 0 ? 1.25 : 1)); }
+      const n = Math.max(1, Math.ceil(dt / .008)); for (let i = 0; i < n && fase === 'loop'; i++) stapje(dt / n);
+      telKlok -= dt; if (telKlok <= 0) { geluid.maat(tel++); telKlok = Math.max(0, telKlok + 15 / (132 + 30 * klem(af / 3000)) / (kracht.koffie > 0 ? 1.2 : 1)); }
       tekst('.spel-punten', String(Math.floor(score)));
-    } else { sinds += dt; if (y > 0) { vy -= ZWAAR * dt; y = Math.max(0, y + vy * dt); } }
-    schud = Math.max(0, schud - dt); toonKracht();
-    wereld.schuif(af, tijd);
-    for (const d of dingen) { const g = d.g, m = d.d + (d.def.l || 0) / 2; if (d.weg) { g.position.set(d.x + (d.x >= x ? 1 : -1) * d.weg * 7, d.y + d.weg * 11 - d.weg * d.weg * 10, -m - d.weg * 26); g.rotation.set(-d.weg * 7, 0, d.weg * 5); } else g.position.set(d.x, d.y, -m); if (g.userData.leef) g.userData.leef(tijd - d.d * .06); }
+    } else if (val && !val.klaar) {                     // stuiteren als een bal
+      sinds += echt; val.vy -= 27 * dt; x += val.vx * dt; y += val.vy * dt; val.z = Math.min(2.4, val.z + val.vz * dt); if (Math.abs(x) > 2.7) { x = Math.sign(x) * 2.7; val.vx *= -.6; }
+      if (y < 0) { y = 0; const k = -val.vy; if (k > 2.2) { val.vy = k * .56; val.vx *= .75; val.vz *= .6; val.wx *= .7; val.wz *= .6; sqv -= k * .5; geluid.klap(.02 * k); schok(k * .02); wereld.vonk(6, x, .1, val.z, { spreid: 2.6, op: 1.2, zw: 3, maat: .12 }); } else { val.vy = 0; val.klaar = true; } }
+      if (val.klaar || sinds > 2) { val.klaar = true; y = 0; val.toon(); }
+    } else sinds += dt;
+    trauma = Math.max(0, trauma - echt * 1.7); flits = Math.max(0, flits - echt * 3); toonKracht();
+    const v = tempo(), turbo = kracht.koffie > 0, rent = fase === 'loop'; wereld.schuif(af, tijd, dt, v, turbo);
+
+    let ring = 0; wereld.ringen.forEach((q) => { q.visible = false; });
+    for (const d of dingen) { const g = d.g, m = d.d + (d.def.l || 0) / 2; d.t += dt; g.position.set(d.x, d.y, -m); g.visible = d.brok || d.d > (d.def.wijze === 'pak' ? -1.4 : d.def.wijze === 'duik' ? -2.2 : -99);   // niet vlak voor de camera langs
+      if (d.brok) wereld.brokStap(d, dt); const u = g.userData; if (u.leef) u.leef(tijd - d.d * .06); if (u.rol) u.rol(d.t * 15); if (u.zwaai && !d.brok) u.zwaai(d.bx || 0);
+      if (d.valt !== undefined && !d.plof && ring < 6) { const q = wereld.ringen[ring++]; q.visible = true; q.position.set(d.x, .05, -m); q.scale.setScalar(1 + d.y * .1); } }
+    const dr = wereld.drone; dr.visible = !!drone; if (drone) { const q = drone, f = q.fase === 'komt' ? 1 - klem(q.t / 1.4) : q.fase === 'weg' ? klem(1 - q.klok / 1.6) : 0; dr.position.set(q.x + Math.sin(tijd * 1.7) * .3, 6 + f * f * 12 + Math.sin(tijd * 3) * .18, -v * 1.12 - f * 20); dr.rotation.set(-.12, 0, (q.x - q.doel * BAAN) * .16); dr.traverse((o) => { if (o.userData.rotor) o.rotation.y = tijd * 40 * o.userData.rotor; }); }
+
     // in het menu kijkt hij je aan, tijdens het rennen van je af
-    const rent = fase === 'loop'; draai += ((rent ? Math.PI : 0) - draai) * (1 - Math.exp(-dt * 9));
-    const g = stip.groep; g.position.set(x, y, 0); g.rotation.set(0, draai - (rent ? klem((baan * BAAN - x) * .35, -.5, .5) : 0), rent ? klem((x - baan * BAAN) * .12, -.2, .2) : 0); g.visible = !(rent && veilig > 0 && Math.floor(tijd * 12) % 2);
-    const k = .75 * (1 - klem(y / 5) * .6) * (duik ? 1.2 : 1); wereld.schaduw.position.x = x; wereld.schaduw.scale.set(k, k * .8, 1);
-    stip.stap(dt * (rent ? klem(tempo() / 13, .85, 1.7) : 1));
-  }
-  let zoom = 1;
-  function teken(dt = 0) {                              // camera: dichtbij in het menu, hoger en verder weg tijdens het rennen
-    zoom = dt ? zoom + ((fase === 'loop' || fase === 'pauze' ? 0 : 1) - zoom) * (1 - Math.exp(-dt * 5)) : (fase === 'loop' || fase === 'pauze' ? 0 : 1);
-    const s = schud * .5, w = winkel ? 1 : 0, laag = breed ? .55 : 1;
-    cam.position.set(lerp(x * .72, x, zoom) + Math.sin(tijd * 71) * s, lerp(4.5 + y * .25, 2, zoom) + Math.sin(tijd * 57) * s, lerp(7.4, 5.6, zoom)); cam.lookAt(lerp(x * .78, x, zoom), lerp(1.5 + y * .2, w ? -.9 * laag : -.05 * laag, zoom), lerp(-5, 0, zoom)); r.render(scene, cam);
+    const om = 1 - Math.exp(-dt * 10); draai += ((rent || (val && !val.klaar) ? Math.PI : 0) - draai) * om;
+    const dq = echt / 4; for (let i = 0; i < 4; i++) { sqv += (-240 * sq - 15 * sqv) * dq; sq = klem(sq + sqv * dq, -.42, .4); }
+    houder.position.set(x, y, val ? val.z : 0); houder.scale.set(1 - sq * .5, 1 + sq, 1 - sq * .5); houder.visible = !(rent && veilig > 0 && Math.floor(tijd * 14) % 2);
+    if (val && !val.klaar) { tol.rotation.x += val.wx * dt; tol.rotation.z += val.wz * dt; } else if (rent) tol.rotation.set(salto > 0 ? -TAU * (1 - salto / .42) : 0, 0, klem(-vx * .03, -.45, .45)); else { const k = Math.exp(-echt * 9); tol.rotation.set(Math.atan2(Math.sin(tol.rotation.x), Math.cos(tol.rotation.x)) * k, 0, Math.atan2(Math.sin(tol.rotation.z), Math.cos(tol.rotation.z)) * k); if (val) val.z *= k; if (Math.abs(x) < 3) x *= fase === 'einde' && getoond ? k : 1; }
+    mech.pak.rotation.y = draai - (rent ? klem(vx * .05, -.7, .7) : 0);
+    mech.stap(dt, rent ? (duik > 0 ? 'duik' : grond ? 'ren' : 'sprong') : fase === 'einde' ? (!getoond ? 'val' : houding === 'spelrecord' ? 'juich' : 'sip') : 'wacht', v, turbo);
+
+    { const h = bodem(), f = klem(1 - (y - h) / 4, .3, 1); wereld.voet.position.set(x, h + .03, val ? val.z : 0); wereld.voet.scale.set(2.1 * f, 1, 1.7 * f); }
+    // licht en spoor in de kleur van wat hij heeft
+    const kl = turbo ? KLEUR.koffie : kracht.dubbel > 0 ? KLEUR.dubbel : kracht.magneet > 0 ? KLEUR.magneet : 0; wereld.bij.position.set(x, y + 1.6, .8); wereld.bij.intensity += ((kl ? 9 : 0) - wereld.bij.intensity) * (1 - Math.exp(-echt * 8)); if (kl) wereld.bij.color.set(kl);
+    if (rent && (turbo || kl) && (spoor -= dt) <= 0) { spoor = turbo ? .012 : .04; wereld.vonk(turbo ? 2 : 1, x + (Math.random() - .5) * .7, y + .45 + Math.random() * .4, .8, { kleur: turbo ? (Math.random() < .5 ? 0xff5a10 : 0xffb020) : kl, kracht: 2.2, spreid: .8, op: 1, zw: -2, maat: .055, duur: .4, mee: v * .55 }); }
   }
 
-  /* beeldlus. Haalt de telefoon het niet, dan eerst minder scherp tekenen */
-  let raf = 0, vorig = 0, traag = 0;
+  let zoom = 1, cy = 0, cx = 0, rol = 0, fov = 60;
+  function teken(dt = 0) {                              // camera: dichtbij in het menu, laag en vlak achter hem tijdens het rennen
+    const ver = fase === 'loop' || fase === 'pauze' || (val && !getoond), z = dt ? 1 - Math.exp(-dt * 5) : 1, k = dt ? 1 - Math.exp(-dt * 11) : 1; zoom += ((ver ? 0 : 1) - zoom) * z; cy += (y - cy) * (dt ? 1 - Math.exp(-dt * 6) : 1); cx += (x - cx) * k; rol += (klem(-vx * .0065, -.09, .09) - rol) * k;
+    const v = tempo(), snel = klem((v - 14) / 26), doel = (breed ? 48 : 66) + snel * 13; fov += (lerp(doel, breed ? 40 : 58, zoom) - fov) * z; cam.fov = fov; cam.updateProjectionMatrix();
+    const s = trauma * trauma, sx = Math.sin(tijd * 83) * s * .35, sy = Math.sin(tijd * 67 + 2) * s * .3, laag = breed ? .5 : 1, op = Math.max(cy, 0);
+    cam.position.set(lerp(cx * .74, cx, zoom) + sx, lerp(3.9 + op * .55, 1.9, zoom) + sy, lerp(6.6 - snel * .7, 5.2, zoom)); cam.lookAt(lerp(cx * .8, cx, zoom), lerp(1.55 + op * .5, (winkel ? -.55 : .2) * laag, zoom), lerp(-6, 0, zoom)); cam.rotateZ(rol + Math.sin(tijd * 59) * s * .05);
+    wereld.teken({ snel: stilM ? 0 : fase === 'loop' ? (kracht.koffie > 0 ? 1.5 : 0) + snel * .55 : 0, flits, grijs: fase === 'einde' && !getoond ? .75 : 0 });
+  }
+
+  /* beeldlus. Haalt de telefoon het niet, dan stap voor stap minder mooi, en dat onthouden we */
+  let raf = 0, vorig = 0, traag = .016, beelden = 0;
   function beeld(t) {
     raf = requestAnimationFrame(beeld); const dt = (t - vorig) / 1000; vorig = t; if (dt <= 0) return;
-    if (dt < .2) { traag = traag * .97 + dt * .03; if (traag > .024 && ratio > 1) { ratio = Math.max(1, ratio - .5); traag = 0; maat(); } }
+    if (dt < .2 && ++beelden > 40) { traag = traag * .96 + dt * .04; if (traag > .0235 && kw > 0) { kw--; beelden = 0; traag = .016; wereld.kwaliteit(kw); maat(); bewaar({ kw }); } }
     stap(dt); teken(Math.min(dt, .05));
   }
   const TOETS = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'op', ArrowDown: 'neer' };
@@ -343,11 +334,11 @@ export function start({ ouder = document.body, klaar, lus = true } = {}) {
   const zicht = () => { if (document.visibilityState !== 'visible') pauze(); };
   let dicht = false;
   function sluit() {
-    if (dicht) return; dicht = true; cancelAnimationFrame(raf); clearTimeout(roepKlok);
+    if (dicht) return; dicht = true; cancelAnimationFrame(raf); clearTimeout(roepKlok); clearTimeout(plusKlok);
     if (fase === 'loop' || fase === 'pauze') { spaar.sleutels += pakte; spaar.record = Math.max(spaar.record, Math.floor(score)); bewaar(spaar); }   // stoppen kost je geen sleutels
     removeEventListener('resize', maat); removeEventListener('keydown', toets); document.removeEventListener('visibilitychange', zicht);
     geluid.dicht(); el.remove();
-    const weg = new Set(); scene.traverse((o) => { if (o.geometry) weg.add(o.geometry); if (o.material) { weg.add(o.material); if (o.material.map) weg.add(o.material.map); } if (o.isInstancedMesh) weg.add(o); }); if (scene.environment) weg.add(scene.environment); weg.forEach((o) => o.dispose());
+    const weg = new Set(); scene.traverse((o) => { if (o.geometry) weg.add(o.geometry); if (o.material) weg.add(o.material); if (o.isInstancedMesh) weg.add(o); }); if (scene.environment) weg.add(scene.environment); weg.forEach((o) => o.dispose()); wereld.opruimen(); mech.opruimen();
     r.dispose(); r.forceContextLoss();                  // iOS geeft maar een paar 3D-schermen tegelijk
     if (klaar) klaar();
   }
@@ -357,14 +348,15 @@ export function start({ ouder = document.body, klaar, lus = true } = {}) {
   // vegen: reageert al tijdens de beweging, en je kunt in één beweging doorvegen
   let van = null;
   el.addEventListener('pointerdown', (e) => { if (e.target.closest('button,.spel-vak')) return; e.preventDefault(); van = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-  el.addEventListener('pointermove', (e) => { if (!van || e.pointerId !== van.id) return; const dx = e.clientX - van.x, dy = e.clientY - van.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return; van.x = e.clientX; van.y = e.clientY; const k = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'links' : 'rechts') : dy < 0 ? 'op' : 'neer'; if (k === van.laatst && tijd - van.t < .22) return; van.laatst = k; van.t = tijd; veeg(k); });
+  el.addEventListener('pointermove', (e) => { if (!van || e.pointerId !== van.id) return; const dx = e.clientX - van.x, dy = e.clientY - van.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return; van.x = e.clientX; van.y = e.clientY; const k = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'links' : 'rechts') : dy < 0 ? 'op' : 'neer', t = performance.now(); if (k === van.laatst && t - van.t < 200) return; van.laatst = k; van.t = t; veeg(k); });
   for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { van = null; });
   el.addEventListener('touchmove', (e) => { if (!e.target.closest('.spel-winkel')) e.preventDefault(); }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('resize', maat); addEventListener('keydown', toets); document.addEventListener('visibilitychange', zicht);
   r.domElement.addEventListener('webglcontextlost', () => sluit(), { once: true });
 
-  maat(); kleed(spaar.aan, false); houding = 'spelwacht'; stip.zet('spelwacht', true);
-  paneel('Stip Sprint', 'Veeg opzij, omhoog om te springen en omlaag om te duiken.' + (spaar.record ? ` Record: ${spaar.record}.` : ''), 'Spelen');
+  mech.kleur(spaar.lak); toonPak(); maat();
+  paneel('Stip Sprint', 'Veeg opzij, omhoog om te springen en omlaag om te duiken. Nog eens omhoog in de lucht is een salto.' + (spaar.record ? ` Record: ${spaar.record}.` : ''), 'Spelen');
   stap(.001); teken(); if (lus) { vorig = performance.now(); raf = requestAnimationFrame(beeld); }
-  return { stap, teken, tik, veeg, sluit, staat: () => ({ fase, af, y, vy, duik, baan, helm, veilig, kracht: { ...kracht }, score, pakte, les, v: tempo(), dingen: dingen.map((d) => ({ soort: d.soort, wijze: d.def.wijze, d: d.d, l: d.def.l || 0, baan: d.baan, rijdt: d.rijdt, weg: !!d.weg })) }) };
+  // zet: alleen voor testen, bijvoorbeeld meteen in een andere omgeving beginnen
+  return { stap, teken, tik, veeg, sluit, zet: (o) => { if (o.af !== undefined) { af = o.af; bezetTot = [0, 0, 0]; mijl = Math.ceil(af / 1000 + .01) * 1000; droneBij = o.drone ? af : Math.max(droneBij, af + 900); } if (o.kracht) kracht[o.kracht] = vol[o.kracht] = 5; }, staat: () => ({ fase, getoond, af, y, vy, grond, duik, baan, helm, veilig, drone: drone && drone.fase, kracht: { ...kracht }, combo, maal: maal(), score, pakte, les, v: tempo(), dingen: dingen.map((d) => ({ soort: d.soort, wijze: d.def.wijze, d: d.d, l: d.def.l || 0, tot: d.def.tot, dak: d.def.dak, helling: d.def.helling, baan: d.baan, rijdt: d.rijdt, w: d.w, fase: d.fase, weg: !!d.weg })), tijd }) };
 }

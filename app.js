@@ -943,7 +943,7 @@
   // Het spelletje wordt pas geladen als je erop tikt (stip/spel.js)
   let speelt = false;
   async function speel() {
-    if (speelt) return; speelt = true; stip('pauze', true); toast('Stip trekt zijn schoenen aan…');
+    if (speelt) return; speelt = true; stip('pauze', true); toast('Stip laadt op…');
     const klaar = () => { speelt = false; stip('pauze', false); };
     try { (await import('./stip/spel.js?v=51')).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
   }
