@@ -244,3 +244,37 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .f,.f input,.f select,.f textarea{min-width:0;max-width:100%}
 .f input[type=date],.f input[type=time],.f input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-height:46px}
 .sheet .acts{flex-wrap:wrap}
+
+/* Stip Sprint, het renspel (stip/spel.js) */
+.spelknop{margin-top:8px;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+.spel{position:fixed;inset:0;z-index:40;background:#9ad6f7;color:#fff;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.spel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.spel-top{position:absolute;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.spel-top button{pointer-events:auto}
+.spel-punten{display:block;font-size:44px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0005,0 0 14px #0004}
+.spel svg{flex:none}
+.spel-sleutels{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 11px;border-radius:999px;background:#101114b3;color:#ffd34a;font-weight:700;font-size:15px}
+.spel-sleutels i{font-style:normal;font-variant-numeric:tabular-nums}
+.spel-kracht{margin-top:8px;display:grid;gap:5px;width:132px}
+.spel-kracht div{padding:5px 10px 7px;border-radius:10px;background:#101114b3;font-size:13px;font-weight:700}
+.spel-kracht i{display:block;height:5px;margin-top:4px;border-radius:3px;background:#ffffff2e;overflow:hidden}.spel-kracht u{display:block;height:100%;border-radius:3px;background:#ffc93c;transform-origin:left}
+.spel-knop{display:flex;gap:8px}
+.spel-knop button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#101114b3;color:#fff;display:grid;place-items:center;cursor:pointer}
+.spel-roep{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:32px;font-weight:800;opacity:0;text-shadow:0 2px 0 #0006,0 0 16px #0007;pointer-events:none}
+.spel-roep.aan{animation:roep 1.4s ease-out}
+@keyframes roep{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.06)}20%,80%{opacity:1;transform:none}100%{opacity:0}}
+.spel-vak{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;padding:20px;border-radius:22px;background:#16181bf5;text-align:center;animation:up .2s ease-out;display:flex;flex-direction:column;max-height:62%}
+.spel-vak h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.spel-vak p{margin:6px 0 16px;color:#c3c8cf;font-size:15px}
+.spel-acts{display:flex;gap:10px}.spel-acts .btn{flex:1;padding-left:10px;padding-right:10px}
+.spel-winkel{overflow-y:auto;min-height:0;margin:0 -6px 14px;padding:0 6px;text-align:left;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.spel-winkel h3{margin:12px 0 2px;font-size:15px;color:var(--muted)}.spel-winkel h3:first-child{margin-top:0}
+.spel-rij{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.spel-winkel h3+.spel-rij{border-top:0}
+.spel-rij>div{flex:1;min-width:0}.spel-rij b{display:block}.spel-rij span{display:block;font-size:13px;color:var(--muted)}
+.spel-rij button{min-width:84px;height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;background:#ffc93c;color:#241a00;font-weight:700;font-size:15px;cursor:pointer}
+.spel-rij button:disabled{background:var(--soft);color:var(--muted);cursor:default}
+.spel-rij em{min-width:84px;text-align:center;font-style:normal;font-weight:600;color:var(--ok)}
+.spel-stip{display:flex;gap:4px;margin-top:6px}.spel-stip u{width:18px;height:5px;border-radius:3px;background:var(--line)}.spel-stip u.vol{background:#ffc93c}
+@media (prefers-reduced-motion:reduce){.spel-roep.aan,.spel-vak{animation:none}.spel-roep.aan{opacity:1}}
+@media (max-height:480px){.spel-vak{left:auto;right:max(16px,env(safe-area-inset-right));bottom:12px;width:360px;max-height:calc(100% - 80px);padding:14px 18px}.spel-vak p{margin:4px 0 10px}.spel-roep{top:18%}}
