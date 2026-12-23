@@ -1,12 +1,13 @@
 // Stip-widget voor Scriptable (iPhone). Kopieer hem uit Stip (Instellingen, Uitleg widget): dan zit je sleutel er al in.
 // Parameter van de widget mag leeg blijven.
-// Tikken opent Safari: iOS kan vanuit een widget geen app op het beginscherm openen (webapp:// getest op 23-12-2026, doet niets).
+// Idee, Herinner en Kopen vragen het in Scriptable zelf en slaan direct op. De rest opent Safari: iOS kan vanuit een widget geen app op het beginscherm openen (webapp:// getest op 23-12-2026, doet niets).
 // Stip staat links en zegt wat nu het belangrijkst is. Hij kijkt mee met tijd, weer, training en agenda.
-// Tikken (middel en groot): Stip, tekst en tegels openen het juiste scherm, "Idee" opent meteen een nieuw idee.
+// Tikken (middel en groot): Stip, tekst en tegels openen het juiste scherm, "Idee" vraagt meteen wat je bedacht hebt.
 // Klein heeft van iOS maar één tikplek: die opent Stip.
 const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget&t=";
 const PLAATJE = "1"; // ophogen als de plaatjes in icons/widget veranderen
 const EIGEN = ""; // je widget-sleutel; Stip vult hem in bij Kopieer script. Nooit in git zetten.
+const SNEL = ""; // je Siri-sleutel, ook ingevuld door Stip: hiermee slaan Idee, Herinner en Kopen direct op
 const param = String(args.widgetParameter || "").trim();
 const APP = "https://celestintoebast.nl/";
 const sleutel = EIGEN || (param.match(/[0-9a-f]{48}/i) || [""])[0];
@@ -128,17 +129,48 @@ function tegel(rij, b, h, t) {
   s.addSpacer();
   tekst(s, t.waarde, 16, t.leeg ? grijs : inkt, "groot");
 }
-function knop(rij, b, h, naam, label, naar, vol) {
-  const s = rij.addStack(); s.size = new Size(b, h); s.centerAlignContent(); s.url = APP + naar;
+// Vragen en opslaan via dezelfde weg als Siri (?a=snel). Lukt het niet, dan blijft je tekst staan.
+const VRAAG = {
+  idee: { soort: "idee", titel: "Nieuw idee", uitleg: "Komt in je Inbox in Obsidian.", vb: "Wat heb je bedacht?" },
+  herinner: { soort: "herinnering", titel: "Herinnering", uitleg: "Met tijd, bv. morgen om 9 uur container buiten. Zonder tijd: over een uur.", vb: "Waar moet ik aan denken?" },
+  kopen: { soort: "aankoop", titel: "Kopen", uitleg: "Komt op je aankooplijst.", vb: "Wat heb je nodig?" }
+};
+async function vraag(v) {
+  let tekst = "", fout = SNEL ? "" : "Geen sleutel. Kopieer het script opnieuw uit Stip.";
+  while (true) {
+    const a = new Alert(); a.title = v.titel; a.message = fout || v.uitleg;
+    a.addTextField(v.vb, tekst); a.addAction("Opslaan"); a.addCancelAction("Annuleer");
+    if (await a.presentAlert() === -1) return;
+    tekst = a.textFieldValue(0).trim();
+    if (!tekst) { fout = "Typ of spreek eerst iets in."; continue; }
+    if (!SNEL) continue;
+    try {
+      const r = new Request(API.split("?")[0] + "?a=snel"); r.method = "POST"; r.timeoutInterval = 25;
+      r.headers = { "Content-Type": "application/json" }; r.body = JSON.stringify({ t: SNEL, tekst, soort: v.soort });
+      const antwoord = await r.loadString(), code = r.response ? r.response.statusCode : 0;
+      if (code === 200) { const k = new Alert(); k.title = "Opgeslagen"; k.message = antwoord; k.addAction("Oké"); await k.presentAlert(); return; }
+      fout = code === 404 ? "Sleutel klopt niet. Kopieer het script opnieuw uit Stip." : "Niet opgeslagen. Probeer het nog eens.";
+    } catch (e) { fout = "Geen antwoord van Stip. Kijk eerst of het toch is opgeslagen."; }
+  }
+}
+function vraagLink(naam, web) {
+  if (!SNEL) return APP + web;
+  const u = URLScheme.forRunningScript(); return u + (u.includes("?") ? "&" : "?") + "wat=" + naam;
+}
+function knop(rij, b, h, naam, label, link, vol) {
+  const s = rij.addStack(); s.size = new Size(b, h); s.centerAlignContent(); s.url = link;
   s.backgroundColor = vol ? rood : vlak; s.cornerRadius = h / 2;
   icoon(s, naam, 11, vol ? Color.white() : inkt); s.addSpacer(4); tekst(s, label, 13, vol ? Color.white() : inkt, "vet");
 }
 
 const nu = new Date();
-const d = opschonen(await laad(), nu);
+const wat = !config.runsInWidget && args.queryParameters ? VRAAG[args.queryParameters.wat] : null;
+if (wat) { await vraag(wat); Script.complete(); }
+const d = wat ? null : opschonen(await laad(), nu);
 
 // ---- Vergrendelscherm (klein, één kleur) ----
-if (fam.startsWith("accessory")) {
+if (wat) { /* klaar: er is iets opgeslagen of geannuleerd */ }
+else if (fam.startsWith("accessory")) {
   const v = new ListWidget(); v.url = APP;
   v.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   const wr = d.weer, tr = d.training, th = d.thuis, ag = d.agenda || [];
@@ -188,7 +220,7 @@ if (fam === "small") {
   // Links: Stip met de knop voor een idee
   const l = blok.addStack(); l.layoutVertically(); l.size = new Size(SB, HB);
   const s = zetStip(l, beeld, SB); s.url = APP; l.addSpacer();
-  const kr = l.addStack(); knop(kr, SB, 28, "lightbulb.fill", "Idee", "#add:idee", true);
+  const kr = l.addStack(); knop(kr, SB, 28, "lightbulb.fill", "Idee", vraagLink("idee", "#add:idee"), true);
   blok.addSpacer(10);
 
   // Rechts: datum en thuis, wat Stip zegt, drie tegels
@@ -229,7 +261,7 @@ if (fam === "small") {
     });
     lijst.addSpacer(); w.addSpacer(12);
     const kn = w.addStack(); kn.spacing = 8; const kb = Math.floor((binnen - 16) / 3);
-    knop(kn, kb, 38, "bell.fill", "Herinner", "#add:herinnering"); knop(kn, kb, 38, "cart.fill", "Kopen", "#add:aankoop"); knop(kn, binnen - 2 * kb - 16, 38, "house.fill", "Thuis", "#ga:huis");
+    knop(kn, kb, 38, "bell.fill", "Herinner", vraagLink("herinner", "#add:herinnering")); knop(kn, kb, 38, "cart.fill", "Kopen", vraagLink("kopen", "#add:aankoop")); knop(kn, binnen - 2 * kb - 16, 38, "house.fill", "Thuis", APP + "#ga:huis");
   }
 }
 
