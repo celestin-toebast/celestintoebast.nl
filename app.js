@@ -746,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 50 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 51 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -1000,6 +1000,43 @@
     else if (['herinnering', 'klus', 'notitie'].includes(l[2])) editItem(l[2]);
   }
   addEventListener('hashchange', widgetLink);
+
+  /* ---------- onderbalk op zijn plek houden ----------
+     iOS geeft een app op het beginscherm na wisselen van app of na het toetsenbord soms verkeerde
+     schermmaten, tot de app opnieuw start (o.a. WebKit-bug 313800). Daarom: de ruimte onder de balk
+     onthouden, een verschoven pagina terugzetten en iOS opnieuw laten meten. */
+  const peil = document.createElement('div');
+  peil.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(peil);
+  const schermStart = {};   // per stand (staand/liggend): hoogte en ruimte onder zoals bij het starten
+  const typt = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName);
+  function meetScherm() {
+    const vv = window.visualViewport;
+    return { stand: innerWidth > innerHeight ? 'liggend' : 'staand', hoogte: innerHeight, onder: Math.round(parseFloat(getComputedStyle(peil).paddingBottom) || 0), schuif: Math.round(Math.max(scrollY, vv ? vv.offsetTop : 0)) };
+  }
+  function schermTekst() {
+    const m = meetScherm(), s = schermStart[m.stand] || m, f = (x) => `${x.hoogte}/${x.onder}/${x.schuif}`;
+    return `Scherm nu ${f(m)} · start ${f(s)} · hele scherm ${screen.height}` + (localStorage.getItem('mijn:scherm') ? ' · laatst mis ' + localStorage.getItem('mijn:scherm') : '');
+  }
+  function herstelScherm() {
+    if (document.visibilityState !== 'visible' || typt()) return;   // toetsenbord open: dan hoort het scherm kleiner te zijn
+    const m = meetScherm(), s = schermStart[m.stand] || (schermStart[m.stand] = Object.assign({}, m));
+    if (m.onder > s.onder) s.onder = m.onder;
+    document.documentElement.style.setProperty('--onder', s.onder + 'px');
+    if (m.hoogte !== s.hoogte || m.onder !== s.onder || m.schuif) {
+      localStorage.setItem('mijn:scherm', `${m.hoogte}/${m.onder}/${m.schuif} (start ${s.hoogte}/${s.onder}) ${new Date().toLocaleString('nl-NL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+      if (m.schuif) scrollTo(0, 0);
+      const sh = $('#shell'), v = $('#view');
+      if (m.hoogte !== s.hoogte && !sh.hidden) { const y = v.scrollTop; sh.style.display = 'none'; void sh.offsetHeight; sh.style.display = ''; v.scrollTop = y; }
+    }
+    const i = $('#schermInfo'); if (i) i.textContent = schermTekst();
+  }
+  let schermKlok = [];
+  const straksHerstel = () => { schermKlok.forEach(clearTimeout); schermKlok = [400, 900, 1800].map((ms) => setTimeout(herstelScherm, ms)); };
+  document.addEventListener('visibilitychange', straksHerstel);
+  document.addEventListener('focusout', straksHerstel);
+  addEventListener('pageshow', straksHerstel);
+  addEventListener('resize', straksHerstel);
 
   function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
   async function start() {
