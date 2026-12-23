@@ -4,8 +4,8 @@
 //  ?a=ochtend[&test=1] ochtendmelding via de Home Assistant-app (cron 07:00) · ?a=snel POST via Siri met snelToken
 //  ?a=idee          (met login, alleen OWNER_EMAIL) POST {tekst}: zet een idee als los bestand in Inbox/ van de Obsidian-kluis. Via Siri: ?a=snel met "idee …"
 //                   Secrets: KLUIS_TOKEN (GitHub-sleutel, alleen Contents van de kluis), KLUIS_REPO (eigenaar/naam)
-//  ?a=team          (met login, alleen OWNER_EMAIL) blok "Team": wat wacht en hoe de zakelijke taken ervoor staan, uit het portaal. Niets bewaard.
-//                   POST {actie:"doel", id?, gebied, tekst} · {actie:"doel_weg", id} · {actie:"besluit", id, besluit:"ja"|"nee"}: doelen en kansen voor de Claude-taken
+//   ?a=teampas    (met login, alleen OWNER_EMAIL) pasje van 10 minuten waarmee Stip zelf het blok "Team" uit het portaal haalt (api/stip.php).
+//                   Rechtstreeks, want de hosting van het portaal laat Supabase niet binnen. Niets bewaard.
 //                   Secrets: PORTAAL_TOKEN (eigen sleutel uit het portaal), PORTAAL_URL (adres van het overzicht)
 //  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
@@ -611,28 +611,19 @@ Deno.serve(async (req) => {
       const k = await ideeNaarKluis(tekst);
       return new Response(JSON.stringify(k), { status: k.ok ? 200 : 502, headers: js });
     }
-    if (q.get("a") === "team") {
+    if (q.get("a") === "teampas") {
+      // De hosting van het portaal laat Supabase niet binnen: Stip haalt Team zelf op met dit pasje van 10 minuten. De sleutel blijft hier.
       const js = { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" };
       const nee = (status: number, fout: string) => new Response(JSON.stringify({ fout }), { status, headers: js });
       const { data: u } = await admin.auth.getUser((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
       if ((u?.user?.email || "").toLowerCase() !== OWNER) return nee(403, "geen toegang");
       const url = (Deno.env.get("PORTAAL_URL") || "").trim(), token = (Deno.env.get("PORTAAL_TOKEN") || "").trim();
       if (!url || !token) return nee(503, "nog niet gekoppeld");
-      try {
-        let body: URLSearchParams | undefined;
-        if (req.method === "POST") {
-          const b = (await req.json().catch(() => null)) || {};
-          if (!["doel", "doel_weg", "besluit"].includes(b.actie)) return nee(400, "onbekende actie");
-          body = new URLSearchParams({ actie: b.actie, id: String(Number(b.id) || 0) });
-          for (const k of ["gebied", "tekst", "besluit"]) if (typeof b[k] === "string") body.set(k, b[k].slice(0, 500));
-        }
-        const r = await fetch(url, { method: body ? "POST" : "GET", body, headers: { Authorization: "Bearer " + token }, redirect: "error", signal: AbortSignal.timeout(12000) });
-        if (body && r.status === 400) return nee(400, String((await r.json().catch(() => ({}))).fout || "niet opgeslagen"));
-        if (!r.ok) { console.error("portaal", r.status); return nee(502, r.status === 401 || r.status === 404 ? "de sleutel van het portaal werkt niet meer" : "het portaal gaf " + r.status); }
-        const d = await r.json();
-        if (body) return new Response(JSON.stringify({ leider: d.leider || null }), { headers: js });
-        return new Response(JSON.stringify({ leider: d.leider || null, opgehaald: d.opgehaald, wacht: d.wacht || [], team: d.team || [], fouten: d.fouten || [] }), { headers: js });
-      } catch (e) { console.error("portaal", e instanceof Error ? e.message : e); return nee(502, "het portaal reageert niet"); }
+      const enc = new TextEncoder(), hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const geheim = hex(await crypto.subtle.digest("SHA-256", enc.encode(token)));   // het portaal bewaart alleen deze sha256
+      const k = await crypto.subtle.importKey("raw", enc.encode(geheim), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const tot = Math.floor(Date.now() / 1000) + 600;
+      return new Response(JSON.stringify({ url, tot, pas: tot + "." + hex(await crypto.subtle.sign("HMAC", k, enc.encode("stip_team|" + tot))) }), { headers: js });
     }
     if (q.get("a") === "snel") {
       // Siri / Opdrachten. GET ?a=snel&t=SLEUTEL&tekst=... (makkelijkst) of POST {t, tekst, soort?, wanneer?}
