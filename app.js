@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const C = window.MIJN_CONFIG;
+  const THUIS = C.thuisAan !== false;   // Home Assistant aan of uit, zie config.js
   const URL_ = C.supabaseUrl.replace(/\/+$/, ''), KEY = C.supabaseKey;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -308,7 +309,7 @@
     if (n.rol) ext.rol = n.rol;
   }
   async function loadThuis(kort) {
-    if (!sess) return;
+    if (!sess || !THUIS) return;
     try {
       const r = await thuisFetch(kort ? '&kort=1' : '');
       if (r.status === 503 || r.status === 403) { ext.thuis = null; ext.thuisErr = r.status === 503 ? 'nog niet gekoppeld' : 'geen toegang'; if (r.status === 403) ext.rol = ''; render(); return; }
@@ -446,7 +447,7 @@
 
   /* ---------- weergave ---------- */
   let view = localStorage.getItem('mijn:view') || 'vandaag'; if (!['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(view)) view = 'vandaag';
-  const sub = { huis: 'nu', wezep: 'keuze', lijsten: 'herinnering', room: '' };
+  const sub = { huis: THUIS ? 'nu' : 'wezep', wezep: 'keuze', lijsten: 'herinnering', room: '' };
   const TITLES = { vandaag: 'Vandaag', agenda: 'Agenda', huis: 'Thuis', lijsten: 'Lijsten', meer: 'Meer' };
 
   function render() {
@@ -580,7 +581,7 @@
       const wk = S.filter((e) => e.d - new Date() < 7 * 864e5).slice(0, 6);
       html += `<div class="card">${wk.length ? wk.map((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '•', e.t]; return row({ ic: p[1], t: p[2], s: e.allDay ? e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : e.d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); }).join('') : '<div class="empty">Deze week niets op het programma.' + (S[0] ? ' Volgende: ' + esc(S[0].t) + ', ' + S[0].d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + '.' : '') + '</div>'}</div>`;
     }
-    html += thuisCard();
+    if (THUIS) html += thuisCard();
     html += sec('Apps') + appsGrid();
     return html;
   }
@@ -661,14 +662,15 @@
 
   function appsGrid() {
     const s = settings();
-    const apps = [['🏆', 'Sport', 'Agenda', 'https://sport.celestintoebast.nl'], ['📈', 'Cockpit', 'Werk · SEO', 'https://cockpit.celestintoebast.nl'], ['🏠', 'Thuis', 'Energie · lampen', C.thuisUrl]];
+    const apps = [['🏆', 'Sport', 'Agenda', 'https://sport.celestintoebast.nl'], ['📈', 'Cockpit', 'Werk · SEO', 'https://cockpit.celestintoebast.nl']];
+    if (THUIS) apps.push(['🏠', 'Thuis', 'Energie · lampen', C.thuisUrl]);
     if (s.homedna) apps.push(['📁', 'HomeDNA', 'Woningdossier', s.homedna]);
     return `<div class="grid">${apps.map(([e, n, d, u]) => `<a class="tile" href="${esc(u)}"><div class="e">${e}</div><b>${n}</b><span>${d}</span></a>`).join('')}</div>`;
   }
 
   function vHuis() {
     if (ext.rol === 'thuis') return vThuisNu();
-    const top = `<div class="seg"><button data-sub="nu" class="${sub.huis === 'nu' ? 'on' : ''}">Nu · Hattemerbroek</button><button data-sub="wezep" class="${sub.huis === 'wezep' ? 'on' : ''}">Wezep · nieuw huis</button></div>`;
+    const top = !THUIS ? '' : `<div class="seg"><button data-sub="nu" class="${sub.huis === 'nu' ? 'on' : ''}">Nu · Hattemerbroek</button><button data-sub="wezep" class="${sub.huis === 'wezep' ? 'on' : ''}">Wezep · nieuw huis</button></div>`;
     if (sub.huis !== 'wezep') return top + vThuisNu();
     const s = settings(), k = sub.wezep;
     let html = top + `<div class="chips" style="margin-top:8px"><button data-wsub="keuze" class="${k === 'keuze' ? 'on' : ''}">Keuzes</button><button data-wsub="optie" class="${k === 'optie' ? 'on' : ''}">Kopersopties</button><button data-wsub="document" class="${k === 'document' ? 'on' : ''}">Documenten</button></div>`;
@@ -744,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 43 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 44 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -825,16 +827,16 @@
       <label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="opleveringOnzeker" ${s.opleveringOnzeker !== false ? 'checked' : ''} style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Datum is nog een verwachting</span></label>
       <label class="f"><span>HomeDNA-link (web of app)</span><input type="url" name="homedna" value="${esc(s.homedna || '')}" placeholder="https://…"></label>
       <label class="f"><span>Totaalbudget inrichting (€)</span><input type="number" inputmode="decimal" name="budget" value="${esc(s.budget || '')}"></label>
-      <h4>Energieprijzen (vast contract)</h4>
+      <div${THUIS ? '' : ' hidden'}><h4>Energieprijzen (vast contract)</h4>
       <div class="f2"><label class="f"><span>Stroom €/kWh</span><input name="prijsStroom" inputmode="decimal" value="${esc(s.prijsStroom ?? '')}" placeholder="${PRIJS_STD.stroom}"></label><label class="f"><span>Teruglevering €/kWh</span><input name="prijsTerug" inputmode="decimal" value="${esc(s.prijsTerug ?? '')}" placeholder="${PRIJS_STD.terug}"></label></div>
       <div class="f2"><label class="f"><span>Gas €/m³</span><input name="prijsGas" inputmode="decimal" value="${esc(s.prijsGas ?? '')}" placeholder="${PRIJS_STD.gas}"></label><label class="f"><span>Vaste kosten €/maand</span><input name="vastPerMaand" inputmode="decimal" value="${esc(s.vastPerMaand ?? '')}" placeholder="0"></label></div>
-      <p class="note">Leeg = schatting (${PRIJS_STD.stroom} / ${PRIJS_STD.terug} / ${PRIJS_STD.gas}). Prijzen staan op de jaarafrekening of in de app van de leverancier, inclusief btw en belastingen.</p>
+      <p class="note">Leeg = schatting (${PRIJS_STD.stroom} / ${PRIJS_STD.terug} / ${PRIJS_STD.gas}). Prijzen staan op de jaarafrekening of in de app van de leverancier, inclusief btw en belastingen.</p></div>
       <h4>Hardlopen</h4>
       <div class="f2"><label class="f"><span>Vakantie van</span><input type="date" name="vakantieVan" value="${esc(vakantie().van)}"></label><label class="f"><span>t/m</span><input type="date" name="vakantieTot" value="${esc(vakantie().tot)}"></label></div>
       <p class="note">Doordeweeks zoek ik tussen 17 en 21 uur een droog moment om te lopen, in het weekend en in je vakantie tussen 8 en 20 uur.</p>
       <h4>Siri: "Zet in Stip"</h4>
-      ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><p class="note" style="margin-top:12px"><b>"Hé Siri, welterusten":</b> jouw kamerlampen uit en Siri vertelt wat er morgen is. Opdracht met 2 acties: <b>Haal inhoud van URL op</b> (plak deze link) en <b>Spreek tekst uit</b>.</p><div class="acts"><button type="button" class="btn" id="cpNacht">Kopieer welterusten-link</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
-      <h4>Meldingen</h4><p class="note">Elke ochtend om 07:00 je dag, op zondag om 19:00 je weekoverzicht, overdag een seintje als je veel zonnestroom teruglevert (vanaf 1,5 kW, max. 1× per dag), en een uur voor Feyenoord, F1, MotoGP en de toppers in de Premier League en Champions League. Probeer ze hier uit.</p><div class="acts"><button type="button" class="btn" data-test="ochtend">Ochtend</button><button type="button" class="btn" data-test="week">Week</button><button type="button" class="btn" data-test="zon">Zon</button><button type="button" class="btn" data-test="sport">Sport</button></div>
+      ${s.snelToken ? `<p class="note">Je persoonlijke sleutel voor de opdracht staat klaar. Tik op Kopieer en plak hem in de opdracht (stap 3 hieronder). Deel hem met niemand.</p><div class="acts"><button type="button" class="btn" id="copySnel">Kopieer sleutel</button><button type="button" class="btn" id="hulpSnel">Uitleg opdracht</button></div><p class="note" style="margin-top:12px"><b>"Hé Siri, welterusten":</b> ${THUIS ? 'jouw kamerlampen uit en ' : ''}Siri vertelt wat er morgen is. Opdracht met 2 acties: <b>Haal inhoud van URL op</b> (plak deze link) en <b>Spreek tekst uit</b>.</p><div class="acts"><button type="button" class="btn" id="cpNacht">Kopieer welterusten-link</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeSnel" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Siri aanzetten (maakt een persoonlijke sleutel)</span></label>`}
+      <h4>Meldingen</h4><p class="note">Elke ochtend om 07:00 je dag, op zondag om 19:00 je weekoverzicht,${THUIS ? ' overdag een seintje als je veel zonnestroom teruglevert (vanaf 1,5 kW, max. 1× per dag),' : ''} en een uur voor Feyenoord, F1, MotoGP en de toppers in de Premier League en Champions League. Probeer ze hier uit.</p><div class="acts"><button type="button" class="btn" data-test="ochtend">Ochtend</button><button type="button" class="btn" data-test="week">Week</button>${THUIS ? '<button type="button" class="btn" data-test="zon">Zon</button>' : ''}<button type="button" class="btn" data-test="sport">Sport</button></div>
       <h4>Widget op je beginscherm</h4>
       ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
       <h4>Weer</h4>
@@ -921,7 +923,7 @@
     const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') stip('luisterKlaar'); }, 150); }
     stip('plaats', $('#stipRij', v));
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
-    $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
+    $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (THUIS && b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
     $$('[data-add]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); editItem(b.dataset.add); });
     $$('[data-lamp]', v).forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleLamp(b.dataset.lamp); });
@@ -969,7 +971,7 @@
     const l = m || (sess && /^#(ga|add):([a-z]+)$/.exec(sessionStorage.getItem(OP) || ''));   // na inloggen alsnog
     if (!l || !sess) return;
     sessionStorage.removeItem(OP);
-    if (l[1] === 'ga') { if (['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(l[2])) { if (l[2] === 'huis') sub.huis = 'nu'; go(l[2]); } }
+    if (l[1] === 'ga') { if (['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(l[2])) { if (THUIS && l[2] === 'huis') sub.huis = 'nu'; go(l[2]); } }
     else if (l[2] === 'idee') nieuwIdee();
     else if (l[2] === 'aankoop') editItem('aankoop', null, { lijst: 'aankoop' });
     else if (['herinnering', 'klus', 'notitie'].includes(l[2])) editItem(l[2]);
