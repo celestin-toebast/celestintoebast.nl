@@ -233,3 +233,14 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .ldt{font-weight:600}.ldt .pill{margin-left:4px;font-weight:500}
 .ld p,.ldk p{margin:4px 0 0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}.ld .acts{margin-top:10px}
 .ldk{padding:12px 16px;margin-top:12px}.ldk summary{cursor:pointer;font-size:14px}
+
+/* venster (Instellingen e.d.): altijd te sluiten en vast in de breedte */
+.sheet{overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding-top:0}
+.sheet-kop{position:sticky;top:0;z-index:2;height:48px;margin:0 -18px;background:var(--card);touch-action:none}
+.sheet .grab{position:absolute;left:50%;top:8px;margin:0 0 0 -20px}
+.sheet-x{position:absolute;right:10px;top:4px;width:44px;height:44px;border:0;border-radius:50%;background:var(--soft);background-clip:content-box;padding:4px;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.sheet h3{padding-right:0}
+.f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.f,.f input,.f select,.f textarea{min-width:0;max-width:100%}
+.f input[type=date],.f input[type=time],.f input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-height:46px}
+.sheet .acts{flex-wrap:wrap}
