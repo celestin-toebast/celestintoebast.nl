@@ -184,17 +184,33 @@
   }
   const FN = () => URL_ + '/functions/v1/mijn';
   /* ---------- Team: wat wacht en hoe de zakelijke taken ervoor staan (uit het portaal, niet bewaard) ---------- */
+  // Rechtstreeks naar het portaal (de hosting laat Supabase niet binnen), met een pasje van 10 minuten van de functie
+  let teamPas = null;
+  const teamFout = (t, status) => Object.assign(new Error(t), { status });
+  async function teamFetch(b, opnieuw) {
+    if (!teamPas || teamPas.tot * 1000 < Date.now() + 6e4) {
+      await refresh();
+      const r = await fetch(FN() + '?a=teampas', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.pas) throw teamFout((j && j.fout) || 'geen pasje gekregen', r.status);
+      teamPas = j;
+    }
+    const r = await fetch(teamPas.url, { method: b ? 'POST' : 'GET', body: b ? new URLSearchParams(b) : undefined, headers: { Authorization: 'Pas ' + teamPas.pas }, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(12000) });
+    if (r.status === 401 && !opnieuw) { teamPas = null; return teamFetch(b, true); }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) throw teamFout(r.status === 401 || r.status === 404 ? 'de sleutel van het portaal werkt niet meer' : (j && j.fout) || 'het portaal gaf ' + r.status, 502);
+    return j;
+  }
   async function loadTeam() {
     if (!sess || loadTeam.bezig) return;
     loadTeam.bezig = true;
     try {
-      await refresh();
-      const r = await fetch(FN() + '?a=team', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } });
-      const j = await r.json().catch(() => null);
-      if (r.ok && j && Array.isArray(j.wacht)) { ext.team = j; ext.teamErr = ''; }
-      else if (r.status === 502) ext.teamErr = (j && j.fout) || 'niet bereikbaar';   // oude cijfers blijven staan, met de fout erbij
-      else { ext.team = null; ext.teamErr = ''; }   // nog niet gekoppeld of geen toegang: geen blok
-    } catch (e) { ext.teamErr = 'geen verbinding'; }
+      const j = await teamFetch();
+      ext.team = Object.assign({ leider: null }, j, { wacht: j.wacht || [], team: j.team || [], fouten: j.fouten || [] }); ext.teamErr = '';
+    } catch (e) {
+      if (e.status === 403 || e.status === 503) { ext.team = null; ext.teamErr = ''; }   // nog niet gekoppeld of geen toegang: geen blok
+      else ext.teamErr = e.status ? e.message : 'geen verbinding';   // oude cijfers blijven staan, met de fout erbij
+    }
     loadTeam.om = Date.now(); loadTeam.bezig = false; render();
   }
   function teamBlok() {
@@ -227,10 +243,9 @@
   const GEBIED = { alles: 'Alles', portaal: 'Portaal', website: 'Website' };
   const OORDEEL = { beter: '📈 Beter', gelijk: '➖ Gelijk', slechter: '📉 Slechter', onduidelijk: '❔ Niet duidelijk' };
   async function leiderPost(b) {
-    await refresh();
-    const r = await fetch(FN() + '?a=team', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
-    const j = await r.json().catch(() => null);
-    if (!r.ok || !j || !j.leider) throw new Error('Lukte niet: ' + ((j && j.fout) || 'probeer het zo nog eens'));
+    let j;
+    try { j = await teamFetch(b); } catch (e) { throw new Error('Lukte niet: ' + (e.status ? e.message : 'geen verbinding')); }
+    if (!j.leider) throw new Error('Lukte niet: probeer het zo nog eens');
     if (ext.team) ext.team.leider = j.leider;
     render();
   }
@@ -729,7 +744,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 45 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 48 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
