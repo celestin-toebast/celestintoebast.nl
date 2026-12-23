@@ -1,5 +1,6 @@
 // Stip-widget voor Scriptable (iPhone). Kopieer hem uit Stip (Instellingen, Uitleg widget): dan zit je sleutel er al in.
-// Parameter van de widget mag leeg blijven. "app" = proef: tikken opent de app op je beginscherm in plaats van Safari.
+// Parameter van de widget mag leeg blijven.
+// Tikken opent Safari: iOS kan vanuit een widget geen app op het beginscherm openen (webapp:// getest op 23-12-2026, doet niets).
 // Stip staat links en zegt wat nu het belangrijkst is. Hij kijkt mee met tijd, weer, training en agenda.
 // Tikken (middel en groot): Stip, tekst en tegels openen het juiste scherm, "Idee" opent meteen een nieuw idee.
 // Klein heeft van iOS maar één tikplek: die opent Stip.
@@ -7,8 +8,7 @@ const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget
 const PLAATJE = "1"; // ophogen als de plaatjes in icons/widget veranderen
 const EIGEN = ""; // je widget-sleutel; Stip vult hem in bij Kopieer script. Nooit in git zetten.
 const param = String(args.widgetParameter || "").trim();
-const SITE = "https://celestintoebast.nl/";
-const APP = /^app$/i.test(param) ? "webapp://celestintoebast.nl/" : SITE; // webapp:// is niet officieel, dus alleen als proef
+const APP = "https://celestintoebast.nl/";
 const sleutel = EIGEN || (param.match(/[0-9a-f]{48}/i) || [""])[0];
 const fam = config.widgetFamily || "medium";
 
@@ -107,7 +107,7 @@ async function plaatje(naam) {
   const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), `stip-${naam}-${PLAATJE}.png`);
   try { if (fm.fileExists(pad)) { const i = fm.readImage(pad); if (i) return i; } } catch (e) {}
   try {
-    const r = new Request(`${SITE}icons/widget/${naam}.png?v=${PLAATJE}`); r.timeoutInterval = 10;
+    const r = new Request(`${APP}icons/widget/${naam}.png?v=${PLAATJE}`); r.timeoutInterval = 10;
     const i = await r.loadImage();
     if (r.response && r.response.statusCode !== 200) return null;
     try { fm.writeImage(pad, i); } catch (e) {}
