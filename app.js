@@ -885,18 +885,26 @@
     $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
   function widgetUitleg() {
-    const scriptUrl = location.origin + '/widget.js';
+    const scriptUrl = location.origin + '/widget.js', eigen = settings().widgetToken || '';
     openSheet(`<h3>Widget "Stip"</h3><ol class="steps">
       <li>Installeer de gratis app <b>Scriptable</b> uit de App Store.</li>
-      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>.</li>
-      <li>Kopieer je <b>widget-sleutel</b> (in Instellingen).</li>
-      <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b> (of klein) → Voeg toe.</li>
-      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>, Parameter = <b>plak je sleutel</b>.</li></ol>
-      <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>, Parameter = je sleutel.</p>
+      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>. Je sleutel zit er al in, dus deel het script met niemand.</li>
+      <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b>, <b>groot</b> of <b>klein</b> → Voeg toe.</li>
+      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>.</li></ol>
+      <p class="note"><b>Had je de widget al?</b> Open in Scriptable je script <b>Stip</b>, wis alles en plak het nieuwe script.</p>
+      <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>.</p>
       <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, de tegels en <b>Idee</b>. Dat opent in Safari: log daar één keer in. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
-      <p class="note"><b>Had je de widget al?</b> Open in Scriptable je script <b>Stip</b>, wis alles en plak het nieuwe script. Je sleutel blijft staan.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
-    $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
+    $('#cpScript').onclick = async () => {
+      if (!/^[0-9a-f]{48}$/.test(eigen)) { toast('Zet eerst de widget aan in Instellingen'); return; }
+      // iOS staat kopiëren alleen toe direct bij de tik: daarom eerst het klembord, dan pas ophalen
+      const maak = async () => { const r = await fetch(scriptUrl, { cache: 'no-store' }); if (!r.ok) throw new Error('script ' + r.status); return new Blob([(await r.text()).replace('const EIGEN = "";', `const EIGEN = "${eigen}";`)], { type: 'text/plain' }); };
+      try {
+        if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': maak() })]);
+        else await navigator.clipboard.writeText(await (await maak()).text());
+        toast('Script gekopieerd, met je sleutel');
+      } catch (e) { toast('Kopiëren lukte niet, probeer het nog eens'); }
+    };
   }
   function nieuwIdee() {
     openSheet(`<h3>Nieuw idee</h3><form id="frm"><label class="f"><span>Wat heb je bedacht?</span><textarea name="tekst" required placeholder="bv. Bewegingssensor in de gang van Wezep"></textarea></label><p class="note">Komt als losse notitie in de Inbox van Obsidian, op je pc binnen ongeveer 5 minuten als Obsidian open staat.</p><div class="acts"><button class="btn primary">Naar Obsidian</button></div></form>`);
