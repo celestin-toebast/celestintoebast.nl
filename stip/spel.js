@@ -1,6 +1,6 @@
 // Stip Sprint: een renspel met drie banen. app.js roept alleen start() aan, de rest regelt dit bestand zelf.
 // Veeg opzij = andere baan, omhoog = springen (nog eens in de lucht = salto), omlaag = duiken. Sleutels spaar je voor de winkel.
-// Dit bestand is het spel zelf. spel-wereld.js is het beeld: omgevingen, dingen op straat, brokstukken en gloed. spel-mech.js is cyborg-Stip.
+// Dit bestand is het spel zelf. spel-wereld.js is het beeld: omgevingen, dingen op straat, brokstukken en gloed. spel-mech.js is het figuur: Stip als drakenvechter.
 // start() geeft { stap, teken, veeg, tik, staat, sluit } terug, zodat het spel ook zonder beeldlus te testen is.
 const V = new URL(import.meta.url).search;
 const { THREE, maakPodium } = await import(new URL('./stip3d.js' + V, import.meta.url));
@@ -87,7 +87,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = 
   function maat() { const b = el.clientWidth || 1, h = el.clientHeight || 1; breed = b > h; r.setPixelRatio(ratio()); r.setSize(b, h, false); wereld.maat(b, h, ratio()); cam.aspect = b / h; }
   if (kw < 3) wereld.kwaliteit(kw); else zon.castShadow = true;
 
-  let spaar = lees(); spaar = { record: spaar.record || 0, sleutels: spaar.sleutels || 0, niveau: spaar.niveau || {}, lakken: spaar.lakken || ['stip'], lak: spaar.lak || 'stip', geleerd: !!spaar.geleerd };
+  let spaar = lees(); spaar = { record: spaar.record || 0, sleutels: spaar.sleutels || 0, niveau: spaar.niveau || {}, lakken: spaar.lakken || ['stip'], lak: LAK[spaar.lak] ? spaar.lak : 'stip', geleerd: !!spaar.geleerd };
   const niveau = (n) => klem(spaar.niveau[n] || 0, 0, PRIJS.length);
   let fase = 'wacht', winkel = false, af = 0, score = 0, tijd = 0, x = 0, vx = 0, baan = 0, wisselTijd = -9, y = 0, vy = 0, grond = true, coyote = 0, duik = 0, salto = 0, saltos = 0, wil = '', wilKlok = 0, pakte = 0, helm = 0, veilig = 0, strompel = 0, volgende = 0, speciaalBij = 0, sinds = 0, trauma = 0, flits = 0, langzaam = 0, dingen = [], houding = '', reeks = 0, reeksTijd = -9, mijl = 1000, roepKlok = 0, plusKlok = 0, veiligeBaan = 0, vorigeVrij = false, les = -1, draai = 0, tel = 0, telKlok = 0, combo = 0, comboKlok = 0, zone = 0, getoond = true;
   let droneBij = 900, drone = null, sq = 0, sqv = 0, val = null, bezetTot = [0, 0, 0];
@@ -108,7 +108,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = 
     const knop = (soort, id, t, uit) => `<button type="button" data-${soort}="${id}" ${uit ? 'disabled' : ''}>${t}</button>`, prijs = (p) => `${SLEUTELTJE}${p}`;
     const vak = $('.spel-winkel'), hoog = vak.scrollTop;
     vak.innerHTML = '<h3>Upgrades</h3>' + Object.entries(UPGRADES).map(([id, u]) => { const n = niveau(id), p = PRIJS[n]; return `<div class="spel-rij"><div><b>${u.naam}</b><span>${u.wat(n)}</span><i class="spel-stip" aria-label="Niveau ${n} van ${PRIJS.length}">${PRIJS.map((_, i) => `<u class="${i < n ? 'vol' : ''}"></u>`).join('')}</i></div>${p === undefined ? '<em>Vol</em>' : knop('koop', id, prijs(p), spaar.sleutels < p)}</div>`; }).join('')
-      + '<h3>Kleur</h3>' + Object.entries(LAK).map(([id, [naam, p, a, , c]]) => { const heeft = spaar.lakken.includes(id), hex = (q) => '#' + q.toString(16).padStart(6, '0'); return `<div class="spel-rij"><u class="spel-lak" style="background:linear-gradient(135deg,${hex(a)} 60%,${hex(c)} 60%)"></u><div><b>${naam}</b></div>${spaar.lak === id ? '<em>Aan</em>' : knop('lak', id, heeft ? 'Spuiten' : prijs(p), !heeft && spaar.sleutels < p)}</div>`; }).join('');
+      + '<h3>Kleur</h3>' + Object.entries(LAK).map(([id, [naam, p, a, c]]) => { const heeft = spaar.lakken.includes(id), hex = (q) => '#' + q.toString(16).padStart(6, '0'); return `<div class="spel-rij"><u class="spel-lak" style="background:linear-gradient(135deg,${hex(a)} 60%,${hex(c)} 60%)"></u><div><b>${naam}</b></div>${spaar.lak === id ? '<em>Aan</em>' : knop('lak', id, heeft ? 'Kiezen' : prijs(p), !heeft && spaar.sleutels < p)}</div>`; }).join('');
     vak.scrollTop = hoog;
   }
   function koop(p) { if (spaar.sleutels < p) return false; spaar.sleutels -= p; if (p) geluid.koop(); return true; }
@@ -305,7 +305,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = 
     houder.position.set(x, y, val ? val.z : 0); houder.scale.set(1 - sq * .5, 1 + sq, 1 - sq * .5); houder.visible = !(rent && veilig > 0 && Math.floor(tijd * 14) % 2);
     if (val && !val.klaar) { tol.rotation.x += val.wx * dt; tol.rotation.z += val.wz * dt; } else if (rent) tol.rotation.set(salto > 0 ? -TAU * (1 - salto / .42) : 0, 0, klem(-vx * .03, -.45, .45)); else { const k = Math.exp(-echt * 9); tol.rotation.set(Math.atan2(Math.sin(tol.rotation.x), Math.cos(tol.rotation.x)) * k, 0, Math.atan2(Math.sin(tol.rotation.z), Math.cos(tol.rotation.z)) * k); if (val) val.z *= k; if (Math.abs(x) < 3) x *= fase === 'einde' && getoond ? k : 1; }
     mech.pak.rotation.y = draai - (rent ? klem(vx * .05, -.7, .7) : 0);
-    mech.stap(dt, rent ? (duik > 0 ? 'duik' : grond ? 'ren' : 'sprong') : fase === 'einde' ? (!getoond ? 'val' : houding === 'spelrecord' ? 'juich' : 'sip') : 'wacht', v, turbo);
+    mech.stap(dt, rent ? (duik > 0 ? 'duik' : grond ? (strompel > 3.4 ? 'struikel' : 'ren') : salto > 0 ? 'salto' : 'sprong') : fase === 'einde' ? (!getoond ? 'val' : houding === 'spelrecord' ? 'juich' : 'sip') : 'wacht', v, turbo);
 
     { const h = bodem(), f = klem(1 - (y - h) / 4, .3, 1); wereld.voet.position.set(x, h + .03, val ? val.z : 0); wereld.voet.scale.set(2.1 * f, 1, 1.7 * f); }
     // licht en spoor in de kleur van wat hij heeft

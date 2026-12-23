@@ -5,7 +5,7 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 ## Indeling
 - `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `config.js`: de app (geen build-stap).
 - `stip/`: het 3D-poppetje. `stip3d.js` = figuur, emoties en spullen, `stip-app.js` = plek, reacties en wat hij uit zichzelf doet (nacht, kerst, regen, koffie, zon), `three-0.170.min.js` = 3D-bibliotheek (ongewijzigd). `icons/stip.png` is het plaatje zolang 3D laadt.
-- `stip/spel.js`: Stip Sprint, het renspel, met `spel-wereld.js` (omgevingen, dingen op straat, gloed) en `spel-mech.js` (cyborg-Stip). In de spelletjes is Stip een cyborg, in de app het pluizige bolletje (laadt pas bij tikken; record, sleutels en upgrades staan in localStorage `stip:spel`). Nieuwe versie: ook `?v=` bij de import in app.js ophogen.
+- `stip/spel.js`: Stip Sprint, het renspel, met `spel-wereld.js` (omgevingen, dingen op straat, gloed) en `spel-mech.js` (het figuur, een drakenvechter; vormen in `held-lijf.js`, gegenereerd, niet met de hand aanpassen). In de spelletjes is Stip die draak, in de app het pluizige bolletje (laadt pas bij tikken; record, sleutels en upgrades staan in localStorage `stip:spel`). Nieuwe versie: ook `?v=` bij de import in app.js ophogen.
 - `widget.js`: Scriptable-widget voor het iPhone-beginscherm.
 - `winkel/`: winkelscherm (`index.html`) en beheerpagina (`beheer.html`) voor de tv in de winkel.
 - `supabase/functions/mijn/index.ts`: Edge Function (agenda, Thuis/Home Assistant, Siri, widget, meldingen, cron).
