@@ -1,11 +1,15 @@
-// Stip-widget voor Scriptable (iPhone). Zet je widget-sleutel in "Parameter" van de widget.
+// Stip-widget voor Scriptable (iPhone). Kopieer hem uit Stip (Instellingen, Uitleg widget): dan zit je sleutel er al in.
+// Parameter van de widget mag leeg blijven. "app" = proef: tikken opent de app op je beginscherm in plaats van Safari.
 // Stip staat links en zegt wat nu het belangrijkst is. Hij kijkt mee met tijd, weer, training en agenda.
 // Tikken (middel en groot): Stip, tekst en tegels openen het juiste scherm, "Idee" opent meteen een nieuw idee.
 // Klein heeft van iOS maar één tikplek: die opent Stip.
 const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget&t=";
-const APP = "https://celestintoebast.nl/";
 const PLAATJE = "1"; // ophogen als de plaatjes in icons/widget veranderen
-const sleutel = (args.widgetParameter || "").trim();
+const EIGEN = ""; // je widget-sleutel; Stip vult hem in bij Kopieer script. Nooit in git zetten.
+const param = String(args.widgetParameter || "").trim();
+const SITE = "https://celestintoebast.nl/";
+const APP = /^app$/i.test(param) ? "webapp://celestintoebast.nl/" : SITE; // webapp:// is niet officieel, dus alleen als proef
+const sleutel = EIGEN || (param.match(/[0-9a-f]{48}/i) || [""])[0];
 const fam = config.widgetFamily || "medium";
 
 const C = (l, d) => new Color(d || l); // Stip-stijl: altijd donker
@@ -18,15 +22,18 @@ const MATEN = { 430: [170, 364, 170, 382], 428: [170, 364, 170, 382], 414: [169,
 const sw = Math.round(Device.screenSize().width);
 const m = MATEN[sw] || MATEN[390];
 const W = fam === "small" ? m[0] : m[1], H = fam === "large" ? m[3] : fam === "small" ? m[0] : m[2];
-const PAD = 14;
+const PAD = 16; // de rand die iOS zelf om de inhoud zet
 
 async function laad() {
-  if (!sleutel) return { fout: "Zet je widget-sleutel in Parameter" };
+  if (!sleutel) return { fout: "Geen sleutel. Kopieer het script opnieuw uit Stip" };
   try {
     const r = new Request(API + encodeURIComponent(sleutel)); r.timeoutInterval = 20;
-    const d = await r.loadJSON();
+    const txt = await r.loadString(), code = r.response ? r.response.statusCode : 0;
+    // Een foute sleutel is geen storing: dan geen oude gegevens tonen, maar zeggen wat er mis is.
+    if (code === 404 || code === 401) return { fout: "Sleutel klopt niet. Kopieer het script opnieuw uit Stip" };
+    const d = JSON.parse(txt);
     if (d && d.tijd) { Keychain.set("mijn-widget", JSON.stringify(d)); return d; }
-    return { fout: "Sleutel onbekend" };
+    throw new Error("geen gegevens");
   } catch (e) {
     try { return Object.assign(JSON.parse(Keychain.get("mijn-widget")), { oud: true }); } catch (x) { return { fout: "Geen verbinding" }; }
   }
@@ -100,7 +107,7 @@ async function plaatje(naam) {
   const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), `stip-${naam}-${PLAATJE}.png`);
   try { if (fm.fileExists(pad)) { const i = fm.readImage(pad); if (i) return i; } } catch (e) {}
   try {
-    const r = new Request(`${APP}icons/widget/${naam}.png?v=${PLAATJE}`); r.timeoutInterval = 10;
+    const r = new Request(`${SITE}icons/widget/${naam}.png?v=${PLAATJE}`); r.timeoutInterval = 10;
     const i = await r.loadImage();
     if (r.response && r.response.statusCode !== 200) return null;
     try { fm.writeImage(pad, i); } catch (e) {}
@@ -116,7 +123,7 @@ function zetStip(st, img, breed) {
 // Klein tegeltje: icoon boven, waarde eronder.
 function tegel(rij, b, h, t) {
   const s = rij.addStack(); s.layoutVertically(); s.size = new Size(b, h); s.url = APP + (t.naar || "");
-  s.backgroundColor = vlak; s.cornerRadius = 13; s.setPadding(7, 9, 7, 6);
+  s.backgroundColor = vlak; s.cornerRadius = 13; s.setPadding(7, 8, 7, 3);
   const l = s.addStack(); l.centerAlignContent(); icoon(l, t.icoon, 11, t.kleur); l.addSpacer(4); tekst(l, t.label, 10, grijs, "vet"); l.addSpacer();
   s.addSpacer();
   tekst(s, t.waarde, 16, t.leeg ? grijs : inkt, "groot");
@@ -132,7 +139,7 @@ const d = opschonen(await laad(), nu);
 
 // ---- Vergrendelscherm (klein, één kleur) ----
 if (fam.startsWith("accessory")) {
-  const v = new ListWidget(); v.url = "https://celestintoebast.nl";
+  const v = new ListWidget(); v.url = APP;
   v.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   const wr = d.weer, tr = d.training, th = d.thuis, ag = d.agenda || [];
   const wit = Color.white(), half = new Color("#ffffff", 0.7);
@@ -161,7 +168,7 @@ if (fam.startsWith("accessory")) {
 const zin = stipNu(d, nu), beeld = await plaatje(zin.doet);
 const w = new ListWidget();
 w.backgroundColor = achter;
-w.setPadding(PAD, PAD, PAD, PAD);
+w.setPadding(0, 0, 0, 0);
 w.url = APP;
 w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 const binnen = W - 2 * PAD, hoogte = H - 2 * PAD;
