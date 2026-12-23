@@ -768,8 +768,23 @@
     if (type === 'datetime-local' && v) { const d = new Date(v); vv = ymd(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     return `<label class="f"><span>${label}</span><input name="${k}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="0.01"' : ''} value="${esc(vv)}" placeholder="${esc(ph || '')}" ${k === 'titel' ? 'required' : ''}></label>`;
   }
-  function openSheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').hidden = false; $('#sheetBg').hidden = false; }
-  function closeSheet() { $('#sheet').hidden = true; $('#sheetBg').hidden = true; }
+  function openSheet(html) {
+    const S = $('#sheet');
+    S.innerHTML = '<div class="sheet-kop"><div class="grab"></div><button type="button" class="sheet-x" id="sheetX" aria-label="Sluiten"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' + html;
+    S.style.transform = ''; S.hidden = false; $('#sheetBg').hidden = false; S.scrollTop = 0;
+    $('#sheetX').onclick = closeSheet;
+    veegDicht($('.sheet-kop', S), S);
+  }
+  function closeSheet() { if (document.activeElement && $('#sheet').contains(document.activeElement)) document.activeElement.blur(); $('#sheet').hidden = true; $('#sheetBg').hidden = true; }
+  // bovenrand van het venster omlaag vegen = sluiten
+  function veegDicht(kop, S) {
+    let y0 = null, dy = 0;
+    kop.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    kop.addEventListener('touchmove', (e) => { if (y0 === null) return; e.preventDefault(); dy = Math.max(0, e.touches[0].clientY - y0); S.style.transform = `translateY(${dy}px)`; }, { passive: false });
+    const los = (sluit) => { y0 = null; S.style.transform = ''; if (sluit) closeSheet(); };
+    kop.addEventListener('touchend', () => los(dy > 80));
+    kop.addEventListener('touchcancel', () => los(false));
+  }
   $('#sheetBg').onclick = closeSheet;
 
   function editItem(kind, item, preset) {
