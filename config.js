@@ -5,5 +5,7 @@ window.MIJN_CONFIG = {
   supabaseKey: 'sb_publishable_jovLzxzlZrxNmuObbRRk5g_f12if4-8',
   sportFeed: 'https://sport.celestintoebast.nl/feeds/alles.ics',
   sportFeedFallback: 'https://raw.githubusercontent.com/celestin-toebast/sportagenda/main/feeds/alles.ics',
+  // Home Assistant staat tijdelijk uit (23-12-2026) tot het eigen huis in Wezep. Weer aan: hier true én in Supabase het secret THUIS_AAN op 1.
+  thuisAan: false,
   thuisUrl: 'https://home.celestintoebast.nl'
 };

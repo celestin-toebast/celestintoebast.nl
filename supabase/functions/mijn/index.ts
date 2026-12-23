@@ -10,7 +10,7 @@
 //  ?a=widget&t=…    iPhone-widget (Scriptable), alleen lezen
 //  ?a=thuis[&kort=1] (met login: OWNER_EMAIL of THUIS_EMAILS) Home Assistant: ruimtes, lampen, scènes, energie per uur/dag, verbruik per apparaat
 //                   POST: {entity, actie|helderheid|kleur} · {scene} · {alles:"uit"} · {groep:"buiten", aan}
-//                   Secrets: HA_URL, HA_TOKEN (lang geldig token), OWNER_EMAIL, optioneel THUIS_EMAILS
+//                   Secrets: THUIS_AAN=1 (anders staat dit uit), HA_URL, HA_TOKEN (lang geldig token), OWNER_EMAIL, optioneel THUIS_EMAILS
 // Deploy met "Verify JWT" UIT: de functie controleert zelf de login of het geheime token.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -48,6 +48,9 @@ const utc = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").re
 
 const HA_URL = (Deno.env.get("HA_URL") || "").replace(/\/$/, "");
 const HA_TOKEN = Deno.env.get("HA_TOKEN") || "";
+// Tijdelijk uit (23-12-2026) tot het eigen huis in Wezep: geen lampen, energie en zon-seintje. Weer aan: secret THUIS_AAN op 1 (en thuisAan in config.js).
+// Ochtend-, week- en sportmelding gaan wel door: die gebruiken Home Assistant alleen om de melding op de iPhone te krijgen.
+const THUIS_AAN = Deno.env.get("THUIS_AAN") === "1" && !!HA_URL && !!HA_TOKEN;
 const OWNER = (Deno.env.get("OWNER_EMAIL") || "celestintoebast@gmail.com").toLowerCase();
 // Extra mensen die alleen Thuis mogen zien en bedienen (komma-gescheiden e-mails), bv. pa en ma
 const THUIS_EMAILS = (Deno.env.get("THUIS_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean);
@@ -268,7 +271,7 @@ async function ochtendTekst(userId: string) {
   } catch { /* */ }
   // lampen die nog branden
   try {
-    if (HA_URL && HA_TOKEN) {
+    if (THUIS_AAN) {
       const st: any[] = await ha("/api/states");
       const aan = st.filter((x) => x.state === "on" && (x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.")) && isLamp(x.entity_id, x.attributes?.friendly_name || "") && !x.attributes?.is_hue_group && !/segment \d+$/i.test(x.attributes?.friendly_name || ""));
       if (aan.length) regels.push(`💡 ${aan.length} lamp${aan.length > 1 ? "en" : ""} aan: ${aan.slice(0, 3).map((x) => schoon(x.attributes.friendly_name)).join(", ")}${aan.length > 3 ? "…" : ""}`);
@@ -406,7 +409,7 @@ async function weekTekst(userId: string) {
     if (straks.length) regels.push("➡️ Volgende week: " + straks.map((x) => `${dagKort(x.date)} ${x.title || SOORT[x.type] || "training"}${x.km ? " " + x.km + " km" : ""}`).join(" · "));
   } catch { /* */ }
   try {
-    if (HA_URL && HA_TOKEN) {
+    if (THUIS_AAN) {
       const t: any = await thuis(false);
       const wk = (t.week || []) as any[];
       const af = wk.reduce((a, r) => a + (r.af || 0), 0), te = wk.reduce((a, r) => a + (r.terug || 0), 0), ga = wk.reduce((a, r) => a + (r.gas || 0), 0);
@@ -441,6 +444,7 @@ async function stuurWeek(userId: string, forceer: boolean) {
 }
 const ZON_W = 1500; // zoveel watt teruglevering of meer
 async function zonCheck(userId: string, forceer: boolean) {
+  if (!THUIS_AAN) return { uit: true };
   const s = await settingsFor(userId), datum = amsDatum(), uur = amsUur();
   if (!forceer && (uur < 9 || uur >= 17)) return { buiten: true };
   if (!forceer && s.zonGestuurd === datum) return { alGestuurd: true };
@@ -507,7 +511,7 @@ async function sportCheck(userId: string, forceer: boolean) {
 // ---- Welterusten (Siri): jouw kamer uit + wat er morgen is ----
 async function welterusten(userId: string) {
   const s = await settingsFor(userId), morgen = plusDag(amsDatum(), 1), zinnen: string[] = ["Welterusten Célestin."];
-  try {
+  if (THUIS_AAN) try {
     const t: any = await thuis(true);
     const kamer = (t.ruimtes || []).find((r: any) => /celestin/i.test(r.naam));
     const aan = (kamer?.items || []).filter((i: any) => i.aan && i.lamp);
@@ -593,7 +597,6 @@ Deno.serve(async (req) => {
       if (t.length < 32) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
       const { data: own } = await zoekToken("snelToken", t);
       if (!own?.[0]) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
-      if (!HA_URL || !HA_TOKEN) return new Response("Home Assistant is niet ingesteld.", { status: 503, headers: tp });
       return new Response(await welterusten(own[0].user_id), { headers: tp });
     }
     if (q.get("a") === "diag") {
@@ -676,7 +679,7 @@ Deno.serve(async (req) => {
         uit.agenda = items.sort((a, b) => a.tijd.localeCompare(b.tijd)).filter((x) => x.tijd === "hele dag" || x.tijd >= nuHM).slice(0, 3);
       } catch { /* */ }
       try {
-        if (HA_URL && HA_TOKEN) {
+        if (THUIS_AAN) {
           const st: any[] = await ha("/api/states");
           const aan = st.filter((x) => x.state === "on" && (x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.")) && isLamp(x.entity_id, x.attributes?.friendly_name || "") && !x.attributes?.is_hue_group && !/segment \d+$/i.test(x.attributes?.friendly_name || ""));
           const v = parseFloat(st.find((x) => x.entity_id === P1.w)?.state);
@@ -692,7 +695,7 @@ Deno.serve(async (req) => {
       const mail = (u.user.email || "").toLowerCase();
       const rol = mail === OWNER ? "eigenaar" : THUIS_EMAILS.includes(mail) ? "thuis" : "";
       if (!rol) return new Response("geen toegang", { status: 403, headers: h });
-      if (!HA_URL || !HA_TOKEN) return new Response("HA_URL/HA_TOKEN nog niet ingesteld", { status: 503, headers: h });
+      if (!THUIS_AAN) return new Response("Home Assistant staat uit", { status: 503, headers: h });
       const json = async (kort: boolean) => new Response(JSON.stringify({ rol, ...(await thuis(kort)) }), { headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
       if (req.method === "POST") {
         const b = await req.json().catch(() => ({}));
