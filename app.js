@@ -746,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 48 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 51 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -768,8 +768,23 @@
     if (type === 'datetime-local' && v) { const d = new Date(v); vv = ymd(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     return `<label class="f"><span>${label}</span><input name="${k}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="0.01"' : ''} value="${esc(vv)}" placeholder="${esc(ph || '')}" ${k === 'titel' ? 'required' : ''}></label>`;
   }
-  function openSheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').hidden = false; $('#sheetBg').hidden = false; }
-  function closeSheet() { $('#sheet').hidden = true; $('#sheetBg').hidden = true; }
+  function openSheet(html) {
+    const S = $('#sheet');
+    S.innerHTML = '<div class="sheet-kop"><div class="grab"></div><button type="button" class="sheet-x" id="sheetX" aria-label="Sluiten"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' + html;
+    S.style.transform = ''; S.hidden = false; $('#sheetBg').hidden = false; S.scrollTop = 0;
+    $('#sheetX').onclick = closeSheet;
+    veegDicht($('.sheet-kop', S), S);
+  }
+  function closeSheet() { if (document.activeElement && $('#sheet').contains(document.activeElement)) document.activeElement.blur(); $('#sheet').hidden = true; $('#sheetBg').hidden = true; }
+  // bovenrand van het venster omlaag vegen = sluiten
+  function veegDicht(kop, S) {
+    let y0 = null, dy = 0;
+    kop.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    kop.addEventListener('touchmove', (e) => { if (y0 === null) return; e.preventDefault(); dy = Math.max(0, e.touches[0].clientY - y0); S.style.transform = `translateY(${dy}px)`; }, { passive: false });
+    const los = (sluit) => { y0 = null; S.style.transform = ''; if (sluit) closeSheet(); };
+    kop.addEventListener('touchend', () => los(dy > 80));
+    kop.addEventListener('touchcancel', () => los(false));
+  }
   $('#sheetBg').onclick = closeSheet;
 
   function editItem(kind, item, preset) {
@@ -885,20 +900,20 @@
     $('#cpLink').onclick = async () => { if (!s.snelToken) { toast('Zet eerst Siri aan in Instellingen'); return; } try { await navigator.clipboard.writeText(link); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', link); } };
   }
   function widgetUitleg() {
-    const scriptUrl = location.origin + '/widget.js', eigen = settings().widgetToken || '';
+    const scriptUrl = location.origin + '/widget.js', eigen = settings().widgetToken || '', snel = settings().snelToken || '';
     openSheet(`<h3>Widget "Stip"</h3><ol class="steps">
       <li>Installeer de gratis app <b>Scriptable</b> uit de App Store.</li>
-      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>. Je sleutel zit er al in, dus deel het script met niemand.</li>
+      <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>. Je sleutels zitten er al in, dus deel het script met niemand: wie het heeft, kan dingen in je Stip zetten.</li>
       <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b>, <b>groot</b> of <b>klein</b> → Voeg toe.</li>
       <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>.</li></ol>
       <p class="note"><b>Had je de widget al?</b> Open in Scriptable je script <b>Stip</b>, wis alles en plak het nieuwe script.</p>
       <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>.</p>
-      <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, de tegels en <b>Idee</b>. Dat opent in Safari: log daar één keer in. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
+      <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, en de tegels. Dat opent in Safari: log daar één keer in. ${snel ? '<b>Idee</b>, <b>Herinner</b> en <b>Kopen</b> slaan direct op, zonder Safari.' : 'Wil je dat <b>Idee</b> direct opslaat, zonder Safari? Zet dan eerst Siri aan in Instellingen.'} iOS ververst widgets ongeveer elke 15–30 minuten.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => {
       if (!/^[0-9a-f]{48}$/.test(eigen)) { toast('Zet eerst de widget aan in Instellingen'); return; }
       // iOS staat kopiëren alleen toe direct bij de tik: daarom eerst het klembord, dan pas ophalen
-      const maak = async () => { const r = await fetch(scriptUrl, { cache: 'no-store' }); if (!r.ok) throw new Error('script ' + r.status); return new Blob([(await r.text()).replace('const EIGEN = "";', `const EIGEN = "${eigen}";`)], { type: 'text/plain' }); };
+      const maak = async () => { const r = await fetch(scriptUrl, { cache: 'no-store' }); if (!r.ok) throw new Error('script ' + r.status); return new Blob([(await r.text()).replace('const EIGEN = "";', `const EIGEN = "${eigen}";`).replace('const SNEL = "";', `const SNEL = "${/^[0-9a-f]{32,64}$/.test(snel) ? snel : ''}";`)], { type: 'text/plain' }); };
       try {
         if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': maak() })]);
         else await navigator.clipboard.writeText(await (await maak()).text());
