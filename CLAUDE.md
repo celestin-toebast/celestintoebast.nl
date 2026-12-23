@@ -15,5 +15,6 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 - Bij elke wijziging aan de app: `?v=` in index.html en de cache-naam in sw.js ophogen, en "Versie" in app.js.
 - Pushen naar `main` = live via GitHub Pages.
 - De Edge Function wordt gedeployd via het Supabase-dashboard (codevenster → Deploy updates), "Verify JWT" uit.
+- Home Assistant staat sinds 23-12-2026 tijdelijk uit, tot het eigen huis in Wezep. De code blijft staan. Weer aan: `thuisAan: true` in config.js én Supabase-secret `THUIS_AAN` op 1. Ochtend-, week- en sportmelding lopen nog wel via Home Assistant.
 - NickelRun-gegevens alleen lezen. Home Assistant is het huis van zijn ouders: lampen van de ouders niet automatiseren zonder overleg.
 - Na werk: projectnotitie `Projecten/Stip.md` in de Obsidian-kluis (Vaultlestin) bijwerken.
