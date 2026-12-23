@@ -729,7 +729,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 39 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 41 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -874,9 +874,10 @@
       <li>Tik hieronder op <b>Kopieer script</b>. Open Scriptable → <b>+</b> → plak → noem hem <b>Stip</b>.</li>
       <li>Kopieer je <b>widget-sleutel</b> (in Instellingen).</li>
       <li>Houd je beginscherm ingedrukt → <b>+</b> → <b>Scriptable</b> → kies <b>middel</b> (of klein) → Voeg toe.</li>
-      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>, Bij tikken = <b>Open URL</b> met <code>https://celestintoebast.nl</code>, Parameter = <b>plak je sleutel</b>.</li></ol>
+      <li>Houd de widget ingedrukt → <b>Wijzig widget</b>: Script = <b>Stip</b>, Parameter = <b>plak je sleutel</b>.</li></ol>
       <p class="note"><b>Vergrendelscherm:</b> houd je vergrendelscherm ingedrukt → <b>Pas aan</b> → <b>Vergrendelscherm</b> → tik op het widgetvak → <b>Scriptable</b> → kies het brede blok. Tik erop: Script = <b>Stip</b>, Parameter = je sleutel.</p>
-      <p class="note">De widget toont weer, je training met het beste moment, je volgende afspraak en of er lampen aan staan. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
+      <p class="note">Stip zegt wat nu het belangrijkst is en kleedt zich naar het weer en de tijd. In middel en groot kun je tikken op Stip, zijn tekst, de tegels en <b>Idee</b>. Dat opent in Safari: log daar één keer in. iOS ververst widgets ongeveer elke 15–30 minuten.</p>
+      <p class="note"><b>Had je de widget al?</b> Open in Scriptable je script <b>Stip</b>, wis alles en plak het nieuwe script. Je sleutel blijft staan.</p>
       <div class="acts"><button class="btn primary" id="cpScript">Kopieer script</button></div>`);
     $('#cpScript').onclick = async () => { try { const t = await (await fetch(scriptUrl, { cache: 'no-store' })).text(); await navigator.clipboard.writeText(t); toast('Script gekopieerd'); } catch (e) { location.href = scriptUrl; } };
   }
@@ -945,6 +946,20 @@
     else quickAdd();
   };
   $('#btnGoogle').onclick = login;
+  // Links uit de widget: #ga:agenda opent een scherm, #add:idee een nieuw item
+  const OP = 'mijn:open';
+  function widgetLink() {
+    const m = /^#(ga|add):([a-z]+)$/.exec(location.hash);
+    if (m) { history.replaceState(null, '', location.pathname); if (!sess) sessionStorage.setItem(OP, m[0]); }
+    const l = m || (sess && /^#(ga|add):([a-z]+)$/.exec(sessionStorage.getItem(OP) || ''));   // na inloggen alsnog
+    if (!l || !sess) return;
+    sessionStorage.removeItem(OP);
+    if (l[1] === 'ga') { if (['vandaag', 'agenda', 'huis', 'lijsten', 'meer'].includes(l[2])) { if (l[2] === 'huis') sub.huis = 'nu'; go(l[2]); } }
+    else if (l[2] === 'idee') nieuwIdee();
+    else if (l[2] === 'aankoop') editItem('aankoop', null, { lijst: 'aankoop' });
+    else if (['herinnering', 'klus', 'notitie'].includes(l[2])) editItem(l[2]);
+  }
+  addEventListener('hashchange', widgetLink);
 
   function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
   async function start() {
@@ -960,4 +975,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   takeHash(); loadSess();
   if (sess) start(); else showLogin();
+  widgetLink();
 })();
