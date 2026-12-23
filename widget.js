@@ -1,6 +1,10 @@
 // Stip-widget voor Scriptable (iPhone). Zet je widget-sleutel in "Parameter" van de widget.
-// Drie gelijke tegels: weer, training (beste moment), agenda. Kop: datum + lampen/stroom thuis.
+// Stip staat links en zegt wat nu het belangrijkst is. Hij kijkt mee met tijd, weer, training en agenda.
+// Tikken (middel en groot): Stip, tekst en tegels openen het juiste scherm, "Idee" opent meteen een nieuw idee.
+// Klein heeft van iOS maar één tikplek: die opent Stip.
 const API = "https://okatsqzqhurtqxsulioe.supabase.co/functions/v1/mijn?a=widget&t=";
+const APP = "https://celestintoebast.nl/";
+const PLAATJE = "1"; // ophogen als de plaatjes in icons/widget veranderen
 const sleutel = (args.widgetParameter || "").trim();
 const fam = config.widgetFamily || "medium";
 
@@ -14,7 +18,7 @@ const MATEN = { 430: [170, 364, 170, 382], 428: [170, 364, 170, 382], 414: [169,
 const sw = Math.round(Device.screenSize().width);
 const m = MATEN[sw] || MATEN[390];
 const W = fam === "small" ? m[0] : m[1], H = fam === "large" ? m[3] : fam === "small" ? m[0] : m[2];
-const PAD = 14, GAP = 8, KOP = 22;
+const PAD = 14;
 
 async function laad() {
   if (!sleutel) return { fout: "Zet je widget-sleutel in Parameter" };
@@ -24,7 +28,7 @@ async function laad() {
     if (d && d.tijd) { Keychain.set("mijn-widget", JSON.stringify(d)); return d; }
     return { fout: "Sleutel onbekend" };
   } catch (e) {
-    try { return JSON.parse(Keychain.get("mijn-widget")); } catch (x) { return { fout: "Geen verbinding" }; }
+    try { return Object.assign(JSON.parse(Keychain.get("mijn-widget")), { oud: true }); } catch (x) { return { fout: "Geen verbinding" }; }
   }
 }
 function tekst(st, t, maat, kleur, gewicht, regels) {
@@ -48,19 +52,83 @@ function weerIcoon(t) {
 }
 const dag = (iso) => { const s = new Date(iso + "T12:00").toLocaleDateString("nl-NL", { weekday: "short" }).replace(".", ""); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-// Eén tegel: label bovenaan, grote waarde, onderregel. Alle tegels dezelfde opbouw en maat.
-function tegel(rij, b, h, t) {
-  const s = rij.addStack(); s.layoutVertically(); s.size = new Size(b, h);
-  s.backgroundColor = vlak; s.cornerRadius = 16; s.setPadding(10, 12, 10, 10);
-  const l = s.addStack(); l.centerAlignContent(); icoon(l, t.icoon, 12, t.kleur); l.addSpacer(5); tekst(l, t.label, 12, t.kleur, "vet"); l.addSpacer();
-  s.addSpacer();
-  tekst(s, t.waarde, 26, t.leeg ? grijs : inkt, "groot");
-  s.addSpacer(2);
-  tekst(s, t.onder, 13, grijs, null, 1);
-  return s;
+const isoDag = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+const klok = (x) => `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+
+// Zonder verbinding komen de gegevens uit het geheugen: haal weg wat niet meer klopt.
+function opschonen(d, nu) {
+  if (d.fout || !d.oud) return d;
+  const om = new Date(d.tijd), vandaag = isoDag(nu);
+  if (nu - om > 2 * 3600e3) { d.weer = null; d.thuis = null; }
+  d.agenda = isoDag(om) === vandaag ? (d.agenda || []).filter((a) => a.tijd === "hele dag" || a.tijd >= klok(nu)) : [];
+  if (d.training) { if (d.training.datum < vandaag) d.training = null; else d.training.vandaag = d.training.datum === vandaag; }
+  return d;
 }
 
-const d = await laad();
+// Wat Stip doet, wat hij zegt en waar een tik op zijn tekst heen gaat. Het eerste dat past, wint.
+function stipNu(d, nu) {
+  if (d.fout) return { doet: "oeps", zegt: d.fout + ".", naar: "" };
+  const u = nu.getHours(), wr = d.weer, tr = d.training, ag = d.agenda || [];
+  const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)), nuMin = u * 60 + nu.getMinutes();
+  const nat = wr && /regen|bui|onweer|ijzel/.test(wr.tekst) && !/sneeuw/.test(wr.tekst);
+  const kerst = nu.getMonth() === 11 && nu.getDate() >= 24 && nu.getDate() <= 26;
+  const eerst = ag.find((a) => a.tijd !== "hele dag"), heleDag = ag.find((a) => a.tijd === "hele dag");
+  const loopt = tr && tr.vandaag, over = loopt && tr.beste ? min(tr.beste) - nuMin : null;
+  const loop = tr ? tr.naam + (tr.km ? ", " + tr.km + " km" : "") : "";
+
+  if (u >= 23 || u < 6) {
+    const morgen = new Date(nu); if (u >= 23) morgen.setDate(morgen.getDate() + 1);
+    return { doet: "slaapt", zegt: tr && tr.datum === isoDag(morgen) ? "Slaap lekker. Straks: " + loop + "." : "Zzz… slaap lekker.", naar: "" };
+  }
+  if (eerst && min(eerst.tijd) - nuMin <= 60) return { doet: "noteert", zegt: `Zo meteen, ${eerst.tijd}: ${eerst.t}`, naar: "#ga:agenda" };
+  if (over !== null && over >= -30 && over <= 90) return { doet: "hardlopen", zegt: (over > 15 ? `Om ${tr.beste} lopen: ` : "Tijd om te lopen: ") + loop + ".", naar: "" };
+  // Hieronder: zijn kleren volgen het weer en de tijd, zijn tekst het nieuws van de dag.
+  const doet = kerst ? "kerst" : nat ? "regen" : u < 10 ? "koffie" : wr && /zonnig/.test(wr.tekst) && wr.temp >= 18 && u < 21 ? "zon" : "rustig";
+  if (nat) return { doet, zegt: "Neem je paraplu mee." + (over > 0 ? ` Lopen kan het best om ${tr.beste}.` : ""), naar: "" };
+  if (over > 0) return { doet, zegt: `Lopen kan vandaag het best om ${tr.beste}.`, naar: "" };
+  if (eerst) return { doet, zegt: `Om ${eerst.tijd}: ${eerst.t}`, naar: "#ga:agenda" };
+  if (kerst) return { doet, zegt: "Fijne kerst!", naar: "" };
+  if (heleDag) return { doet, zegt: "Vandaag: " + heleDag.t, naar: "#ga:agenda" };
+  if (wr && wr.regen >= 60 && u < 18) return { doet, zegt: `Kans op regen: ${wr.regen}%. Denk aan je jas.`, naar: "" };
+  if (doet === "zon") return { doet, zegt: "Lekker weer! Ga even naar buiten.", naar: "" };
+  if (tr && !tr.vandaag) return { doet, zegt: `${u < 12 ? "Goedemorgen!" : "Vandaag vrij."} ${dag(tr.datum)}: ${loop}.`, naar: "" };
+  return { doet, zegt: (u < 12 ? "Goedemorgen!" : u < 18 ? "Goedemiddag!" : "Goedenavond!") + " Niets op de planning.", naar: "" };
+}
+
+// Plaatje van Stip: één keer ophalen, daarna van de telefoon zelf.
+async function plaatje(naam) {
+  const fm = FileManager.local(), pad = fm.joinPath(fm.documentsDirectory(), `stip-${naam}-${PLAATJE}.png`);
+  try { if (fm.fileExists(pad)) { const i = fm.readImage(pad); if (i) return i; } } catch (e) {}
+  try {
+    const r = new Request(`${APP}icons/widget/${naam}.png?v=${PLAATJE}`); r.timeoutInterval = 10;
+    const i = await r.loadImage();
+    if (r.response && r.response.statusCode !== 200) return null;
+    try { fm.writeImage(pad, i); } catch (e) {}
+    return i;
+  } catch (e) { return null; }
+}
+function zetStip(st, img, breed) {
+  const hoog = Math.round(breed * 1.03), r = st.addStack(); r.size = new Size(breed, hoog); r.centerAlignContent();
+  if (img) { const i = r.addImage(img); i.imageSize = new Size(breed, hoog); }
+  else { const p = r.addStack(); p.size = new Size(breed * 0.6, breed * 0.6); p.cornerRadius = breed * 0.3; p.backgroundColor = rood; }
+  return r;
+}
+// Klein tegeltje: icoon boven, waarde eronder.
+function tegel(rij, b, h, t) {
+  const s = rij.addStack(); s.layoutVertically(); s.size = new Size(b, h); s.url = APP + (t.naar || "");
+  s.backgroundColor = vlak; s.cornerRadius = 13; s.setPadding(7, 9, 7, 6);
+  const l = s.addStack(); l.centerAlignContent(); icoon(l, t.icoon, 11, t.kleur); l.addSpacer(4); tekst(l, t.label, 10, grijs, "vet"); l.addSpacer();
+  s.addSpacer();
+  tekst(s, t.waarde, 16, t.leeg ? grijs : inkt, "groot");
+}
+function knop(rij, b, h, naam, label, naar, vol) {
+  const s = rij.addStack(); s.size = new Size(b, h); s.centerAlignContent(); s.url = APP + naar;
+  s.backgroundColor = vol ? rood : vlak; s.cornerRadius = h / 2;
+  icoon(s, naam, 11, vol ? Color.white() : inkt); s.addSpacer(4); tekst(s, label, 13, vol ? Color.white() : inkt, "vet");
+}
+
+const nu = new Date();
+const d = opschonen(await laad(), nu);
 
 // ---- Vergrendelscherm (klein, één kleur) ----
 if (fam.startsWith("accessory")) {
@@ -90,62 +158,72 @@ if (fam.startsWith("accessory")) {
   Script.complete();
 } else {
 
+const zin = stipNu(d, nu), beeld = await plaatje(zin.doet);
 const w = new ListWidget();
 w.backgroundColor = achter;
 w.setPadding(PAD, PAD, PAD, PAD);
-w.url = "https://celestintoebast.nl";
+w.url = APP;
 w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+const binnen = W - 2 * PAD, hoogte = H - 2 * PAD;
+const wr = d.weer, tr = d.training, ag = d.agenda || [];
 
-// Kop: datum links, thuis rechts — op één lijn met de tegels eronder.
-const kop = w.addStack(); kop.size = new Size(W - 2 * PAD, KOP); kop.centerAlignContent();
-const datum = new Date().toLocaleDateString("nl-NL", { weekday: fam === "small" ? "short" : "long", day: "numeric", month: "short" }).replace(".", "");
-const dk = kop.addStack(); dk.bottomAlignContent();
-tekst(dk, datum.charAt(0).toUpperCase() + datum.slice(1), 15, inkt, "vet"); dk.addSpacer(2);
-const pv = dk.addStack(); pv.layoutVertically(); pv.addSpacer(); const stip = pv.addStack(); stip.size = new Size(5, 5); stip.cornerRadius = 2.5; stip.backgroundColor = rood; pv.addSpacer(3);
-kop.addSpacer();
-if (d.thuis && fam !== "small" && !d.fout) {
-  const th = d.thuis;
-  icoon(kop, th.lampenAan ? "lightbulb.fill" : "lightbulb", 12, th.lampenAan ? geel : grijs); kop.addSpacer(4);
-  tekst(kop, th.lampenAan ? String(th.lampenAan) : "Uit", 13, th.lampenAan ? inkt : grijs, "vet");
-  if (th.vermogen != null) {
-    const terug = th.vermogen < 0; kop.addSpacer(12);
-    icoon(kop, terug ? "sun.max.fill" : "bolt.fill", 12, terug ? groen : geel); kop.addSpacer(4);
-    tekst(kop, Math.abs(th.vermogen) + " W", 13, terug ? groen : inkt, "vet");
-  }
-}
-w.addSpacer(GAP);
-
-if (d.fout) {
-  tekst(w, d.fout, 15, grijs, null, 3); w.addSpacer();
+if (fam === "small") {
+  // Klein: Stip met het weer ernaast, daaronder wat hij zegt.
+  const boven = w.addStack(); boven.size = new Size(binnen, 76); boven.topAlignContent();
+  zetStip(boven, beeld, 74); boven.addSpacer();
+  if (wr) { const k = boven.addStack(); k.layoutVertically(); const r = k.addStack(); r.addSpacer(); icoon(r, weerIcoon(wr.tekst), 14, geel); k.addSpacer(2); const g = k.addStack(); g.addSpacer(); tekst(g, wr.temp + "°", 20, inkt, "groot"); }
+  w.addSpacer(6);
+  const z = w.addStack(); z.size = new Size(binnen, hoogte - 82); z.topAlignContent(); tekst(z, zin.zegt, 13, inkt, "vet", 3); z.addSpacer();
 } else {
-  const wr = d.weer, tr = d.training, ag = d.agenda || [];
-  const tWeer = wr ? { icoon: weerIcoon(wr.tekst), kleur: geel, label: "Weer", waarde: wr.temp + "°", onder: wr.regen + "% · " + wr.min + "–" + wr.max + "°" }
-                   : { icoon: "cloud", kleur: geel, label: "Weer", waarde: "–", onder: "geen data", leeg: true };
-  const tTrain = tr ? { icoon: "figure.run", kleur: rood, label: "Training", waarde: tr.vandaag ? (tr.beste || "Vandaag") : dag(tr.datum), onder: tr.naam + (tr.km ? " · " + tr.km + " km" : "") }
-                    : { icoon: "figure.run", kleur: rood, label: "Training", waarde: "Rust", onder: "niets gepland", leeg: true };
-  const tAg = ag.length ? { icoon: "calendar", kleur: blauw, label: "Agenda", waarde: ag[0].tijd === "hele dag" ? "Hele dag" : ag[0].tijd, onder: ag[0].t }
-                        : { icoon: "calendar", kleur: blauw, label: "Agenda", waarde: "Vrij", onder: "niets meer vandaag", leeg: true };
+  const HB = MATEN[sw] ? m[2] - 2 * PAD : 130, SB = 92, R = binnen - SB - 10, TH = 50;
+  const blok = w.addStack(); blok.size = new Size(binnen, HB); blok.topAlignContent();
 
-  const binnen = W - 2 * PAD;
-  if (fam === "small") {
-    const rij = w.addStack(); tegel(rij, binnen, H - 2 * PAD - KOP - GAP, tTrain.leeg ? tWeer : tTrain);
-  } else {
-    const hTegel = fam === "large" ? 118 : H - 2 * PAD - KOP - GAP;
-    const b = Math.floor((binnen - 2 * GAP) / 3);
-    const rij = w.addStack(); rij.spacing = GAP;
-    tegel(rij, b, hTegel, tWeer); tegel(rij, b, hTegel, tTrain); tegel(rij, binnen - 2 * b - 2 * GAP, hTegel, tAg);
-    if (fam === "large") {
-      w.addSpacer(GAP + 4);
-      tekst(w, "Vandaag", 13, grijs, "vet"); w.addSpacer(6);
-      if (!ag.length) tekst(w, "Niets meer in je agenda", 15, grijs);
-      ag.slice(0, 5).forEach((a) => {
-        const r = w.addStack(); r.size = new Size(binnen, 30); r.centerAlignContent();
-        const tijd = r.addStack(); tijd.size = new Size(70, 30); tijd.centerAlignContent(); tekst(tijd, a.tijd, 15, blauw, "vet"); tijd.addSpacer();
-        tekst(r, a.t, 15, inkt); r.addSpacer();
-      });
+  // Links: Stip met de knop voor een idee
+  const l = blok.addStack(); l.layoutVertically(); l.size = new Size(SB, HB);
+  const s = zetStip(l, beeld, SB); s.url = APP; l.addSpacer();
+  const kr = l.addStack(); knop(kr, SB, 28, "lightbulb.fill", "Idee", "#add:idee", true);
+  blok.addSpacer(10);
+
+  // Rechts: datum en thuis, wat Stip zegt, drie tegels
+  const r = blok.addStack(); r.layoutVertically(); r.size = new Size(R, HB);
+  const kop = r.addStack(); kop.size = new Size(R, 18); kop.centerAlignContent();
+  const datum = nu.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+  tekst(kop, datum.charAt(0).toUpperCase() + datum.slice(1), 13, grijs, "vet"); kop.addSpacer();
+  if (d.oud) { icoon(kop, "wifi.slash", 11, grijs); kop.addSpacer(4); tekst(kop, klok(new Date(d.tijd)), 12, grijs, "vet"); }
+  else if (d.thuis) {
+    const th = d.thuis, t = kop.addStack(); t.centerAlignContent(); t.url = APP + "#ga:huis";
+    icoon(t, th.lampenAan ? "lightbulb.fill" : "lightbulb", 11, th.lampenAan ? geel : grijs); t.addSpacer(3);
+    tekst(t, th.lampenAan ? String(th.lampenAan) : "Uit", 12, th.lampenAan ? inkt : grijs, "vet");
+    if (th.vermogen != null) {
+      const terug = th.vermogen < 0; t.addSpacer(8);
+      icoon(t, terug ? "sun.max.fill" : "bolt.fill", 11, terug ? groen : geel); t.addSpacer(3);
+      tekst(t, Math.abs(th.vermogen) + " W", 12, terug ? groen : inkt, "vet");
     }
   }
-  w.addSpacer();
+  r.addSpacer(4);
+  const z = r.addStack(); z.size = new Size(R, HB - 18 - 4 - 8 - TH); z.centerAlignContent(); z.url = APP + zin.naar;
+  tekst(z, zin.zegt, 16, inkt, "vet", 2); z.addSpacer();
+  r.addSpacer(8);
+  const rij = r.addStack(); rij.spacing = 6; const b = Math.floor((R - 12) / 3);
+  tegel(rij, b, TH, wr ? { icoon: weerIcoon(wr.tekst), kleur: geel, label: wr.regen + "%", waarde: wr.temp + "°" } : { icoon: "cloud", kleur: geel, label: "Weer", waarde: "–", leeg: true });
+  tegel(rij, b, TH, tr ? { icoon: "figure.run", kleur: rood, label: tr.km ? tr.km + " km" : "Lopen", waarde: tr.vandaag ? (tr.beste || "Vandaag") : dag(tr.datum) } : { icoon: "figure.run", kleur: rood, label: "Lopen", waarde: "Rust", leeg: true });
+  tegel(rij, R - 2 * b - 12, TH, Object.assign({ icoon: "calendar", kleur: blauw, label: "Agenda", naar: "#ga:agenda" }, ag.length ? { waarde: ag[0].tijd === "hele dag" ? "Dag" : ag[0].tijd } : { waarde: "Vrij", leeg: true }));
+
+  if (fam === "large") {
+    // Groot: ook de agenda van vandaag en drie knoppen
+    w.addSpacer(16);
+    const lijst = w.addStack(); lijst.layoutVertically(); lijst.size = new Size(binnen, hoogte - HB - 16 - 12 - 38); lijst.url = APP + "#ga:agenda";
+    tekst(lijst, "Vandaag", 13, grijs, "vet"); lijst.addSpacer(6);
+    if (!ag.length) tekst(lijst, d.fout ? "Geen gegevens" : "Niets meer in je agenda", 15, grijs);
+    ag.slice(0, 3).forEach((a) => {
+      const q = lijst.addStack(); q.size = new Size(binnen, 32); q.centerAlignContent();
+      const tijd = q.addStack(); tijd.size = new Size(74, 32); tijd.centerAlignContent(); tekst(tijd, a.tijd, 15, blauw, "vet"); tijd.addSpacer();
+      tekst(q, a.t, 15, inkt); q.addSpacer();
+    });
+    lijst.addSpacer(); w.addSpacer(12);
+    const kn = w.addStack(); kn.spacing = 8; const kb = Math.floor((binnen - 16) / 3);
+    knop(kn, kb, 38, "bell.fill", "Herinner", "#add:herinnering"); knop(kn, kb, 38, "cart.fill", "Kopen", "#add:aankoop"); knop(kn, binnen - 2 * kb - 16, 38, "house.fill", "Thuis", "#ga:huis");
+  }
 }
 
 if (config.runsInWidget) Script.setWidget(w); else await (fam === "large" ? w.presentLarge() : fam === "small" ? w.presentSmall() : w.presentMedium());
