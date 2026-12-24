@@ -16,7 +16,7 @@ const peer = v => { const s = 1.01 - .075 * v.y - .03 * v.y * v.y; v.x *= s; v.z
 const opLijf = (x, y, r = 1) => peer(new V3(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)))).multiplyScalar(r);
 
 /* ---------- vacht: dunne schillen met haartjes ---------- */
-function vacht(geo, { lagen, lengte, dicht, gezicht = false, kleur = K.rood, wortel = K.dieprood }) {
+export function vacht(geo, { lagen, lengte, dicht, gezicht = false, kleur = K.rood, wortel = K.dieprood }) {
   const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.instanceCount = lagen;
   for (const n of ['position', 'normal']) g.setAttribute(n, geo.attributes[n]);
   g.setAttribute('laag', new THREE.InstancedBufferAttribute(Float32Array.from({ length: lagen }, (_, i) => (i + 1) / lagen), 1));
@@ -269,7 +269,8 @@ export function maakStip({ lagen = 20 } = {}) {
   const krul = groepje(hart, [0, .95, 0]); zetLokken(krul, M.haar);
 
   // gereedschapsriem met tasje, potlood en gesp
-  { const y = -.71, r = peer(new V3(Math.sqrt(1 - y * y), y, 0)).x + .012, g = groepje(hart, [0, y * .985, 0]);
+  let riem;
+  { const y = -.71, r = peer(new V3(Math.sqrt(1 - y * y), y, 0)).x + .012, g = riem = groepje(hart, [0, y * .985, 0]);
     const band = new THREE.LatheGeometry([[0, -.085], [.035, -.08], [.045, 0], [.035, .08], [0, .085]].map(([a, b]) => new THREE.Vector2(r + a - b * -.75, b)), 72); M.leer.side = THREE.DoubleSide; maak(band, M.leer, g);
     const aan = (h, dz = .04) => { const p = groepje(g, [Math.sin(h) * (r + dz), 0, Math.cos(h) * (r + dz)]); p.rotation.order = 'YXZ'; p.rotation.set(.62, h, 0); return p; };
     const gesp = aan(0); maak(new THREE.TorusGeometry(.085, .02, 10, 4), M.goud, gesp, null, [1.15, .95, 1], [0, 0, Math.PI / 4]); maak(caps(.013, .1), M.goud, gesp, [.02, 0, .01], null, [0, 0, Math.PI / 2]);
@@ -416,7 +417,7 @@ export function maakStip({ lagen = 20 } = {}) {
   }
 
   const api = {
-    groep, get emotie() { return nu; }, get hoogte() { return p.y; },
+    groep, delen: { alles, lijf, hart, krul, riem }, get emotie() { return nu; }, get hoogte() { return p.y; },
     zet(naam, direct) {
       if (!EMOTIES[naam]) return; const oud = nu, een = EMOTIES[naam].eenmalig;
       van = { ...p, om: p.om % TAU > Math.PI ? p.om - TAU : p.om }; if (een) { if (!EMOTIES[nu].eenmalig) straks = nu; } else straks = null;

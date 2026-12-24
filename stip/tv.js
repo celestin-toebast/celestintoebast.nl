@@ -2,7 +2,7 @@
 // tv-lijn.js = verbinding, tv-quiz.js en tv-teken.js = de spellen, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
 // Een spel is maak(t) -> { stap(dt), doe(speler, keuze), lijn(speler, stuk), wissel() }. t = de regie hieronder.
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
-const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, EDITIES }, { maakVerandering }, { POORTEN, maakGeluid, lichteSchaduw }, { maakZaal, linkMee, PLEKKEN }, { kan, nieuweCode }, { qrSvg }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './plein.js', './tv-lijn.js', './samen.js', './qr.js'].map(haal));
+const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, EDITIES, maakBolletje }, { maakVerandering }, { POORTEN, maakGeluid, lichteSchaduw }, { maakZaal, linkMee, PLEKKEN }, { kan, nieuweCode }, { qrSvg }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './plein.js', './tv-lijn.js', './samen.js', './qr.js'].map(haal));
 await new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./tv.css' + V, import.meta.url); l.onload = l.onerror = ok; document.head.append(l); });
 
 export const SPELLEN = [
@@ -24,7 +24,7 @@ export async function start({ ouder = document.body, lus = true, code = nieuweCo
   const figuren = new Map(), midden = new THREE.Vector3(0, 1, Z), v = new THREE.Vector3();
   async function komt(sp) {
     const f = { sp, houder: new THREE.Group(), tol: new THREE.Group(), x: 0, doe: 'wacht', tot: 0, weg: false, wordt: null }; figuren.set(sp, f); f.tol.position.y = .95; f.houder.add(f.tol); f.x = f.houder.position.x = plek(sp); f.houder.position.z = Z; scene.add(f.houder); namen(); if (!schermSpel) lobby();
-    const [b, d] = await Promise.all([PERSONAGES.bolletje.laad(THREE), PERSONAGES[EDITIE.spelers[sp.nr].wie].laad(THREE)]); lichteSchaduw(d); if (EDITIE.spelers[sp.nr].stijl) d.pas(EDITIE.spelers[sp.nr].stijl, true); const k = maakKrul(); k.position.set(0, d.krul.y, d.krul.z); k.scale.setScalar(d.krul.s); k.userData.rx = d.krul.rx || 0; d.pak.getObjectByName('hoofd').add(k); f.krul = k; f.fig = d;
+    const [b, d] = await Promise.all([maakBolletje(THREE), PERSONAGES[EDITIE.spelers[sp.nr].wie].laad(THREE)]); lichteSchaduw(d); if (EDITIE.spelers[sp.nr].stijl) d.pas(EDITIE.spelers[sp.nr].stijl, true); const k = maakKrul(); k.position.set(0, d.krul.y, d.krul.z); k.scale.setScalar(d.krul.s); k.userData.rx = d.krul.rx || 0; d.pak.getObjectByName('hoofd').add(k); f.krul = k; f.fig = d;
     for (const q of [b, d]) { q.pak.position.y = -.95; f.tol.add(q.pak); } b.stap(0, 'hallo'); d.pak.visible = false; geluid.sprong(); f.wordt = maakVerandering(THREE, { soort: 'aan', van: b, naar: d, tol: f.tol, vonk: wereld.vonk, plek: () => f.houder.position, geluid, kalm }); f.klaar = () => { f.tol.remove(b.pak); b.opruimen(); };
   }
   const rij = () => [...figuren.values()].filter((f) => !f.weg).sort((a, b) => a.sp.nr - b.sp.nr), plek = (sp) => { const l = rij().map((f) => f.sp); if (!l.includes(sp)) l.push(sp); return (l.indexOf(sp) - (l.length - 1) / 2) * 2.35; };
