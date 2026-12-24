@@ -28,6 +28,7 @@ export const POORTEN = [
   { ...spel('vonk', 'Vonk en Vloed', 'Klim samen een toren op, met vuur en water', 168, 0x4fa8ff, 'vonkEnVloed', (s) => { const v = s.vonk || {}, n = (v.ster || []).reduce((a, b) => a + (b || 0), 0); return v.open ? `Sterren: ${n} van 18` : ''; }), samen: true },
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
   spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 180, 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
+  { ...spel('knal', 'Drakenknal', 'Schiet om de beurt, de grond gaat kapot', 168, 0xff6a3a, 'drakenknal', (s) => s.knal ? `Gewonnen: ${s.knal}` : ''), samen: true },
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', -108, 0x9a6aff, { soort: 'duel' }),
   poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -84, 0x9fd0ff, { soort: 'kleed' })
 ];
@@ -36,7 +37,7 @@ export const POORTEN = [
 
 // De editie bepaalt de wereld en wie je kunt zijn (stip:plein, editie). In de dierenwereld horen de vier dieren; Stip zelf hoort overal.
 const isDieren = () => lees('stip:plein').editie === 'dieren', KIEZEN = (dieren) => Object.fromEntries(Object.entries(PERSONAGES).filter(([k, p]) => k === 'bolletje' || (p.editie || 'draken') === (dieren ? 'dieren' : 'draken')));
-const NAMEN = { trivia: ['Drakentrivia', 'Trivia'], race: ['Drakenrace', 'Vliegrace'], kart: ['Drakenkart', 'Kartrace'] }, ROUTE_Y = W.ROUTE.map((q) => q[1]);
+const NAMEN = { trivia: ['Drakentrivia', 'Trivia'], race: ['Drakenrace', 'Vliegrace'], kart: ['Drakenkart', 'Kartrace'], knal: ['Drakenknal', 'Knalstrijd'] }, ROUTE_Y = W.ROUTE.map((q) => q[1]);
 const nettNaam = (t) => String(t || '').replace(/[<>&"]/g, '').trim().slice(0, 10);
 
 /* ---------- geluid: korte tonen, volgt de stille stand van de iPhone ---------- */
