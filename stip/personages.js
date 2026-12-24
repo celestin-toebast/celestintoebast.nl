@@ -1,3 +1,4 @@
+// Nieuwe reeks (figuur()): beweging en stoffen in figuur.js, per personage fig-<id>.js en de vorm in fig-<id>-lijf.js.
 // Alle personages voor het speelplein en de spelletjes. Een nieuw personage is één regel in PERSONAGES.
 // laad(THREE) geeft een figuur terug: { pak, stap(dt, houding, snelheid, turbo), opruimen } met voeten op y = 0 en het gezicht naar +z.
 // Dieren (editie: 'dieren') dragen in plaats van de krul de halsband van Stip (halsband.js): naam(tekst) zet de naam erop, band = de kleur ervan.
@@ -14,6 +15,7 @@ export async function maakBolletje(THREE) {
   return { pak, stap(dt, houding = 'wacht') { const e = DOE[houding] || 'rustig'; if (e !== was) { was = e; s.zet(e); } hoek += ((houding === 'vlieg' ? 1.05 : houding === 'duw' ? .4 : 0) - hoek) * (1 - Math.exp(-dt * 9)); kantel.rotation.x = hoek; kantel.position.y = hoek * .55; s.stap(dt); }, opruimen() { const w = new Set(); s.groep.traverse((o) => { if (o.geometry) w.add(o.geometry); [].concat(o.material || []).forEach((m) => w.add(m)); }); w.forEach((x) => x.dispose()); } };
 }
 
+const figuur = (id) => async (THREE) => (await haal(`./fig-${id}.js`)).maak(THREE);
 export const PERSONAGES = {
   draak: { gloed: 0xff5a2a, naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
   jade: { gloed: 0x3dff9a, vrij: { wijk: 'racen', keer: 3 }, naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
@@ -23,6 +25,18 @@ export const PERSONAGES = {
   bruin: { gloed: 0xffc23a, vrij: { wijk: 'quiz', keer: 3 }, editie: 'dieren', band: '#f0a400', naam: 'Bruine labrador', wat: 'Altijd vrolijk, met gele halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'bruin'); } },
   ruig: { gloed: 0xff3a4a, vrij: { niveau: 5 }, editie: 'dieren', band: '#d01c28', naam: 'Ruige hond', wat: 'Wilde vacht, gek op water', async laad(THREE) { return (await haal('./ruig.js')).maak(THREE); } },
   vos: { gloed: 0x35d97a, vrij: { niveau: 8 }, editie: 'dieren', band: '#178a48', naam: 'Vos', wat: 'Slim en snel', async laad(THREE) { return (await haal('./vos.js')).maak(THREE); } },
+  kwaak: { gloed: 0x7ed63a, vrij: { niveau: 3 }, naam: 'Kwaak', wat: 'Wijs en laag, springt het hoogst', laad: figuur('kwaak') },
+  axa: { gloed: 0xff5f9a, vrij: { niveau: 4 }, naam: 'Axa', wat: 'Snel en vrolijk, met zes kieuwen', laad: figuur('axa') },
+  nevel: { gloed: 0xff7a08, vrij: { niveau: 6 }, naam: 'Nevel', wat: 'Zweeft, met een warme lantaarn', laad: figuur('nevel') },
+  rif: { gloed: 0x35d0e8, vrij: { niveau: 7 }, naam: 'Rif', wat: 'Sterk, met een brede haaiengrijns', laad: figuur('rif') },
+  nefri: { gloed: 0x18e0d0, vrij: { niveau: 9 }, naam: 'Nefri', wat: 'Trots en lenig, een echte koningin', laad: figuur('nefri') },
+  grom: { gloed: 0x6cc8f4, vrij: { niveau: 10 }, naam: 'Grom', wat: 'Loodzwaar, met hoorns van ijs', laad: figuur('grom') },
+  feno: { gloed: 0xff8a1e, vrij: { niveau: 12 }, naam: 'Feno', wat: 'Trots en vurig, met grote vleugels', laad: figuur('feno') },
+  zork: { gloed: 0x20e0ff, vrij: { wijk: 'racen', keer: 6 }, naam: 'Zork', wat: 'Brutaal, met drie ogen', laad: figuur('zork') },
+  beuk: { gloed: 0xe01410, vrij: { wijk: 'vechten', keer: 6 }, naam: 'Beuk', wat: 'Kampioen met een harde stoot', laad: figuur('beuk') },
+  eik: { gloed: 0x8cf010, vrij: { wijk: 'bouwen', keer: 6 }, naam: 'Eik', wat: 'Reuzensterk, met licht in zijn borst', laad: figuur('eik') },
+  inkt: { gloed: 0x8450f0, vrij: { wijk: 'quiz', keer: 6 }, naam: 'Inkt', wat: 'Slimme uitvinder met acht armen', laad: figuur('inkt') },
+  knook: { gloed: 0x18e8d8, vrij: { wijk: 'racen', keer: 10 }, naam: 'Knook', wat: 'Losse botten, grote grijns', laad: figuur('knook') },
   bolletje: { gloed: 0x8fd8ff, naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
 };
 
