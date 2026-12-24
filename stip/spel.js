@@ -3,8 +3,8 @@
 // Dit bestand is het spel zelf. spel-wereld.js is het beeld: omgevingen, dingen op straat, brokstukken en gloed. spel-mech.js is het figuur: Stip als drakenvechter.
 // start() geeft { stap, teken, veeg, tik, staat, sluit } terug, zodat het spel ook zonder beeldlus te testen is.
 const V = new URL(import.meta.url).search;
-const { THREE, maakPodium } = await import(new URL('./stip3d.js' + V, import.meta.url));
-const { maakWereld, zoneOp, ZONES, BAAN, ZICHT, DAK } = await import(new URL('./spel-wereld.js' + V, import.meta.url)), { maakMech, LAK } = await import(new URL('./spel-mech.js' + V, import.meta.url));
+const { THREE, maakPodium, maakKrul } = await import(new URL('./stip3d.js' + V, import.meta.url));
+const { maakWereld, zoneOp, ZONES, BAAN, ZICHT, DAK } = await import(new URL('./spel-wereld.js' + V, import.meta.url)), { maakMech, LAK, KRUL } = await import(new URL('./spel-mech.js' + V, import.meta.url));
 
 const SLEUTEL = 'stip:spel', TAU = Math.PI * 2;
 const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -84,6 +84,8 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = 
   // de reuzendraak: hetzelfde lijf, veel groter en in nachtkleur. Vliegt voor je uit en gooit blauwe vuurballen
   const reus = maakMech(THREE, wereld.voeg), baas = new THREE.Group(), bl = [], punt = new THREE.Vector3(); reus.kleur('nacht'); reus.pak.scale.setScalar(5); baas.add(reus.pak); baas.visible = false; scene.add(baas); for (const n of ['vleugelL', 'vleugelR']) bl.push(baas.getObjectByName(n));
   const kop = mech.pak.getObjectByName('hoofd'), kopReus = baas.getObjectByName('hoofd'), kaak = mech.pak.getObjectByName('kaak');
+  // de witte krul van Stip, net als op het speelplein
+  const krul = maakKrul(); krul.position.set(0, KRUL.y, KRUL.z); krul.scale.setScalar(KRUL.s); krul.userData.rx = KRUL.rx; kop.add(krul);
 
   let kw = kwaliteit ?? klem(lees().beeld ?? 4, 0, 4), breed = false;
   const ratio = () => Math.min(devicePixelRatio, [1, 1.5, 1.5, 1.5, 2][kw]);
@@ -313,6 +315,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit } = 
     hoogte2 += ((turbo && rent ? .85 + .12 * Math.sin(tijd * 4) : 0) - hoogte2) * (1 - Math.exp(-dt * 6)); houder.position.set(x, y + hoogte2, val ? val.z : 0); houder.scale.set(1 - sq * .5, 1 + sq, 1 - sq * .5); houder.visible = !(rent && veilig > 0 && Math.floor(tijd * 14) % 2);
     if (val && !val.klaar) { tol.rotation.x += val.wx * dt; tol.rotation.z += val.wz * dt; } else if (rent) tol.rotation.set(salto > 0 ? -TAU * (1 - salto / .42) : 0, 0, klem(-vx * .03, -.45, .45)); else { const k = Math.exp(-echt * 9); tol.rotation.set(Math.atan2(Math.sin(tol.rotation.x), Math.cos(tol.rotation.x)) * k, 0, Math.atan2(Math.sin(tol.rotation.z), Math.cos(tol.rotation.z)) * k); if (val) val.z *= k; if (Math.abs(x) < 3) x *= fase === 'einde' && getoond ? k : 1; }
     mech.pak.rotation.y = draai - (rent ? klem(vx * .05, -.7, .7) : 0);
+    krul.userData.stap(dt);
     mech.stap(dt, rent ? (turbo ? 'vlieg' : duik > 0 ? 'duik' : grond ? (strompel > 3.4 ? 'struikel' : 'ren') : salto > 0 ? 'salto' : 'sprong') : fase === 'einde' ? (!getoond ? 'val' : houding === 'spelrecord' ? 'juich' : 'sip') : 'wacht', v, turbo);
     if (turbo && rent) {                                // vuurstraal recht vooruit, die ruimt zijn baan leeg
       houder.updateMatrixWorld(true); kop.getWorldPosition(punt); if ((vlamKlok -= dt) <= 0) { vlamKlok = .018; wereld.vlam(3, punt.x, punt.y - .05, punt.z - .5, { vx: vx * .4, vy: -.6, vz: -34, spreid: 1.1, maat: .75, duur: .42, groei: 3.4 }); } if ((spuw -= dt) <= 0) { spuw = .16; geluid.vuur(); }

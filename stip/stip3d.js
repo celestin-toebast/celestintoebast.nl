@@ -213,6 +213,28 @@ export const EMOTIES = {
 function volledig(h) { const p = { ...BASIS, ...h }; p.mond = Object.fromEntries(MN.map(n => [n, (h.mond || BASIS.mond)[n] || 0])); return p; }
 function meng(a, b, k) { const p = {}; for (const n in BASIS) if (n !== 'mond') p[n] = lerp(a[n], b[n], k); p.mond = Object.fromEntries(MN.map(n => [n, lerp(a.mond[n], b.mond[n], k)])); return p; }
 
+/* ---------- de krul: de s uit het logo. Ook elk personage in de spelletjes draagt hem ---------- */
+const haarStof = () => new THREE.MeshPhysicalMaterial({ color: 0xfffaf2, roughness: .5, sheen: .6, sheenColor: 0xffffff, emissive: 0xfff4ea, emissiveIntensity: .16 });
+function zetLokken(krul, mat, fijn = 1) {
+  const lok = (p, d, rib, draai) => { const m = new THREE.Mesh(buis(p, t => d * (.74 + .26 * Math.sin(Math.min(1, t * 2.2) * Math.PI / 2)) * Math.pow(Math.max(0, 1 - t ** 2.4), .8) + .003, { N: Math.round(90 * fijn), M: Math.round(36 * fijn), vorm: (h, t) => 1 - .17 * Math.pow(Math.abs(Math.sin((h + t * draai) * rib / 2)), 6) * Math.min(1, (1 - t) * 4) }), mat); krul.add(m); return m; };
+  lok([[-.2, -.1, 0], [-.04, 0, .03], [.15, .07, .05], [.21, .2, .04], [.08, .32, .01], [-.1, .41, -.02], [-.19, .55, 0], [-.1, .7, .05], [.07, .75, .08], [.2, .67, .09], [.19, .55, .09], [.1, .54, .09]], .145, 5, 2.2);
+  lok([[-.12, -.06, .06], [.08, .05, .12], [.25, .13, .1], [.31, .27, .06], [.24, .37, .05]], .065, 3, 1);
+  lok([[-.06, -.06, .04], [-.2, .03, .07], [-.33, .06, .07], [-.41, .15, .05]], .09, 4, 1);
+  lok([[.1, -.06, -.04], [.25, 0, -.04], [.38, .01, -.02], [.45, .09, 0]], .08, 4, -1);
+}
+// los te gebruiken: zet hem in het hoofdbot en roep elk beeld krul.userData.stap(dt) aan, dan veert hij mee
+export function maakKrul() {
+  const krul = new THREE.Group(), mat = haarStof(), nu = new V3(), was = new V3(), snel = new V3(), v = new V3(), as = new V3(), stand = new THREE.Quaternion(); let hz = 0, vz = 0, hx = 0, vx = 0, eerst = true;
+  zetLokken(krul, mat, .5); krul.children.forEach((m) => { m.castShadow = true; });
+  krul.userData.stap = (dt) => {
+    if (!krul.parent || dt <= 0) return; dt = Math.min(dt, .05); krul.parent.getWorldPosition(nu); if (eerst || nu.distanceTo(was) > 2) { was.copy(nu); snel.set(0, 0, 0); eerst = false; }
+    v.copy(nu).sub(was).divideScalar(dt); as.copy(v).sub(snel).divideScalar(dt).clampLength(0, 60); snel.lerp(v, 1 - Math.exp(-dt * 14)); was.copy(nu); krul.parent.getWorldQuaternion(stand).invert(); as.applyQuaternion(stand); v.copy(snel).applyQuaternion(stand);
+    const st = Math.ceil(dt / .01), d = dt / st; for (let i = 0; i < st; i++) { vz += (-150 * hz - 9 * vz + as.x * 1.1) * d; hz += vz * d; vx += (-150 * (hx + klem(v.z * .035, -.1, .5)) - 9 * vx - as.z * 1.1 - as.y * .5) * d; hx += vx * d; } hz = klem(hz, -.6, .6); hx = klem(hx, -.75, .5); krul.rotation.set((krul.userData.rx || 0) + hx, 0, -.06 + hz);
+  };
+  krul.userData.weg = () => { krul.removeFromParent(); krul.children.forEach((m) => m.geometry.dispose()); mat.dispose(); };
+  return krul;
+}
+
 /* ---------- het figuur ---------- */
 export function maakStip({ lagen = 20 } = {}) {
   const stof = (color, roughness = .6, meer = {}) => new THREE.MeshPhysicalMaterial({ color, roughness, ...meer });
@@ -244,11 +266,7 @@ export function maakStip({ lagen = 20 } = {}) {
   const mond = [mondMesh(0x4a070d, 'mond'), mondMesh(0xff7d7d, 'tong'), mondMesh(0xffffff, 'tand')]; hart.add(...mond);
 
   // krul: de s uit het logo
-  const krul = groepje(hart, [0, .95, 0]), lok = (p, d, rib, draai) => maak(buis(p, t => d * (.74 + .26 * Math.sin(Math.min(1, t * 2.2) * Math.PI / 2)) * Math.pow(Math.max(0, 1 - t ** 2.4), .8) + .003, { N: 90, M: 36, vorm: (h, t) => 1 - .17 * Math.pow(Math.abs(Math.sin((h + t * draai) * rib / 2)), 6) * Math.min(1, (1 - t) * 4) }), M.haar, krul);
-  lok([[-.2, -.1, 0], [-.04, 0, .03], [.15, .07, .05], [.21, .2, .04], [.08, .32, .01], [-.1, .41, -.02], [-.19, .55, 0], [-.1, .7, .05], [.07, .75, .08], [.2, .67, .09], [.19, .55, .09], [.1, .54, .09]], .145, 5, 2.2);
-  lok([[-.12, -.06, .06], [.08, .05, .12], [.25, .13, .1], [.31, .27, .06], [.24, .37, .05]], .065, 3, 1);
-  lok([[-.06, -.06, .04], [-.2, .03, .07], [-.33, .06, .07], [-.41, .15, .05]], .09, 4, 1);
-  lok([[.1, -.06, -.04], [.25, 0, -.04], [.38, .01, -.02], [.45, .09, 0]], .08, 4, -1);
+  const krul = groepje(hart, [0, .95, 0]); zetLokken(krul, M.haar);
 
   // gereedschapsriem met tasje, potlood en gesp
   { const y = -.71, r = peer(new V3(Math.sqrt(1 - y * y), y, 0)).x + .012, g = groepje(hart, [0, y * .985, 0]);
