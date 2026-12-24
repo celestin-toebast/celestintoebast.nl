@@ -44,8 +44,9 @@ export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, 
   }
   function kijk() {
     if (uit || regels.eigen) return; if (zijnEind === null) return;
-    if (mijnEind !== null) return klaarMee(beter(mijnEind, zijnEind), mijnEind === zijnEind);
-    if (beter(mijn, zijnEind) && !laag) return klaarMee(true, false); if (laag && mijn > zijnEind) return klaarMee(false, false);   // het staat al vast: niet nodeloos doorspelen
+    const zelfde = tekst(mijnEind ?? mijn) === tekst(zijnEind);   // staat er bij allebei hetzelfde, dan is het gelijk, ook als het een honderdste scheelt
+    if (mijnEind !== null) return klaarMee(!zelfde && beter(mijnEind, zijnEind), zelfde);
+    if (zelfde) return; if (beter(mijn, zijnEind) && !laag) return klaarMee(true, false); if (laag && mijn > zijnEind) return klaarMee(false, false);   // het staat al vast: niet nodeloos doorspelen
   }
   const wachtTekst = () => venster('Jij bent klaar', `Jij: ${tekst(mijnEind)}. ${naam} speelt nog${zijn === null ? '' : `: ${tekst(zijn)}`}.`, [['Naar het plein', naarPlein]]);
   return {
