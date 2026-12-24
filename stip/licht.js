@@ -38,22 +38,25 @@ export function klaarzetten(scene, teken) {
 /* ---------- de meter: zakt snel als de telefoon het niet haalt, klimt als het lang goed gaat, en onthoudt wat te zwaar was (een dag later mag hij het nog eens proberen) ----------
    top = het mooiste niveau, begin = { kw, plafond } van de vorige keer, zet(kw) = pas het beeld aan, bewaar(stand), klim() = mag het nu mooier (niet midden in een spel) */
 export function maakMeter({ top, begin, zet, bewaar = () => {}, klim = () => true }) {
-  const heel = (x, n) => Number.isInteger(x) && x >= 0 && x <= top ? x : n; const dag = Math.floor(Date.now() / 864e5); let plafond = Math.min(top, heel(begin && begin.plafond, top) + (begin && begin.dag && begin.dag !== dag ? 1 : 0)), kw = Math.min(plafond, heel(begin && begin.kw, top - 1)), n = 0, som = 0, goed = 0, rust = 45, ritme = 1 / 60, start = kw, eerst = 0;
-  const naar = (k) => { kw = k; n = som = goed = 0; rust = 30; zet(k); bewaar({ kw, plafond, dag }); };
+  const heel = (x, n) => Number.isInteger(x) && x >= 0 && x <= top ? x : n; const dag = Math.floor(Date.now() / 864e5); let plafond = Math.min(top, heel(begin && begin.plafond, top) + (begin && begin.dag && begin.dag !== dag ? 1 : 0)), kw = Math.min(plafond, heel(begin && begin.kw, top - 1)), n = 0, som = 0, goed = 0, rust = 45, ritme = 1 / 60, start = kw, eerst = 0, traag = 0, kan = begin && begin.dag >= dag - 1 ? heel(begin.kan, -1) : -1;   // kan = het mooiste niveau dat hier al eens vol tempo haalde
+  const leg = () => bewaar({ kw, plafond, dag, kan }), naar = (k) => { kw = k; n = som = goed = traag = 0; rust = 30; zet(k); leg(); };
   return {
     get kw() { return kw; },
     stap(dt) {
-      if (dt > .3) { rust = Math.max(rust, 20); return; }                        // app was even weg
+      if (dt > .3) { rust = Math.max(rust, 60); n = som = 0; return; }                        // app was even weg
       if (rust > 0) { rust--; return; } som += Math.min(dt, .06); if (++n < 40 && som < 1.2) return;
       const m = som / n; n = som = 0;
+      if (ritme > .02 && m < .025) { ritme = 1 / 60; }                            // spaarstand is weer uit
       if (m > ritme * 1.24) {
+        if (m < ritme * 2.6 && !traag++) return;                                  // één hapering (een spel dat laadt) telt niet, twee keer achter elkaar wel
+        if (ritme < .02 && kw <= kan && Math.abs(m - 1 / 30) < .0015 && klim()) { ritme = 1 / 30; traag = 0; return; }   // dit haalde hij eerder wel: spaarstand, dus niets lelijker maken
         goed = 0; if (!eerst) { eerst = m; start = kw; }
         if (kw > 0) { plafond = kw - 1; return naar(m > ritme * 2.6 && kw > 1 ? kw - 2 : kw - 1); }
         // helemaal onderaan en nog precies even traag: dan ligt het niet aan het beeld maar aan de spaarstand (30 beelden per seconde). Dan mag het weer mooier
         if (ritme < .02 && Math.abs(m - 1 / 30) < .0025 && Math.abs(eerst - m) < .004) { ritme = 1 / 30; plafond = top; naar(start); }
         return;
       }
-      eerst = 0; goed += m * 40; if (goed > 9 && kw < plafond && klim()) naar(kw + 1);
+      eerst = traag = 0; if (kw > kan && m < .0185) { kan = kw; leg(); } goed += m * 40; if (goed > 9 && kw < plafond && klim()) naar(kw + 1);
     }
   };
 }
