@@ -42,7 +42,7 @@ const CSS = `.tr2{--k:#ffc93c}
 @media (prefers-reduced-motion:reduce){.tr2-kaart,.tr2-eind,.tr2-stand em{animation-timing-function:step-end}}`;
 
 export async function trivia(ctx) {
-  const { THREE, scene, cam, wereld, geluid, S } = ctx, { K } = S, O = PLEK, groep = new THREE.Group(), lijn = ctx.samen || null, f2 = await (lijn && lijn.figuur ? lijn.figuur() : ctx.tweede()), huis2 = new THREE.Group(), tol2 = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; };
+  const { THREE, scene, cam, wereld, geluid, S } = ctx, { K } = S, O = PLEK, groep = new THREE.Group(), lijn = ctx.samen || null, f2 = await ctx.tweede(), huis2 = new THREE.Group(), tol2 = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; };
   groep.position.set(O.x, O.y, O.z); scene.add(groep); tol2.position.y = .95; f2.pak.position.y = -.95; tol2.add(f2.pak); huis2.add(tol2); scene.add(huis2); ctx.fig.pak.rotation.y = 0;
   const el = document.createElement('div'); el.className = 'pl-eigen tr2'; ctx.eigen().innerHTML = `<style>${CSS}${DUO_CSS}</style>`; ctx.eigen().append(el); const $ = (s) => el.querySelector(s), $$ = (s) => [...el.querySelectorAll(s)];
   const o3 = new THREE.Object3D(), kl = new THREE.Color(), kl2 = new THREE.Color(), nul = new THREE.Matrix4().makeScale(0, 0, 0), inst = (g, m, n, sch = false) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = sch; q.receiveShadow = sch; groep.add(q); weg.push(q); if (m.type !== 'ShaderMaterial') weg.push(m); return q; };
