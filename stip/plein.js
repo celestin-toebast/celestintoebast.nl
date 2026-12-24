@@ -24,6 +24,7 @@ export const POORTEN = [
   spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
   { ...spel('hobbel', 'Holderdebolder', 'Hindernisbaan met een badkuip, springbed of reuzeneend', 190, 0xff6fa8, 'holderdebolder', (s) => s.hobbel ? `Sterren: ${s.hobbel} van 15` : ''), samen: true },
   { ...spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''), samen: true },
+  { ...spel('slag', 'Vliegles', 'Sla de pinguïn zo ver mogelijk weg', -168, 0x58d8ff, 'vliegles', punten('slag', ' m')), samen: true },
   spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
   { ...spel('vonk', 'Vonk en Vloed', 'Klim samen een toren op, met vuur en water', 168, 0x4fa8ff, 'vonkEnVloed', (s) => { const v = s.vonk || {}, n = (v.ster || []).reduce((a, b) => a + (b || 0), 0); return v.open ? `Sterren: ${n} van 18` : ''; }), samen: true },
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
