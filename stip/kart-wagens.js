@@ -19,14 +19,15 @@ export const WAGENS = {
 export const WAGENLIJST = Object.keys(WAGENS), wagen = (id) => WAGENS[id] || WAGENS.kart;
 
 /* ---------- gereedschap ---------- */
-function gereedschap(THREE, S) {
-  const weg = [], G = (g) => { weg.push(g); return g; };
-  return { weg, G,
+// licht = minder hoeken en geen profiel op de banden, voor een telefoon die het anders niet haalt
+function gereedschap(THREE, S, licht) {
+  const weg = [], G = (g) => { weg.push(g); return g; }, n_ = (n) => licht ? Math.max(5, Math.round(n * .55)) : n;
+  return { weg, G, licht,
     // romp uit doorsneden: [z, halve breedte, onderkant, bovenkant]. e klein = hoekig, 1 = rond
     romp: (st, m = 20, e = .62) => G(S.strook(st.map(([z, w, a, b]) => Array.from({ length: m }, (_, j) => { const h = -j / m * TAU, c = Math.cos(h), s = Math.sin(h); return [Math.sign(c) * Math.abs(c) ** e * w, (a + b) / 2 + Math.sign(s) * Math.abs(s) ** e * (b - a) / 2, z]; })), true)),
-    buis: (pt, r0, r1 = r0, seg = 14, rond = 9) => { const c = new THREE.CatmullRomCurve3(pt.map((q) => new THREE.Vector3(...q))), g = G(new THREE.TubeGeometry(c, seg, 1, rond)), P = g.attributes.position, m = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { const t = Math.floor(i / (rond + 1)) / seg, r = lerp(r0, r1, t); c.getPointAt(Math.min(t, 1), m); P.setXYZ(i, m.x + (P.getX(i) - m.x) * r, m.y + (P.getY(i) - m.y) * r, m.z + (P.getZ(i) - m.z) * r); } return g; },
-    boog: (r, d, hoek, seg = 16) => G(new THREE.TorusGeometry(r, d, 7, seg, hoek)),
-    draai: (pr, seg = 22) => G(new THREE.LatheGeometry(pr.map((q) => new THREE.Vector2(...q)), seg).rotateZ(-Math.PI / 2)) };
+    buis: (pt, r0, r1 = r0, seg = 14, rond = 9) => { seg = n_(seg); rond = n_(rond); const c = new THREE.CatmullRomCurve3(pt.map((q) => new THREE.Vector3(...q))), g = G(new THREE.TubeGeometry(c, seg, 1, rond)), P = g.attributes.position, m = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { const t = Math.floor(i / (rond + 1)) / seg, r = lerp(r0, r1, t); c.getPointAt(Math.min(t, 1), m); P.setXYZ(i, m.x + (P.getX(i) - m.x) * r, m.y + (P.getY(i) - m.y) * r, m.z + (P.getZ(i) - m.z) * r); } return g; },
+    boog: (r, d, hoek, seg = 16) => G(new THREE.TorusGeometry(r, d, n_(7), n_(seg), hoek)),
+    draai: (pr, seg = 22) => G(new THREE.LatheGeometry(pr.map((q) => new THREE.Vector2(...q)), n_(seg)).rotateZ(-Math.PI / 2)) };
 }
 const IJZER = 0x5a5f78, CHROOM = 0xb4bace, DONKER = 0x23202e;
 
@@ -34,7 +35,7 @@ const IJZER = 0x5a5f78, CHROOM = 0xb4bace, DONKER = 0x23202e;
 function autowiel(S, T, { velg = 0xf2b84a, spaak = 0x7a2018, noppen = 0, streep = null }) {
   const w = S.bouwer(), band = T.draai([[.62, -.5], [.9, -.5], [.98, -.42], [1, -.2], [1, .2], [.98, .42], [.9, .5], [.62, .5]]), v = T.draai([[0, .36], [.16, .4], [.2, .3], [.55, .3], [.64, .48], [.66, .4], [.62, 0]], 18);
   w.leg('glad', band, 0x1d1a26); if (noppen) for (let i = 0; i < noppen; i++) { const h = i / noppen * TAU; for (const k of [-1, 1]) w.leg('glad', S.doos(.42, .1, .17, .03), 0x322d3e, [k * .27, Math.cos(h + k * .12) * 1.0, Math.sin(h + k * .12) * 1.0], 1, [h + k * .12, 0, 0]); }
-  else for (let i = 0; i < 14; i++) { const h = i / 14 * TAU; for (const k of [-1, 1]) w.leg('glad', S.vormen.kraal, 0x2c2838, [k * .24, Math.cos(h + k * .1) * .985, Math.sin(h + k * .1) * .985], [.2, .05, .09], [h, 0, 0]); }
+  else if (!T.licht) for (let i = 0; i < 14; i++) { const h = i / 14 * TAU; for (const k of [-1, 1]) w.leg('glad', S.vormen.kraal, 0x2c2838, [k * .24, Math.cos(h + k * .1) * .985, Math.sin(h + k * .1) * .985], [.2, .05, .09], [h, 0, 0]); }
   if (streep) for (const k of [-1, 1]) w.leg('glad', T.draai([[.8, 0], [.8, .03], [.86, .03], [.86, 0]], 26), streep, [k * .49, 0, 0], 1, [0, 0, 0]);
   for (const k of [0, Math.PI]) { w.leg('glad', v, velg, [0, 0, 0], 1, [0, k, 0]); for (let i = 0; i < 5; i++) { const h = i / 5 * TAU; w.leg('glad', S.vormen.kraal, spaak, [k ? -.31 : .31, Math.cos(h) * .38, Math.sin(h) * .38], [.05, .13, .09], [h, 0, 0]); } }
   return w.klaar().children[0];
@@ -163,6 +164,6 @@ function stoel(S, v, K, y, z, b = .62) { v.leg('glad', S.doos(b + .04, .46, .16,
 function wieltje(S, s, K, r = .19) { s.leg('glad', S.vormen.ring, K.houtDonker, [0, 0, 0], r); s.leg('goud', S.vormen.kraal, K.goud, [0, 0, 0], .05); for (const h of [0, 2.1, 4.2]) s.leg('goud', S.vormen.staaf, K.goud, [Math.sin(h) * .09, Math.cos(h) * .09, 0], [.014, .18, .014], [0, 0, -h]); }
 
 // geeft { vast: [mesh], stuur: [mesh], wiel: mesh }. Een mesh met naam 'lak' krijgt de kleur van de rijder
-export function bouwWagen(THREE, S, id) {
-  const T = gereedschap(THREE, S), v = S.bouwer(), s = S.bouwer(), wiel = VORM[id](S, T, S.K, v, v, s), uit = { vast: v.klaar().children, stuur: s.klaar().children, wiel }; T.weg.forEach((g) => g.dispose()); return uit;
+export function bouwWagen(THREE, S, id, licht = false) {
+  const T = gereedschap(THREE, S, licht), v = S.bouwer(), s = S.bouwer(), wiel = VORM[id](S, T, S.K, v, v, s), uit = { vast: v.klaar().children, stuur: s.klaar().children, wiel }; T.weg.forEach((g) => g.dispose()); return uit;
 }
