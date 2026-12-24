@@ -12,8 +12,10 @@ export const KLEUR = { rood: ['rode', 0xf0353c], geel: ['gele', 0xffc928], blauw
 /* ---------- vormen samenvoegen tot één mesh met kleuren per punt ---------- */
 export const klei = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58 });
 const glad = {};                                                              // gedeelde basisvormen
-const vorm = (n, f) => glad[n] || (glad[n] = f());
-const bolG = () => vorm('bol', () => new THREE.SphereGeometry(1, 24, 16)), kleinG = () => vorm('klein', () => new THREE.SphereGeometry(1, 14, 10)), mini = () => vorm('mini', () => new THREE.SphereGeometry(1, 8, 6));
+let GROF = false; const vorm = (n, f) => glad[n] || (glad[n] = f());
+// wat ver weg staat (de wei, bomen achter het veld) krijgt minder driehoekjes: grof(() => bouwen)
+export const grof = (f) => { GROF = true; try { return f(); } finally { GROF = false; } };
+const bolG = () => (GROF ? vorm('bolg', () => new THREE.SphereGeometry(1, 16, 11)) : vorm('bol', () => new THREE.SphereGeometry(1, 24, 16))), kleinG = () => (GROF ? vorm('kleing', () => new THREE.SphereGeometry(1, 9, 7)) : vorm('klein', () => new THREE.SphereGeometry(1, 14, 10))), mini = () => (GROF ? vorm('minig', () => new THREE.SphereGeometry(1, 6, 4)) : vorm('mini', () => new THREE.SphereGeometry(1, 8, 6)));
 const T = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), N3 = new THREE.Matrix3(), v = new V3(), kl = new THREE.Color();
 export function bouwer() {
   const pos = [], nor = [], col = [], idx = [];
@@ -27,18 +29,18 @@ export function bouwer() {
     },
     bol: (k, p, s, d, k2) => b.leg(Math.max(...[].concat(s)) < .21 ? kleinG() : bolG(), k, p, s, d, k2), bolletje: (k, p, s, d) => b.leg(Math.max(...[].concat(s)) < .07 ? mini() : kleinG(), k, p, s, d),
     cil: (k, p, r, h, d, r2 = r) => b.leg(vorm(`c${r}|${r2}|${h}`, () => new THREE.CylinderGeometry(r2, r, h, r > 1.2 ? 64 : r > .3 ? 36 : 16)), k, p, 1, d),
-    kegel: (k, p, r, h, d, s) => b.leg(vorm(`k${r}|${h}`, () => { const l = []; for (let i = 0; i <= 10; i++) { const t = i / 10; l.push(new THREE.Vector2(Math.max(.0001, r * Math.pow(1 - t, .85) * (t < .12 ? .82 + t * 1.5 : 1)), t * h)); } return new THREE.LatheGeometry([new THREE.Vector2(.0001, 0), ...l], 24); }), k, p, s, d),
-    pil: (k, p, r, l, d, s) => b.leg(vorm(`p${r}|${l}`, () => new THREE.CapsuleGeometry(r, l, 8, 18)), k, p, s, d),
-    ring: (k, p, r, dik, d, boog = TAU) => b.leg(vorm(`r${r}|${dik}|${boog}`, () => new THREE.TorusGeometry(r, dik, dik < .03 ? 6 : 10, dik < .03 ? 18 : 32, boog)), k, p, 1, d),
-    doos: (k, p, m, d, rond = .08) => b.leg(vorm('d' + m + rond, () => doosG(...m, rond)), k, p, 1, d),
-    lat: (k, p, l, s, d, k2) => b.leg(new THREE.LatheGeometry(new THREE.SplineCurve(l.map((q) => new THREE.Vector2(...q))).getPoints(l.length * 3).map((q) => q.setX(Math.max(.0005, q.x))), 32), k, p, s, d, k2),
-    buis: (k, l, dik, p, s, d) => b.leg(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((q) => new V3(...q))), 24, dik, 12), k, p, s, d),
+    kegel: (k, p, r, h, d, s) => b.leg(vorm(`k${r}|${h}${GROF}`, () => { const l = [], m = GROF ? 4 : 10; for (let i = 0; i <= m; i++) { const t = i / m; l.push(new THREE.Vector2(Math.max(.0001, r * Math.pow(1 - t, .85) * (t < .12 ? .82 + t * 1.5 : 1)), t * h)); } return new THREE.LatheGeometry([new THREE.Vector2(.0001, 0), ...l], r < .05 ? 5 : GROF ? 12 : 24); }), k, p, s, d),
+    pil: (k, p, r, l, d, s) => b.leg(vorm(`p${r}|${l}${GROF}`, () => (GROF ? new THREE.CapsuleGeometry(r, l, 3, 8) : new THREE.CapsuleGeometry(r, l, 8, 18))), k, p, s, d),
+    ring: (k, p, r, dik, d, boog = TAU) => b.leg(vorm(`r${r}|${dik}|${boog}${GROF}`, () => new THREE.TorusGeometry(r, dik, dik < .03 ? 6 : GROF ? 6 : 10, dik < .03 ? 18 : GROF ? 22 : 32, boog)), k, p, 1, d),
+    doos: (k, p, m, d, rond = .08) => b.leg(vorm('d' + m + rond + GROF, () => doosG(...m, rond)), k, p, 1, d),
+    lat: (k, p, l, s, d, k2) => b.leg(new THREE.LatheGeometry(new THREE.SplineCurve(l.map((q) => new THREE.Vector2(...q))).getPoints(l.length * (GROF ? 2 : 3)).map((q) => q.setX(Math.max(.0005, q.x))), GROF ? 18 : 32), k, p, s, d, k2),
+    buis: (k, l, dik, p, s, d) => b.leg(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((q) => new V3(...q))), GROF ? 14 : 24, dik, GROF ? 7 : 12), k, p, s, d),
     klaar(mat = klei) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
   };
   return b;
 }
 export function doosG(x, y, z, r = .08) {
-  r = Math.min(r, x / 2 - .001, y / 2 - .001, z / 2 - .001); const g = new THREE.ExtrudeGeometry(krimp(x / 2 - r, y / 2 - r, r), { depth: Math.max(.001, z - 2 * r), bevelSize: r * .98, bevelThickness: r, bevelSegments: 5, curveSegments: 6 });
+  r = Math.min(r, x / 2 - .001, y / 2 - .001, z / 2 - .001); const g = new THREE.ExtrudeGeometry(krimp(x / 2 - r, y / 2 - r, r), { depth: Math.max(.001, z - 2 * r), bevelSize: r * .98, bevelThickness: r, bevelSegments: GROF ? 2 : 5, curveSegments: GROF ? 2 : 6 });
   g.translate(0, 0, -Math.max(.001, z - 2 * r) / 2); return g;
 }
 function krimp(a, h, r) { const s = new THREE.Shape(), q = r * .02; s.absarc(a, h, q, 0, TAU / 4); s.absarc(-a, h, q, TAU / 4, TAU / 2); s.absarc(-a, -h, q, TAU / 2, TAU * .75); s.absarc(a, -h, q, TAU * .75, TAU); return s; }
@@ -55,7 +57,7 @@ export function vormShape(n) {
   if (n === 'hart') { s.moveTo(0, -.95); s.bezierCurveTo(-.35, -.62, -1.05, -.2, -1.02, .32); s.bezierCurveTo(-1, .95, -.2, 1.02, 0, .45); s.bezierCurveTo(.2, 1.02, 1, .95, 1.02, .32); s.bezierCurveTo(1.05, -.2, .35, -.62, 0, -.95); }
   return (vormEn[n] = s);
 }
-export const vormGeo = (n, diep = .3) => vorm('v' + n + diep, () => { const g = new THREE.ExtrudeGeometry(vormShape(n), { depth: diep, bevelSize: .06, bevelThickness: .08, bevelSegments: 5, curveSegments: 20, bevelOffset: -.06 }); g.translate(0, 0, -diep / 2); return g; });
+export const vormGeo = (n, diep = .3) => vorm('v' + n + diep + GROF, () => { const g = new THREE.ExtrudeGeometry(vormShape(n), { depth: diep, bevelSize: .06, bevelThickness: .08, bevelSegments: GROF ? 2 : 5, curveSegments: GROF ? 7 : 20, bevelOffset: -.06 }); g.translate(0, 0, -diep / 2); return g; });
 
 /* ---------- dieren: rond lijf, groot hoofd. Voeten op y = 0, kijken naar +z, ongeveer 1,5 hoog ---------- */
 export const DIEREN = { koe: ['de koe', 'Boe!'], schaap: ['het schaap', 'Bèèè!'], varken: ['het varken', 'Knor knor!'], kuiken: ['het kuiken', 'Piep piep!'], eend: ['de eend', 'Kwak kwak!'], hond: ['de hond', 'Woef woef!'], poes: ['de poes', 'Miauw!'], kikker: ['de kikker', 'Kwaak!'], beer: ['de beer', 'Brom!'], konijn: ['het konijn', 'Snuf snuf!'] };
@@ -118,10 +120,12 @@ export function maakVonken(scene, n = 180) {
 
 /* ---------- geluid: zacht en kort, nooit schel ---------- */
 export function maakGeluid() {
-  let c = null, uit = null, aan = true, zand;
-  const env = (t, d, h, a = .012) => { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(h, t + a); g.gain.setValueAtTime(h, t + Math.max(a, d * .45)); g.gain.exponentialRampToValueAtTime(.0001, t + d); return g; };
-  const toon = (f, d = .15, { s = 'sine', h = .12, na = 0, naar = f, filter, q = 1, tril = 0, trilF = 7 } = {}) => { if (!aan || !c) return; const t = c.currentTime + na, o = c.createOscillator(), g = env(t, d, h); o.type = s; const l = [].concat(f === naar ? [f] : [f], naar); l.forEach((x, i) => i ? o.frequency.exponentialRampToValueAtTime(x, t + d * i / (l.length - 1)) : o.frequency.setValueAtTime(x, t)); let k = o; if (filter) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q; const fl = [].concat(filter); fl.forEach((x, i) => i ? b.frequency.exponentialRampToValueAtTime(x, t + d * i / (fl.length - 1)) : b.frequency.setValueAtTime(x, t)); o.connect(b); k = b; } if (tril) { const w = c.createOscillator(), z = c.createGain(), a = c.createGain(); w.frequency.value = trilF; z.gain.value = tril; a.gain.value = 1 - tril; w.connect(z).connect(a.gain); k.connect(a); k = a; w.start(t); w.stop(t + d + .05); } k.connect(g).connect(uit); o.start(t); o.stop(t + d + .05); };
-  const ruis = (d, f, h, na = 0) => { if (!aan || !c) return; const t = c.currentTime + na; if (!zand) { zand = c.createBuffer(1, c.sampleRate, c.sampleRate); const q = zand.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; } const b = c.createBufferSource(), l = c.createBiquadFilter(); b.buffer = zand; l.type = 'lowpass'; l.frequency.value = f; b.connect(l).connect(env(t, d, h)).connect(uit); b.start(t); b.stop(t + d + .05); };
+  let c = null, uit = null, aan = true, zand, n = 0, tot = [];
+  // hooguit twintig tonen tegelijk: tien vingers op het glas mag geen gekraak geven
+  const vol = (d) => { const t = c.currentTime; tot = tot.filter((x) => x > t); if (tot.length > 20) return true; tot.push(t + d); return false; };
+  const env = (t, d, h, a = .012) => { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(h, t + a); if (a > .01) g.gain.setValueAtTime(h, t + Math.max(a, d * .45)); g.gain.exponentialRampToValueAtTime(.0001, t + d); return g; };
+  const toon = (f, d = .15, { s = 'sine', h = .12, na = 0, naar = f, filter, q = 1, tril = 0, trilF = 7, a } = {}) => { n++; if (!aan || !c || vol(na + d)) return; const t = c.currentTime + na, o = c.createOscillator(), g = env(t, d, h, a); o.type = s; const l = [].concat(f === naar ? [f] : [f], naar); l.forEach((x, i) => i ? o.frequency.exponentialRampToValueAtTime(x, t + d * i / (l.length - 1)) : o.frequency.setValueAtTime(x, t)); let k = o; if (filter) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q; const fl = [].concat(filter); fl.forEach((x, i) => i ? b.frequency.exponentialRampToValueAtTime(x, t + d * i / (fl.length - 1)) : b.frequency.setValueAtTime(x, t)); o.connect(b); k = b; } if (tril) { const w = c.createOscillator(), z = c.createGain(), y = c.createGain(); w.frequency.value = trilF; z.gain.value = tril; y.gain.value = 1 - tril; w.connect(z).connect(y.gain); k.connect(y); k = y; w.start(t); w.stop(t + d + .05); } k.connect(g).connect(uit); o.start(t); o.stop(t + d + .05); };
+  const ruis = (d, f, h, na = 0) => { n++; if (!aan || !c || vol(na + d)) return; const t = c.currentTime + na; if (!zand) { zand = c.createBuffer(1, c.sampleRate, c.sampleRate); const q = zand.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; } const b = c.createBufferSource(), l = c.createBiquadFilter(); b.buffer = zand; l.type = 'lowpass'; l.frequency.value = f; b.connect(l).connect(env(t, d, h)).connect(uit); b.start(t); b.stop(t + d + .05); };
   const LADDER = [523, 587, 659, 784, 880, 1047, 1175, 1319], bel = (f, na = 0, h = .1) => { toon(f, .5, { h, na }); toon(f * 2, .3, { h: h * .35, na }); };
   const STEM = {
     koe: () => toon(150, 1.1, { s: 'sawtooth', naar: [175, 120], filter: [300, 620, 420], q: 2, h: .5 }), schaap: () => toon(330, .9, { s: 'sawtooth', naar: [350, 300], filter: 1100, q: 2, tril: .45, trilF: 9, h: .4 }),
@@ -132,18 +136,23 @@ export function maakGeluid() {
   };
   return {
     wek() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; if (!c) { c = new (window.AudioContext || window.webkitAudioContext)(); uit = c.createDynamicsCompressor(); const m = c.createGain(); m.gain.value = .8; uit.connect(m).connect(c.destination); } if (c.state !== 'running') c.resume(); } catch (e) { c = null; } },
-    zet(x) { aan = x; }, dier: (n) => (STEM[n] || STEM.konijn)(), plop: (i = 0) => { toon(380 + 50 * (i % 6), .09, { naar: 1000, h: .16 }); bel(LADDER[i % 8], .04, .07); }, tik: () => toon(620, .08, { naar: 820, s: 'triangle', h: .1 }), hup: () => toon(320, .16, { naar: 640, s: 'triangle', h: .1 }),
-    goed: () => [523, 659, 784].forEach((f, i) => bel(f, i * .09)), feest: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bel(f, i * .13, .11)), mis: () => toon(300, .22, { naar: 240, s: 'triangle', h: .07 }), klik: () => { ruis(.06, 1500, .15); toon(500, .12, { naar: 700, s: 'triangle', h: .12 }); }, hap: () => [0, .16, .32].forEach((na) => ruis(.09, 1700, .13, na)), ritsel: () => [0, .08, .17].forEach((na) => ruis(.1, 3200, .05, na)), blaas: () => ruis(.8, 1100, .16), noot: (i) => bel(LADDER[klem(i, 0, 7)], 0, .12), wiegen: () => [784, 659, 523, 659, 587, 440, 523].forEach((f, i) => bel(f, i * .42, .06))
+    get teller() { return n; }, zet(x) { aan = x; }, dier: (n) => (STEM[n] || STEM.konijn)(), plop: (i = 0) => { toon(380 + 50 * (i % 6), .09, { naar: 1000, h: .16 }); bel(LADDER[i % 8], .04, .07); }, tik: () => toon(620, .08, { naar: 820, s: 'triangle', h: .1 }), hup: () => toon(320, .16, { naar: 640, s: 'triangle', h: .1 }),
+    goed: () => [523, 659, 784].forEach((f, i) => bel(f, i * .09)), feest: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bel(f, i * .13, .11)), mis: () => toon(300, .22, { naar: 240, s: 'triangle', h: .07 }), klik: () => { ruis(.06, 1500, .15); toon(500, .12, { naar: 700, s: 'triangle', h: .12 }); }, hap: () => [0, .16, .32].forEach((na) => ruis(.09, 1700, .13, na)), ritsel: () => [0, .08, .17].forEach((na) => ruis(.1, 3200, .05, na)), blaas: () => ruis(.8, 1100, .16), noot: (i) => bel(LADDER[klem(i, 0, 7)], 0, .12), blaasje: () => toon(300, .22, { naar: 720, h: .07 }), prik: () => toon(700 + 300 * Math.random(), .07, { naar: 1200, h: .05 }),
+    staaf: (i, na = 0) => { const f = [523.3, 587.3, 659.3, 698.5, 784, 880, 987.8, 1046.5][klem(i, 0, 7)]; toon(f, .75, { h: .16, na, a: .004 }); toon(f * 4, .12, { h: .035, na }); }, schrob: () => ruis(.12, 2200 + 900 * Math.random(), .05), douche: () => ruis(.3, 5200, .045), spet: () => { ruis(.16, 1800, .08); toon(500, .1, { naar: 900, h: .06 }); }, wiegen: () => [784, 659, 523, 659, 587, 440, 523].forEach((f, i) => bel(f, i * .42, .06))
   };
 }
 
 /* ---------- stem: de Nederlandse stem van het toestel zelf, zonder internet ---------- */
 export function maakStem() {
-  let aan = true, stem = null; const S = window.speechSynthesis;
+  let aan = true, stem = null, wacht = 0, laatst = 0, nu = null; const S = window.speechSynthesis;
   const zoek = () => { if (!S) return; const l = S.getVoices().filter((q) => /^nl[-_]?/i.test(q.lang)); stem = l.find((q) => /nl[-_]nl/i.test(q.lang) && /premium|enhanced|verbeterd|ellen|claire/i.test(q.name)) || l.find((q) => /nl[-_]nl/i.test(q.lang)) || l[0] || null; };
+  const spreek = (tekst, hard = 1) => { try { S.cancel(); const u = nu = new SpeechSynthesisUtterance(tekst); u.lang = 'nl-NL'; u.volume = hard; if (stem) u.voice = stem; u.rate = .92; u.pitch = 1.2; S.speak(u); } catch (e) { /* zonder stem speelt het ook */ } };
+  const stil = () => { clearTimeout(wacht); wacht = 0; if (S) S.cancel(); };
   zoek(); if (S && S.addEventListener) S.addEventListener('voiceschanged', zoek);
-  return { zet(x) { aan = x; if (!x && S) S.cancel(); }, stil() { if (S) S.cancel(); }, get kan() { return !!stem; }, laatste: '',
-    zeg(tekst, erna) { this.laatste = tekst; if (!aan || !S) return; if (!stem) zoek(); if (!stem && S.getVoices().length) return; try { if (!erna) S.cancel(); const u = new SpeechSynthesisUtterance(tekst); u.lang = 'nl-NL'; if (stem) u.voice = stem; u.rate = .92; u.pitch = 1.2; S.speak(u); } catch (e) { /* zonder stem speelt het ook */ } } };
+  // kan = er is echt een Nederlandse stem en hij staat aan. Zo niet, dan laten de spelletjes met een plaatje zien wat ze bedoelen
+  return { zet(x) { aan = x; if (!x) stil(); }, stil, get kan() { if (!stem) zoek(); return aan && !!stem; }, laatste: '', wek() { if (S && aan) spreek(' ', 0); },
+    // bij wild tikken niet elke zin afkappen: hooguit eens per halve seconde een nieuwe, en dan de laatste
+    zeg(tekst) { this.laatste = tekst; if (!aan || !S) return; if (!stem) zoek(); if (!stem && S.getVoices().length) return; clearTimeout(wacht); const t = performance.now(), over = laatst + 450 - t; if (over <= 0) { laatst = t; spreek(tekst); } else wacht = setTimeout(() => { laatst = performance.now(); spreek(tekst); }, over); } };
 }
 
 /* ---------- zeepbel, taart en opruimen ---------- */
@@ -158,6 +167,13 @@ export function bel(straal = .6, kleur = null) {
 export function taart(b, x, y, z, s) {
   b.cil(0xffe2b8, [x, y + .32 * s, z], 1 * s, .64 * s); b.cil(0xff9fc0, [x, y + .33 * s, z], 1.015 * s, .1 * s); b.lat(0xffffff, [x, y + .58 * s, z], [[.001, -.08], [1.0, -.08], [1.05, 0], [1.0, .1], [.86, .14], [.001, .14]], s); for (let i = 0; i < 14; i++) { const h = i / 14 * TAU; b.bol(0xffffff, [x + Math.cos(h) * s, y + (.5 - .1 * toeval(i)) * s, z + Math.sin(h) * s], [.1 * s, (.14 + .1 * toeval(i + 3)) * s, .1 * s]); }
   b.cil(0xffc4d8, [x, y + .94 * s, z], .7 * s, .5 * s); b.lat(0xffffff, [x, y + 1.15 * s, z], [[.001, -.06], [.7, -.06], [.74, 0], [.7, .07], [.6, .1], [.001, .1]], s); for (let i = 0; i < 10; i++) { const h = i / 10 * TAU + .2; b.bol(0xf0353c, [x + Math.cos(h) * .86 * s, y + .78 * s, z + Math.sin(h) * .86 * s], .085 * s); } for (let i = 0; i < 26; i++) { const h = toeval(i) * TAU; b.pil([0x2f86f0, 0xffc928, 0x3dbb5a, 0xf0353c][i % 4], [x + Math.cos(h) * .705 * s, y + (.78 + .28 * toeval(i + 7)) * s, z + Math.sin(h) * .705 * s], .018 * s, .06 * s, [toeval(i) * 3, h, 1]); }
+}
+// badkuip: rand op 1.28 * s, water op .95 * s, 1.7 * s breed naar elke kant
+export function kuip(b, x, y, z, s) {
+  for (const [a, c] of [[-1, -.45], [1, -.45], [-1, .45], [1, .45]]) b.bol(0xffc93c, [x + a * s, y + .12 * s, z + c * s], [.17 * s, .16 * s, .17 * s]);
+  b.lat(0xffffff, [x, y + .16 * s, z], [[.001, 0], [.72, 0], [.98, .2], [1.09, .6], [1.13, 1.0], [1.24, 1.06], [1.26, 1.13], [1.18, 1.18], [1.06, 1.12], [1.0, .8], [.98, .74]], [1.36 * s, s, .82 * s], [0, 0, 0], 0xf3d9e4);
+  b.leg(vorm('sop' + GROF, () => new THREE.CylinderGeometry(1, 1, .02, GROF ? 24 : 48)), 0x7fd0f7, [x, y + .95 * s, z], [1.39 * s, s, .84 * s]);
+  for (let i = 0; i < 30; i++) { const h = i / 30 * TAU, q = .82 + .1 * toeval(i); b.bol(0xffffff, [x + Math.cos(h) * 1.36 * q * s, y + (.98 + .05 * toeval(i + 4)) * s, z + Math.sin(h) * .82 * q * s], (.12 + .1 * toeval(i + 9)) * s, [0, 0, 0], 0xd9f0fb); }
 }
 export const isGedeeld = (o) => o === klei || o === witM || Object.values(glad).includes(o);
 
