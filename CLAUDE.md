@@ -11,6 +11,7 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 - `tv/index.html`: het tv-scherm, open op een laptop en op de tv gezet. `mee/index.html`: de telefoon als bediening. `stip/tv.js` = eiland, spelers en regie, `tv-lijn.js` = verbinding (de tv bepaalt wat elke telefoon toont), `tv-mee.js` = de schermen op de telefoon, `tv-quiz.js`, `tv-teken.js` en `tv-kart.js` = de spellen. Nieuw tv-spel = een regel in `SPELLEN` plus een bestand.
 - Drakenkart, de kartrace: `kart-regels.js` (banen, regels en computerrijders, zonder beeld), `kart-beeld.js` (karts, rijders, camera's), `kart-scherm.js` (tekst over het beeld, geluid, muziek), `kart-teken.js` (iconen), `plein-kart.js` (op de telefoon) en `tv-kart.js` (op tv, 1 tot 4 spelers met gedeeld scherm). De baan zelf komt uit `plein-race.js` (Drakenrace), dus wijzigingen daar raken beide. `tv-snel.js` = snelle stuurlijn van telefoon naar tv: rechtstreeks over wifi (WebRTC), anders rustig via Supabase (gratis: 100 berichten per seconde).
 - Edities: `EDITIES` in `personages.js` zegt wie de vier spelers zijn. Nu alleen draken.
+- `kinder/`: de kinderwereld, een losse pagina voor kinderen van 1 tot 6 (geen draken, geen casino, geen tekst nodig). Laadt met opzet geen `config.js` en geen `app.js`; eruit kan alleen via het slot (ingedrukt houden en een som). `kinder.js` = wei, wie speelt er, slot en lus, `kit.js` = vormen, dieren, fruit, geluid en stem, `spellen.js` = de acht spelletjes, elk met een versie voor klein en groot. Gebruikt `stip/stip3d.js`. Namen van kinderen alleen op het toestel (localStorage `stip:kinder`), nooit in git. Testen: `kinder/?toets` geeft `window.toets`.
 - `widget.js`: Scriptable-widget voor het iPhone-beginscherm.
 - `winkel/`: winkelscherm (`index.html`) en beheerpagina (`beheer.html`) voor de tv in de winkel.
 - `supabase/functions/mijn/index.ts`: Edge Function (agenda, Thuis/Home Assistant, Siri, widget, meldingen, cron).
@@ -18,7 +19,7 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 
 ## Regels
 - Deze repo is **openbaar**: geen privé- of huisgegevens, prijzen, tokens of sleutels in git. Gegevens staan in Supabase (`mijn_items`).
-- Bij elke wijziging aan de app: `?v=` in index.html, samen/index.html, tv/index.html en mee/index.html en de cache-naam in sw.js ophogen, en "Versie" in app.js.
+- Bij elke wijziging aan de app: `?v=` in index.html, samen/index.html, tv/index.html, mee/index.html en kinder/index.html en de cache-naam in sw.js ophogen, en "Versie" in app.js.
 - Pushen naar `main` = live via GitHub Pages.
 - De Edge Function wordt gedeployd via het Supabase-dashboard (codevenster → Deploy updates), "Verify JWT" uit.
 - Home Assistant staat sinds 23-12-2026 tijdelijk uit, tot het eigen huis in Wezep. De code blijft staan. Weer aan: `thuisAan: true` in config.js én Supabase-secret `THUIS_AAN` op 1. Ochtend-, week- en sportmelding lopen nog wel via Home Assistant.
