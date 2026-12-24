@@ -1,7 +1,7 @@
 // Drakenkart op de tv: 1 tot 4 spelers, ieder een eigen stuk van het scherm, de telefoon is het stuur. Computerspelers vullen aan tot acht karts.
 // Regels, beeld en scherm zijn dezelfde als op de telefoon (kart-regels.js, kart-beeld.js, kart-scherm.js). Sturen gaat via tv-snel.js.
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
-const [{ BANEN, KLASSEN, PUNTEN, RONDEN, maakKartRace }, { maakKartBeeld }, { STIJL, tijdLang, maakHud, maakKaart, geluidBij, maakMotor }, { snelTv }, { esc }] = await Promise.all(['./kart-regels.js', './kart-beeld.js', './kart-scherm.js', './tv-snel.js', './tv.js'].map(haal));
+const [{ BANEN, KLASSEN, PUNTEN, RONDEN, maakKartRace }, { maakKartBeeld }, { STIJL, tijdLang, maakHud, maakKaart, geluidBij, maakMotor }, { snelTv }, { esc }, { WAGENS, WAGENLIJST }] = await Promise.all(['./kart-regels.js', './kart-beeld.js', './kart-scherm.js', './tv-snel.js', './tv.js', './kart-wagens.js'].map(haal));
 const HULP = .62, kleurVan = (k) => typeof k === 'string' ? k : '#' + k.toString(16).padStart(6, '0'), wachtEven = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // de stukken van het scherm: [links, onder, breedte, hoogte] als deel van het geheel
 const VAKKEN = [[], [[0, 0, 1, 1]], [[0, 0, .5, 1], [.5, 0, .5, 1]], [[0, .5, .5, .5], [.5, .5, .5, .5], [0, 0, .5, .5]], [[0, .5, .5, .5], [.5, .5, .5, .5], [0, 0, .5, .5], [.5, 0, .5, .5]]], LETTER = [0, 2.9, 2.5, 2, 2];
@@ -22,6 +22,15 @@ export function kart(t) {
     t.allen((sp) => sp === b ? { s: 'menu', kop, spellen: l } : { s: 'wacht', kop: 'Zo racen!', tekst: `${b.naam} kiest de baan en de snelheid. Houd je telefoon straks als een stuur vast, dwars of rechtop.` });
   }
 
+  // iedereen kiest op de eigen telefoon een auto of motor. Is iedereen klaar, dan begint de race; na een halve minuut ook
+  const wagens = new Map(), klaarMet = new Set(); let kiesT = 0;
+  function garage() {
+    if (!t.spelers().length) return kies(); fase = 'wagen'; kiesT = 30; klaarMet.clear(); garageStand(); t.allen(garageTel);
+  }
+  const garageTel = (sp) => klaarMet.has(sp) ? { s: 'wacht', kop: WAGENS[wagens.get(sp)].naam, tekst: 'Goede keuze! Zodra iedereen klaar is, begint de race.' } : { s: 'menu', kop: 'Kies je voertuig', spellen: WAGENLIJST.map((id) => ({ id, naam: WAGENS[id].naam, wat: WAGENS[id].wat, kan: true })) };
+  const garageStand = () => kaartje('Kies je voertuig', t.spelers().filter((sp) => sp.aan).map((sp) => `<b>${esc(sp.naam)}</b>: ${klaarMet.has(sp) ? WAGENS[wagens.get(sp)].naam : 'kiest nog'}`).join('<br>'));
+  function garageKlaar() { if (fase === 'wagen' && t.spelers().every((sp) => klaarMet.has(sp) || !sp.aan)) start(); }
+
   /* ---------- een race ---------- */
   function leeg() { huds.forEach((h) => h.weg()); huds = []; laag.querySelectorAll('.tv-rvak,.tv-rkaart,.tv-rlijst').forEach((e) => e.remove()); kaart = lijst = null; if (kb) kb.leeg(); rij.forEach((r) => P.terug(r.f)); rij = []; race = null; }
   async function start() {
@@ -29,7 +38,7 @@ export function kart(t) {
     // wie net binnen is, is misschien nog bolletje: even wachten tot de draak er is
     const spelers = t.spelers(); for (let i = 0; i < 60 && spelers.some((sp) => !P.klaar(sp)); i++) { await wachtEven(100); if (dood || mijn !== tel) return; } await wachtEven(P.lus ? 1900 : 0); if (dood || mijn !== tel) return;
     rij = spelers.map((sp) => ({ sp, f: P.leen(sp) })).filter((r) => r.f); if (!rij.length) return kies(); const n = rij.length, kleuren = rij.map((r) => P.kleur(r.sp.nr));
-    race = maakKartRace(kb.baan, { mensen: n, klasse: keus.klasse, hulp: HULP, meld }); kb.zetRace(race, rij.map((r) => r.f.fig), kleuren.map((k) => new THREE.Color(k).getHex())); for (const q of race.renners) { const b = kb.baan.bij(q.s, {}); q.y = b.y - q.d * b.kant; }
+    race = maakKartRace(kb.baan, { mensen: n, wagens: rij.map((r) => wagens.get(r.sp)), klasse: keus.klasse, hulp: HULP, meld }); kb.zetRace(race, rij.map((r) => r.f.fig), kleuren.map((k) => new THREE.Color(k).getHex())); for (const q of race.renners) { const b = kb.baan.bij(q.s, {}); q.y = b.y - q.d * b.kant; }
     geluidje = geluidBij(t.geluid, (q) => q.mens && !q.robot && n < 3 || q.mens && !q.nr, (q) => race.spelers.some((p) => Math.abs(p.s - q.s) < 28)); t.vlak('');
     rij.forEach((r, i) => { const [x, y, b, h] = VAKKEN[n][i], v = document.createElement('div'); v.className = 'tv-rvak'; v.style.cssText = `left:${x * 100}%;bottom:${y * 100}%;width:${b * 100}%;height:${h * 100}%;--k:${kleuren[i]}`; v.classList.toggle('rechts', x > 0); v.innerHTML = n > 1 ? '<span class="tv-rnaam"></span>' : ''; if (n > 1) v.firstChild.textContent = r.sp.naam; laag.append(v); const hud = maakHud({ el: v, race, nr: i, naam }); hud.el.style.fontSize = LETTER[n] + 'vh'; if (n === 4 && i > 1) hud.el.style.setProperty(i === 2 ? '--kr' : '--kl', '9vh'); huds.push(hud); if (!r.sp.aan) race.laatRijden(i, true); });
     const kr = document.createElement('div'); kr.className = `tv-rkaart n${n}`; kr.innerHTML = '<svg class="ka-krt"></svg>'; laag.append(kr); kaart = maakKaart(kr.firstChild, kb.baan, race, kleuren);
@@ -43,7 +52,7 @@ export function kart(t) {
     const af = laatste(), kop = af ? `${esc(naam(l[0]))} wint${keus.beker ? ' de beker' : ''}!` : `Stand na race ${nr + 1}`; t.vlak(`<div class="tv-kaart tv-reind"><h1>${kop}</h1><ol>${l.map(regel).join('')}</ol></div>`, 'reind'); t.geluid.record(); huds.forEach((h) => { h.el.style.opacity = 0; }); laag.querySelectorAll('.tv-rkaart,.tv-rlijst,.tv-rnaam').forEach((e) => e.remove()); kaart = lijst = null; plekNu = new Map(l.filter((q) => q.mens).map((q) => [rij[q.nr].sp, l.indexOf(q) + 1])); standTel();
   }
   let plekNu = new Map();
-  function standTel() { const b = baas(), af = laatste(); t.allen((sp) => ({ s: 'uitslag', kop: !plekNu.has(sp) ? 'Zo doe je mee' : plekNu.get(sp) === 1 ? 'Gewonnen!' : `Je bent ${plekNu.get(sp)}e`, tekst: keus.beker && stand.has(sp) ? `${stand.get(sp)} punten` : '', knoppen: sp === b ? (af ? [['nog', 'Nog een keer'], ['anders', 'Andere baan'], ['lobby', 'Ander spel']] : [['verder', 'Volgende race']]) : [], onder: sp === b ? '' : `${b ? b.naam : 'De ander'} kiest wat jullie nu doen.` })); }
+  function standTel() { const b = baas(), af = laatste(); t.allen((sp) => ({ s: 'uitslag', kop: !plekNu.has(sp) ? 'Zo doe je mee' : plekNu.get(sp) === 1 ? 'Gewonnen!' : `Je bent ${plekNu.get(sp)}e`, tekst: keus.beker && stand.has(sp) ? `${stand.get(sp)} punten` : '', knoppen: sp === b ? (af ? [['nog', 'Nog een keer'], ['wagen', 'Ander voertuig'], ['anders', 'Andere baan'], ['lobby', 'Ander spel']] : [['verder', 'Volgende race']]) : [], onder: sp === b ? '' : `${b ? b.naam : 'De ander'} kiest wat jullie nu doen.` })); }
 
   /* ---------- wat de telefoon laat zien tijdens het rijden ---------- */
   const laatstD = new Map(); function naarTelefoon() {
@@ -55,7 +64,7 @@ export function kart(t) {
   return {
     get midden() { return kb ? om : null; }, snel, get race() { return race; }, wek: () => motor.wek(), rtc: (sp, i) => snel.rtc(sp, i), kies: (o) => Object.assign(keus, o), begin: () => start(),
     stap(dt) {
-      if (!kb) return; if (race) {
+      if (!kb) return; if (fase === 'wagen' && (kiesT -= dt) < 0) start(); if (race) {
         const nu = performance.now(), inv = rij.map((r) => { const i = invoer.get(r.sp); if (!i) return leegIn(); const u = { stuur: nu - i.t > 1500 && P.lus ? 0 : i.stuur, drift: i.drift, truc: i.truc, ding: i.ding }; i.truc = i.ding = false; return u; }); race.stap(dt, inv);
         huds.forEach((h) => h.stap(dt)); if (kaart) kaart(dt); if (lijst && (klaarT -= dt) < 0) { klaarT = .25; lijst.innerHTML = race.plaatsen().map((q, i) => `<li class="${q.mens ? 'mens' : ''}" style="--k:${q.mens ? P.kleur(rij[q.nr].sp.nr) : kleurVan(q.wie.lak)}"><em>${i + 1}</em><i></i>${esc(naam(q))}</li>`).join(''); }
         if (fase === 'race') { naarTelefoon(); const k = race.spelers.filter((q) => q.klaar).length; if (k) { eind += dt; if (k === race.spelers.length && eind > 1e3 || k === race.spelers.length && race.klok - Math.max(...race.spelers.map((q) => q.klaar)) > 3.5 || eind > 30) uitslag(); } }
@@ -69,12 +78,13 @@ export function kart(t) {
       const n = race.spelers.length; P.schaduw(n < 3); P.wereld.teken(0, VAKKEN[n].map(([x, y, b, h], i) => { const c = cams[i], a = W * b / (H * h); let f = kb.volg(i, dt, c, a > 1.2); if (a <= 1.2) f -= 7; zet(c, f, a); return { cam: c, x, y, b, h, voor() { kb.voor(i, a); if (n < 3) P.wereld.zonOp(plekken[i]); } }; })); return true;
     },
     doe(sp, d) {
+      if (fase === 'wagen' && WAGENS[d.id] && !klaarMet.has(sp)) { wagens.set(sp, d.id); klaarMet.add(sp); garageStand(); t.zet(sp, garageTel(sp)); return garageKlaar(); }
       if (sp !== baas() || !d.id) return; if (fase === 'baan') { if (d.id === 'beker') keus.beker = true; else if (/^b[0-2]$/.test(d.id)) { keus.beker = false; keus.baan = +d.id[1]; kb.laadBaan(keus.baan); } else return; nr = 0; return kies('klasse'); }
-      if (fase === 'klasse' && /^k[0-2]$/.test(d.id)) { keus.klasse = +d.id[1]; return start(); } if (fase !== 'stand') return; if (d.id === 'verder' && !laatste()) { nr++; start(); } if (d.id === 'nog') { nr = 0; start(); } if (d.id === 'anders') { leeg(); kies(); } if (d.id === 'lobby') t.lobby();
+      if (fase === 'klasse' && /^k[0-2]$/.test(d.id)) { keus.klasse = +d.id[1]; return garage(); } if (fase !== 'stand') return; if (d.id === 'verder' && !laatste()) { nr++; start(); } if (d.id === 'nog') { nr = 0; start(); } if (d.id === 'wagen') { nr = 0; leeg(); garage(); } if (d.id === 'anders') { leeg(); kies(); } if (d.id === 'lobby') t.lobby();
     },
-    wissel(sp, er) {
+    wagens, wissel(sp, er) {
       const i = rij.findIndex((r) => r.sp === sp); if (race && i >= 0 && fase === 'race' && !race.renners[i].klaar) race.laatRijden(i, !er); if (!er) invoer.delete(sp);
-      if (fase === 'baan' || fase === 'klasse') return kies(fase); if (fase === 'stand') return standTel(); if (er && (i >= 0 || fase === 'zet')) t.zet(sp, { s: 'stuur', kop: BANEN[baanNr()].naam }); else if (er) t.zet(sp, { s: 'wacht', kop: 'Je doet mee!', tekst: 'De race is al bezig. De volgende rijd je mee.' });
+      if (fase === 'baan' || fase === 'klasse') return kies(fase); if (fase === 'wagen') { if (er) t.zet(sp, garageTel(sp)); garageStand(); return t.spelers().some((q) => q.aan) ? garageKlaar() : undefined; } if (fase === 'stand') return standTel(); if (er && (i >= 0 || fase === 'zet')) t.zet(sp, { s: 'stuur', kop: BANEN[baanNr()].naam }); else if (er) t.zet(sp, { s: 'wacht', kop: 'Je doet mee!', tekst: 'De race is al bezig. De volgende rijd je mee.' });
     },
     staat: () => ({ fase, keus: { ...keus }, nr, klok: race && race.klok, soort: t.spelers().map((sp) => snel.soort(sp)), rij: race && race.spelers.map((q) => ({ s: q.s | 0, plaats: q.plaats, klaar: q.klaar, stuur: q.stuur, robot: q.robot, ding: q.ding, v: q.v | 0 })) }),
     sluit() { if (dood) return; dood = true; leeg(); motor.dicht(); snel.sluit(); if (kb) kb.opruimen(); laag.remove(); P.el.classList.remove('racet'); P.schaduw(true); }

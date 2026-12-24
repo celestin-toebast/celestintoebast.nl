@@ -9,7 +9,7 @@ await new Promise((ok) => { const l = document.createElement('link'); l.rel = 's
 export const SPELLEN = [
   { id: 'quiz', naam: 'Drakenquiz', wat: 'Twaalf vragen, iedereen antwoordt tegelijk', min: 1, laad: async () => (await haal('./tv-quiz.js')).quiz },
   { id: 'teken', naam: 'Teken en raad', wat: 'Eén tekent op de telefoon, de rest raadt', min: 2, laad: async () => (await haal('./tv-teken.js')).teken },
-  { id: 'kart', naam: 'Drakenkart', wat: 'Racen in karts, je telefoon is het stuur', min: 1, laad: async () => (await haal('./tv-kart.js')).kart }
+  { id: 'kart', naam: 'Drakenkart', wat: 'Racen met auto’s en motoren, je telefoon is het stuur', min: 1, laad: async () => (await haal('./tv-kart.js')).kart }
 ];
 const EDITIE = EDITIES.draken, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), na = (k, dt) => 1 - Math.exp(-dt * k), Z = 6.4;
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
