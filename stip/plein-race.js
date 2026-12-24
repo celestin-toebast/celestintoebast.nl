@@ -1,6 +1,7 @@
 // Drakenrace: drie rondes over een zwevende baan tegen vijf andere draken. Je draak gaat vanzelf vooruit; sturen met de stick,
 // Drift vasthouden in de bocht laadt een turbo, en uit kisten komen voorwerpen. Drie banen, vier bekers met steeds sterkere draken.
 // Opbouw: BANEN + maakBaan = de lijn, maakRace = alle regels zonder beeld (ook los te testen), drakenrace = beeld, geluid en bediening.
+// maakBaan, bouwBaan en draakVormen worden ook gebruikt door Drakenkart (kart-regels.js en kart-beeld.js).
 // Iedereen rijdt in baanmaten: s = meters langs de baan, d = meters naar rechts van het midden, h = hoeveel hij naar rechts kijkt.
 const { RACEPLEK } = await import(new URL('./plein-wereld.js' + new URL(import.meta.url).search, import.meta.url));
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, na = (k, dt) => 1 - Math.exp(-dt * k), hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), zacht = (a, b, x) => { const k = klem((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -169,7 +170,7 @@ function boetseer(delen, lo, hi, cel, k = .07, schilder = null) {
 }
 
 /* ---------- een lichte draak: vijf vormen, voor alle tegenstanders samen vijf tekenopdrachten ---------- */
-let DRAAKVORM = null; function draakVormen(THREE) {
+let DRAAKVORM = null; export function draakVormen(THREE) {
   if (DRAAKVORM) return DRAAKVORM; const huid = [0, 1, 0, 0], buik = [0, 0, 1, 0], broek = [0, 0, 0, 1], vast = [1, 0, 0, 0], o = new THREE.Object3D(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
   const hoop = () => { const h = { p: [], n: [], c: [], w: [], s: [], k: [] }; h.kneed = (b) => { for (const i of b.id) { h.p.push(b.P[i * 3], b.P[i * 3 + 1], b.P[i * 3 + 2]); h.n.push(b.N[i * 3], b.N[i * 3 + 1], b.N[i * 3 + 2]); h.c.push(1, 1, 1); h.w.push(b.V[i * 4], b.V[i * 4 + 1], b.V[i * 4 + 2], b.V[i * 4 + 3]); h.s.push(-1); h.k.push(0); } return h; };
     h.zet = (g, kleur, w, p, s = 1, r = [0, 0, 0], soort = -1, kant = 0) => { o.position.set(...p); o.scale.set(...[].concat(s, s, s).slice(0, 3)); o.rotation.set(...r); o.updateMatrix(); nm.getNormalMatrix(o.matrix); const I = g.index, A = g.attributes.position, B = g.attributes.normal, c = new THREE.Color(kleur[0]).multiplyScalar(kleur[1] || 1); for (let i = 0; i < (I ? I.count : A.count); i++) { const j = I ? I.getX(i) : i; v.fromBufferAttribute(A, j).applyMatrix4(o.matrix); h.p.push(v.x, v.y, v.z); v.fromBufferAttribute(B, j).applyMatrix3(nm).normalize(); h.n.push(v.x, v.y, v.z); h.c.push(c.r, c.g, c.b); h.w.push(...w); h.s.push(soort); h.k.push(kant); } return h; };
@@ -224,8 +225,8 @@ function maakTroep(THREE, S) {
 /* ---------- de baan in beeld: weg, bruggen, grotten, poorten, watervallen en eilandjes ---------- */
 const RUIS = 'float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5); } float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }\n';
 const MIST = 'uniform vec3 mK; uniform vec2 mA; varying float vD;\n', MISTV = 'vD = -(modelViewMatrix * vec4(position, 1.)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);';
-function bouwBaan(THREE, S, baan, scene, uT) {
-  const K = S.K, groep = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; }, { N, x, y, z, hoek, w, soort, kant, stap, W, spec } = baan, vuur = spec === BANEN[1], hoog = spec === BANEN[2], V3 = THREE.Vector3, tmp = {};
+export function bouwBaan(THREE, S, baan, scene, uT) {
+  const K = S.K, groep = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; }, { N, x, y, z, hoek, w, soort, kant, stap, W, spec } = baan, vuur = spec === BANEN[1] || spec.sfeer === 'vuur', hoog = spec === BANEN[2] || spec.sfeer === 'sneeuw', V3 = THREE.Vector3, tmp = {};
   const mist = { mK: { value: scene.fog ? scene.fog.color : new THREE.Color(0x24305a) }, mA: { value: new THREE.Vector2(scene.fog && scene.fog.near || 60, scene.fog && scene.fog.far || 240) } };
   const plek = (i, d, h = 0) => { i = W(i); return [x[i] - Math.cos(hoek[i]) * d, y[i] - d * kant[i] + h, z[i] + Math.sin(hoek[i]) * d]; };
   const rand = new Float32Array(N); for (let i = 0; i < N; i++) rand[i] = soort[i] === 'o' ? .015 : .26; { const r = rand.slice(); for (let i = 0; i < N; i++) { let t = 0; for (let k = -2; k <= 2; k++) t += r[W(i + k)]; rand[i] = t / 5; } }

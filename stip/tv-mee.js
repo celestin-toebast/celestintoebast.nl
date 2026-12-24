@@ -3,12 +3,23 @@ const V = new URL(import.meta.url).search, { maakMee } = await import(new URL('.
 const maak = (soort, klas, tekst) => { const e = document.createElement(soort); if (klas) e.className = klas; if (tekst !== undefined) e.textContent = tekst; if (soort === 'button') e.type = 'button'; return e; };
 const klem = (x, a, b) => Math.min(b, Math.max(a, x));
 
+// de tekens van de voorwerpen in Drakenkart, pas geladen als je gaat racen
+let kartTeken = null, Snel = null; const kartLaden = async () => { if (!Snel) [Snel, kartTeken] = await Promise.all([import(new URL('./tv-snel.js' + V, import.meta.url)), import(new URL('./kart-teken.js' + V, import.meta.url))]); };
+
 export function start({ ouder = document.body, code, naam }) {
   const el = maak('main', 'mee'), melding = maak('p', 'mee-lijn', 'Verbinding zoeken…'), vlak = maak('section', 'mee-vlak'), eigen = maak('header', 'mee-ik', naam); melding.setAttribute('role', 'status'); el.append(eigen, melding, vlak); ouder.append(el); let stop = null, slot = null;
   const kop = (h, t) => { const l = [maak('h1', '', h)]; if (t) l.push(maak('p', '', t)); return l; }, knop = (t, klas, doe) => { const b = maak('button', klas, t); b.onclick = doe; return b; };
   const kies = (b, d) => { vlak.querySelectorAll('button').forEach((x) => { x.disabled = true; }); b.classList.add('mijn'); mee.doe(d); };
   // het scherm mag niet uitgaan terwijl je naar de tv kijkt
   const wakker = async () => { try { if (navigator.wakeLock && document.visibilityState === 'visible' && (!slot || slot.released)) slot = await navigator.wakeLock.request('screen'); } catch (e) { /* mag niet altijd */ } }; wakker(); document.addEventListener('visibilitychange', wakker); el.addEventListener('pointerdown', wakker);
+
+  /* ---------- de telefoon als stuur (Drakenkart). Links je duim opzij schuiven of de telefoon kantelen, rechts de knoppen ---------- */
+  let snel = null, stuurNu = null, uitTv = null, kantel = false; const st = { x: 0, drift: 0, truc: 0, ding: 0 };
+  async function snelAan() { try { await kartLaden(); if (!snel) snel = Snel.snelMee({ code, id: mee.id, sein: mee.sein, haal: () => stuurNu && [Math.round(stuurNu() * 100), st.drift, st.truc, st.ding], binnen: (d) => { if (uitTv) uitTv(d); }, soort: (s) => { el.dataset.lijn = s; } }); else snel.weer(); } catch (e) { console.warn(e); } }
+  // hoe ver je de telefoon als een stuur draait, van -1 tot 1. Werkt rechtop en dwars
+  let hoek = 0; const opKantel = (e) => { if (e.beta === null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b), h = ((screen.orientation ? screen.orientation.angle : window.orientation) || 0) * Math.PI / 180; hoek = -(ux * Math.cos(h) - uy * Math.sin(h)); };
+  async function zetKantel(aan) { if (aan) { try { const D = window.DeviceOrientationEvent; if (!D) return false; if (D.requestPermission && await D.requestPermission() !== 'granted') return false; } catch (e) { return false; } addEventListener('deviceorientation', opKantel); } else removeEventListener('deviceorientation', opKantel); kantel = aan; hoek = 0; return true; }
+  const krom = (x) => { const a = Math.abs(x); return a < .06 ? 0 : Math.sign(x) * Math.min(1, ((a - .06) / .94) ** 1.25); };
 
   const STANDEN = {
     wacht: (d) => kop(d.kop, d.tekst),
@@ -35,10 +46,21 @@ export function start({ ouder = document.body, code, naam }) {
       d.kleuren.forEach((q, i) => { const b = knop('', '', () => { k = i; [...kl.children].forEach((x, j) => x.setAttribute('aria-pressed', j === i)); }); b.style.background = q; b.setAttribute('aria-pressed', i === 0); b.setAttribute('aria-label', 'Kleur ' + (i + 1)); kl.append(b); });
       const rij = maak('div', 'mee-rij'); rij.append(knop('Stap terug', 'mee-nee', () => { if (nu || !halen.length) return; halen.pop(); alles(); mee.doe({ t: 'terug' }); }), knop('Alles wissen', 'mee-nee', () => { if (nu) return; halen = []; alles(); mee.doe({ t: 'wis' }); })); alles(); return [maak('h1', 'klein', 'Teken: ' + d.woord), hou, kl, rij];
     },
+    stuur(d) {
+      const bov = maak('div', 'st-boven'), plek = maak('b', 'st-plek', ''), kn = knop('Kantelen: uit', 'st-kantel', async () => { const wil = !kantel, ok = await zetKantel(wil); kn.textContent = ok ? `Kantelen: ${kantel ? 'aan' : 'uit'}` : 'Kantelen mag niet'; pad.classList.toggle('kantelt', kantel); }), pad = maak('div', 'st-pad'), baan = maak('div', 'st-baan'), knob = maak('i'), rechts = maak('div', 'st-rechts'), ding = maak('button', 'st-ding leeg'), drift = maak('button', 'st-drift', 'Gas'), uitleg = maak('span', 'st-uitleg', 'Schuif je duim om te sturen'); let id = null, x0 = 0, x = 0, was = '', raf = 0;
+      if (kantel) { kn.textContent = 'Kantelen: aan'; pad.classList.add('kantelt'); } bov.append(plek, kn); baan.append(knob); pad.append(baan, uitleg); rechts.append(ding, drift); ding.setAttribute('aria-label', 'Nog geen voorwerp'); Object.assign(st, { x: 0, drift: 0 }); const BEREIK = 74;
+      pad.onpointerdown = (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (f) { /* al los */ } x0 = e.clientX; x = 0; pad.classList.add('in'); }; pad.onpointermove = (e) => { if (e.pointerId !== id) return; x = (e.clientX - x0) / BEREIK; if (Math.abs(x) > 1) { x0 = e.clientX - Math.sign(x) * BEREIK; x = Math.sign(x); } }; pad.onpointerup = pad.onpointercancel = (e) => { if (e.pointerId === id) { id = null; x = 0; pad.classList.remove('in'); } };
+      let did = null; drift.onpointerdown = (e) => { e.preventDefault(); did = e.pointerId; try { drift.setPointerCapture(did); } catch (f) { /* al los */ } st.drift = 1; st.truc++; drift.classList.add('in'); }; drift.onpointerup = drift.onpointercancel = (e) => { if (e.pointerId === did) { did = null; st.drift = 0; drift.classList.remove('in'); } }; ding.onpointerdown = (e) => { e.preventDefault(); st.ding++; ding.classList.add('in'); setTimeout(() => ding.classList.remove('in'), 120); };
+      // op een computer testen: pijltjes, spatie en enter
+      const toets = new Set(), kd = (e) => { if (e.repeat) return; if (e.key === ' ') { e.preventDefault(); st.drift = 1; st.truc++; } else if (e.key === 'Enter') st.ding++; else toets.add(e.key); }, ku = (e) => { if (e.key === ' ') st.drift = 0; toets.delete(e.key); }, los = () => { id = did = null; x = 0; st.drift = 0; toets.clear(); }; addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', los); document.addEventListener('visibilitychange', los);
+      stuurNu = () => toets.has('ArrowLeft') ? -1 : toets.has('ArrowRight') ? 1 : kantel && id === null ? krom(klem(hoek * 1.9, -1, 1)) : krom(x); const beeld = () => { raf = requestAnimationFrame(beeld); knob.style.transform = `translateX(${(stuurNu() * 100).toFixed(1)}%)`; }; beeld();
+      uitTv = (q) => { if (q.v && navigator.vibrate) navigator.vibrate(q.v > 1 ? 160 : 35); plek.textContent = q.p ? `${q.p}e` : ''; const t = q.e ? 'Klaar!' : q.g ? 'Gas' : q.s ? 'Salto!' : 'Drift'; if (drift.textContent !== t) drift.textContent = t; drift.className = `st-drift t${q.t || 0}${q.s ? ' salto' : ''}${did !== null ? ' in' : ''}`; if (q.d !== was && kartTeken) { was = q.d; ding.className = 'st-ding' + (was ? '' : ' leeg'); ding.innerHTML = kartTeken.TEK[was] ? kartTeken.icoon(was) : ''; ding.setAttribute('aria-label', was ? kartTeken.NAMEN[was] : 'Nog geen voorwerp'); } };
+      stop = () => { cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', los); document.removeEventListener('visibilitychange', los); stuurNu = uitTv = null; st.drift = 0; }; snelAan(); return [bov, pad, rechts];
+    },
     uitslag: (d) => { const l = kop(d.kop, d.tekst); (d.knoppen || []).forEach(([id, t], i) => { const b = knop(t, i ? 'mee-nee' : 'mee-ja', () => kies(b, { id })); l.push(b); }); if (d.onder) l.push(maak('p', 'mee-onder', d.onder)); return l; }
   };
   function stand(d) { if (stop) { stop(); stop = null; } const f = STANDEN[d.s] || STANDEN.wacht; el.style.setProperty('--k', d.kleur || '#aab6ff'); el.className = `mee s-${STANDEN[d.s] ? d.s : 'wacht'} ${d.sfeer === 'goed' || d.sfeer === 'fout' ? d.sfeer : ''}`; vlak.replaceChildren(...f(d)); const i = vlak.querySelector('.mee-raad input'); if (i) i.focus(); }
-  const mee = maakMee(code, naam, { stand, lijn(w) { melding.hidden = w === 'open'; melding.textContent = w === 'vol' ? 'Er doen al vier spelers mee.' : w === 'tvweg' ? 'De tv is weg. Staat het tv-scherm nog open?' : 'Verbinding zoeken…'; } });
+  const mee = maakMee(code, naam, { stand, rtc(i) { if (snel) snel.rtc(i); }, lijn(w) { melding.hidden = w === 'open'; melding.textContent = w === 'vol' ? 'Er doen al vier spelers mee.' : w === 'tvweg' ? 'De tv is weg. Staat het tv-scherm nog open?' : 'Verbinding zoeken…'; } });
   stand({ s: 'wacht', kop: 'Bijna klaar', tekst: 'Zoeken naar de tv.' });
-  return { sluit() { mee.sluit(); el.remove(); } };
+  return { get lijn() { return snel ? snel.soort : ''; }, sluit() { if (stop) stop(); if (snel) snel.sluit(); if (kantel) zetKantel(false); mee.sluit(); el.remove(); } };
 }

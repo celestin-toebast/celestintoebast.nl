@@ -13,20 +13,21 @@ const lees = (s) => { try { return JSON.parse(localStorage.getItem(s)) || {}; } 
 const poort = (id, naam, wat, graden, kleur, meer = {}) => { const h = graden / 360 * TAU; return { id, naam, wat, kleur, x: Math.sin(h) * W.POORT_AF, z: -Math.cos(h) * W.POORT_AF, draai: -h, ...meer }; };
 const spel = (id, naam, wat, graden, kleur, doe, rec) => poort(id, naam, wat, graden, kleur, { laad: async () => (await haal(`./plein-${id}.js`))[doe], rec }), punten = (veld, eenheid = '') => (s) => s[veld] ? `Record: ${s[veld]}${eenheid}` : '';
 export const POORTEN = [
-  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -12.86, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
-  spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -38.57, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''),
-  spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 12.86, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`),
-  spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 38.57, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')),
-  spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 64.29, 0xff5a1f, 'vuurspuwer', punten('vuur')),
-  spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -64.29, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')),
-  spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 90, 0xffd23a, 'schattenjacht', punten('schat')),
-  spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 115.71, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
-  spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 141.43, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
-  spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -167.14, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
-  { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -141.43, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
-  spel('poker', 'Pokercasino', 'Leer pokeren en speel tegen de bots', 167.14, 0x2fd07a, 'poker', (s) => s.poker ? `Gewonnen: ${s.poker}` : ''),
-  poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', -115.71, 0x9a6aff, { soort: 'duel' }),
-  poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -90, 0x9fd0ff, { soort: 'kleed' })
+  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -12, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
+  spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -36, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''),
+  spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 12, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`),
+  spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 36, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')),
+  spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 60, 0xff5a1f, 'vuurspuwer', punten('vuur')),
+  spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -60, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')),
+  spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 84, 0xffd23a, 'schattenjacht', punten('schat')),
+  spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 108, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
+  spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
+  spel('kart', 'Drakenkart', 'Race in een kart, met bochten, sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''),
+  spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
+  { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
+  spel('poker', 'Pokercasino', 'Leer pokeren en speel tegen de bots', 180, 0x2fd07a, 'poker', (s) => s.poker ? `Gewonnen: ${s.poker}` : ''),
+  poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', -108, 0x9a6aff, { soort: 'duel' }),
+  poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -84, 0x9fd0ff, { soort: 'kleed' })
 ];
 
 /* ---------- geluid: korte tonen, volgt de stille stand van de iPhone ---------- */
