@@ -67,7 +67,7 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
 
   /* ---------- licht: laag warm avondlicht van links, blauw van de hemel, koel tegenlicht van de maan ---------- */
   const hemel = new THREE.HemisphereLight(0x7f97ff, 0x4d4a86, 1.45); scene.add(hemel); const ZON = thema ? thema.zon : 2.3; zon.color.set(thema ? thema.zonKleur : 0xffb489); zon.intensity = ZON; scene.environmentIntensity = thema ? .7 : .75; if (thema) { hemel.color.set(0xbfe0ff); hemel.groundColor.set(0xcdb488); hemel.intensity = thema.hemelLicht; }
-  scene.children.forEach((l) => { if (l.isDirectionalLight && l !== zon) { l.color.set(thema ? 0xcfe4ff : 0x6d8dff); l.intensity = thema ? .9 : 1.5; l.position.set(4, 5, -9); } });
+  let tegen = null; scene.children.forEach((l) => { if (l.isDirectionalLight && l !== zon) { tegen = l; l.color.set(thema ? 0xcfe4ff : 0x6d8dff); l.intensity = thema ? .9 : 1.5; l.position.set(4, 5, -9); } });
   Object.assign(zon.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 70 }); zon.shadow.mapSize.set(2048, 2048); zon.shadow.bias = -.0005; zon.shadow.normalBias = .06; zon.shadow.radius = 3; zon.shadow.camera.updateProjectionMatrix(); scene.add(zon.target);
   const vuurL = new THREE.PointLight(0xff7a2a, 40, 22, 1.7); vuurL.position.set(0, 3, 0); scene.add(vuurL);
 
@@ -200,7 +200,7 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
   // losse eilandjes voor onderweg
   if (!thema) { const b = S.bouwer(); for (let i = 0; i < 16; i++) { const h = toeval(i + 400) * TAU, a = 58 + toeval(i + 410) * 60, x = Math.cos(h) * a, z = Math.sin(h) * a - 10; if (Math.hypot(x, z + 66) < 26 || Math.hypot(x - 23.5, z + 61) < 12 || [[ARENA, 20], [PODIUM, 24], [VUURPLEK, 14], [TORENPLEK, 20]].some(([q, a]) => Math.hypot(x - q.x, z - q.z) < a) || (() => { const l = Math.hypot(VUURPLEK.x, VUURPLEK.z), t = (x * VUURPLEK.x + z * VUURPLEK.z) / l; return t > 20 && Math.hypot(x - VUURPLEK.x * t / l, z - VUURPLEK.z * t / l) < 18; })() || ROUTE.some((q, j) => { const w = ROUTE[(j + 1) % ROUTE.length]; return [0, .33, .66].some((f) => Math.hypot(lerp(q[0], w[0], f) - x, lerp(q[2], w[2], f) - z) < 12); })) continue; const y = -9 + toeval(i + 420) * 22, rr = 2 + toeval(i + 430) * 3.6; b.eiland(x, y, z, rr, { diep: rr * 1.9, seg: 20, zaad: 90 + i, groen: .6 }); if (rr > 2.8) b.boom(x, y, z, .9 + rr * .1, i, BLOEI[i % 5]); } zetNeer(b, false); }
   for (const p of poorten) pluk.push([p.x, 2, p.z, 1.55]);   // ook hier kijkt de camera niet doorheen
-  if (thema) thema.decor({ THREE, S, K, B, scene, grond, botsers, lamp, glans, pluk, kruin, tijd, lU, vast, tl, C, zetNeer, wig, ROTSEN, TEMPEL, VULKAAN, ARENA, PODIUM, VUURPLEK, TORENPLEK, NAAR, randOp, poorten, vrij, vlammen });
+  const extra = thema && thema.decor({ THREE, S, K, B, scene, grond, botsers, lamp, glans, pluk, kruin, tijd, lU, vast, tl, C, zetNeer, wig, ROTSEN, TEMPEL, VULKAAN, ARENA, PODIUM, VUURPLEK, TORENPLEK, NAAR, randOp, poorten, vrij, vlammen });
   zetNeer(B); lichtKaart();
   // de vloer van de sumoring, die kan krimpen
   const ring = new THREE.Group(); { const t = tl(512, (k) => { k.fillStyle = '#b8966e'; k.fillRect(0, 0, 512, 512); for (let i = 0; i < 1600; i++) { k.fillStyle = `rgba(90,60,40,${toeval(i) * .12})`; k.fillRect(toeval(i + 1) * 512, toeval(i + 2) * 512, 9, 2); } k.strokeStyle = '#8a1c16'; k.lineWidth = 16; k.beginPath(); k.arc(256, 256, 236, 0, TAU); k.stroke(); k.lineWidth = 5; k.strokeStyle = '#fff3'; k.beginPath(); k.arc(256, 256, 120, 0, TAU); k.stroke(); k.fillStyle = '#7a1c16'; for (const x of [206, 306]) k.fillRect(x - 5, 216, 10, 80); });
@@ -231,14 +231,17 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
   // 0 = bij het eiland, 1 = tussen de sterren (Torenbouwer)
   const MIST = scene.fog.color.clone(), RUIMTE = C(0x120c34), valDiep = thema ? thema.diep : -22; function hoogte(k) { lU.hoog.value = k; scene.fog.color.lerpColors(MIST, RUIMTE, k); zon.intensity = lerp(ZON, ZON * .75, k); wolkU.op.value = 1 - k; wolken.visible = k < .98; }
 
+  // voor een spel met een eigen lucht (Drakenkart): het licht om te lenen, en spiegelingen van een andere hemel
+  function omgeving(hemelbol) { const s = new THREE.Scene(), oud = hemelbol.parent, m = new THREE.MeshBasicMaterial({ color: C(0xffa050, 6) }), g = new THREE.SphereGeometry(1, 10, 6); s.add(hemelbol); for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(g, m), h = i / 6 * TAU; l.position.set(Math.cos(h) * 13, 2 + (i % 3) * 2, Math.sin(h) * 13); s.add(l); } const d = pm.fromScene(s, .015, .1, 500); if (oud) oud.add(hemelbol); m.dispose(); g.dispose(); return d; }
+
   /* ---------- per beeld ---------- */
-  const mid = new V3();
+  const mid = new V3(), ZONW = new V3(-16, 24, 13);
   // het licht en het vak met echte schaduw (34 m) om een plek heen leggen
-  function zonOp(bij) { mid.copy(bij); const kx = 34 / 2048; mid.x = Math.round(mid.x / kx) * kx; mid.z = Math.round(mid.z / kx) * kx; zon.target.position.copy(mid); zon.position.set(mid.x - 16, mid.y + 24, mid.z + 13); zon.target.updateMatrixWorld(); zon.updateMatrixWorld(); }
+  function zonOp(bij) { mid.copy(bij); const kx = 34 / 2048; mid.x = Math.round(mid.x / kx) * kx; mid.z = Math.round(mid.z / kx) * kx; zon.target.position.copy(mid); zon.position.copy(mid).add(ZONW); zon.target.updateMatrixWorld(); zon.updateMatrixWorld(); }
   function stap(dt, bij) {
     tijd.value += dt; S.wind.value = tijd.value; const t = tijd.value; vuurL.intensity = 30 + 7 * Math.sin(t * 11) + 5 * Math.sin(t * 17.3);
     sleutels.forEach((s, i) => { if (s.visible) { s.rotation.y = t * 2.2 + i; s.position.y = s.userData.y + Math.sin(t * 2 + i) * .08; } });
-    zonOp(bij);
+    zonOp(bij); if (extra) for (const m of extra.verte) m.visible = dom.visible;
     for (let i = 0; i < ND; i++) { const p = dl[i]; if (p.t > 0) { p.t -= dt; p.vy -= p.zw * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; o3.position.set(p.x, p.y, p.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(p.m * klem(p.t / p.d * 1.6)); } else o3.scale.setScalar(0); o3.updateMatrix(); dlM.setMatrixAt(i, o3.matrix); } dlM.instanceMatrix.needsUpdate = true;
   }
 
@@ -272,5 +275,5 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
   // kwaliteit 3 = alles, 2 = minder scherp en zonder schaduw in hoeken, 1 = zonder gloed, 0 = ook zonder schaduw en gras
   function kwaliteit(k) { mooi = k >= 2; const h = k >= 3 && type === THREE.HalfFloatType; if (h !== metHoeken) { metHoeken = h; vol.dispose(); vol = rt({ depthBuffer: true, samples: 4, ...(h ? { depthTexture: diep() } : {}) }); vol.setSize(...VM); } zon.castShadow = r.shadowMap.enabled = k >= 1; gras.visible = k >= 1; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
   const opruimen = () => { if (vol.depthTexture) vol.depthTexture.dispose(); [vol, a1, a2, b1, b2, o1, o2, helder, waas, hoek, glad, eind, doek.geometry, ...weg, ...Object.values(G)].forEach((x) => x.dispose()); S.opruimen(); };
-  return { S, hoogte, stap, teken, zonOp, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
+  return { S, hoogte, stap, teken, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
 }
