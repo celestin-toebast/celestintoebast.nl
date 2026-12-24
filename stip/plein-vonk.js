@@ -21,7 +21,7 @@ const CSS = `.vv{position:absolute;inset:0;pointer-events:none}.vv-top{position:
 @media (prefers-reduced-motion:reduce){.vv-blaas.kan{animation:none;box-shadow:0 0 0 6px #ffffff40}}`;
 
 export async function vonkEnVloed(ctx) {
-  const { THREE, S, scene, cam, wereld, geluid, houder, tol, fig, spaar } = ctx, rustig = matchMedia('(prefers-reduced-motion: reduce)').matches, lijn = ctx.samen || null, host = !lijn || lijn.ik === 0, dieren = spaar.editie === 'dieren';
+  const { THREE, S, scene, cam, wereld, geluid, houder, tol, fig, spaar } = ctx, rustig = matchMedia('(prefers-reduced-motion: reduce)').matches, lijn = ctx.samen || null, host = !lijn || lijn.ik === 0, dieren = !!ctx.dieren;
   const el = ctx.eigen(); el.innerHTML = `<style>${CSS}</style><div class="vv"><div class="vv-spel" hidden><div class="vv-top"></div><div class="vv-zin weg" role="status"></div><span class="vv-naam"></span><span class="vv-naam w"></span><button type="button" class="vv-weer" aria-label="Level opnieuw">${ic(OPNIEUW, 22)}</button><button type="button" class="vv-wissel">Wissel</button><button type="button" class="vv-blaas"></button></div><div class="vv-kast"></div></div>`;
   const $ = (s) => el.querySelector(s), veld = $('.vv-spel'), kast = $('.vv-kast'), blaasB = $('.vv-blaas'), wisselB = $('.vv-wissel'), borden = [...el.querySelectorAll('.vv-naam')], om = new THREE.Vector3(), t1 = new THREE.Vector3();
   const beeld = maakBeeld({ THREE, S, scene, rustig }), stand = () => ({ open: 0, ster: [], ...(spaar.vonk || {}) });

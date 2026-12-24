@@ -298,7 +298,7 @@ export async function drakenknal(ctx) {
     kast.innerHTML = ''; begon = lijn ? zaad & 1 : 1 - begon; P.begin(begon); cu.eerst = true; stand(); volgende(); ctx.roep(KAARTEN[P.soort], 1200);
   }
   function menu() {
-    const oud = ctx.spaar.knalKeuze || {}, o = { bot: oud.bot !== false, slim: oud.slim ?? 0, per: oud.per === 3 ? 3 : 2 }, dieren = ctx.spaar.editie === 'dieren', druk = (k, v, t, aan) => `<button type="button" data-${k}="${v}" aria-pressed="${aan}">${t}</button>`; fase = 'menu'; P = maakPotje({ zaad: 1 + Math.floor(Math.random() * 1e9), per: 2 }); maakBeeld(); lantaarnPlekken(); P.draken.forEach((q) => { q.uit = true; });
+    const oud = ctx.spaar.knalKeuze || {}, o = { bot: oud.bot !== false, slim: oud.slim ?? 0, per: oud.per === 3 ? 3 : 2 }, dieren = !!ctx.dieren, druk = (k, v, t, aan) => `<button type="button" data-${k}="${v}" aria-pressed="${aan}">${t}</button>`; fase = 'menu'; P = maakPotje({ zaad: 1 + Math.floor(Math.random() * 1e9), per: 2 }); maakBeeld(); lantaarnPlekken(); P.draken.forEach((q) => { q.uit = true; });
     const toon = () => { kast.innerHTML = `<div class="pl-vak kn-menu"><h2>${dieren ? 'Knalstrijd' : 'Drakenknal'}</h2><p>Schiet om de beurt. Let op de wind, en blijf uit de wolken.</p><div class="kn-rij">${druk('bot', 1, 'Tegen de computer', o.bot)}${druk('bot', 0, 'Samen op 1 telefoon', !o.bot)}</div>${o.bot ? `<div class="kn-rij">${SLIM.map((x, i) => druk('slim', i, x, i === o.slim)).join('')}</div>` : ''}${dieren ? '' : `<div class="kn-rij">${druk('per', 2, 'Kort: 2 draken', o.per === 2)}${druk('per', 3, 'Lang: 3 draken', o.per === 3)}</div>`}<button type="button" class="pl-ja" data-start>Spelen</button></div>`; }; toon();
     kast.onclick = (e) => { const b = e.target.closest('button'); if (!b || fase !== 'menu') return; const d = b.dataset; geluid.wek(); if ('start' in d) { kast.onclick = null; ctx.bewaar({ knalKeuze: { ...o } }); geluid.poort(); b.disabled = true; b.textContent = 'Even klaarzetten…'; laatst = { o, stand: [0, 0] }; setTimeout(() => { if (!dood) begin({ dieren }).catch(fout); }, 40); return; } geluid.stap(); if (d.bot) o.bot = d.bot === '1'; if (d.slim) o.slim = +d.slim; if (d.per) o.per = +d.per; toon(); };
   }
@@ -329,7 +329,7 @@ export async function drakenknal(ctx) {
       dood = true; if (lijn) uit.forEach((m) => lijn.stuur(m)); if (laatst) laatst.t = over ? performance.now() : 0; for (const q of fig) { q.grof.forEach(([o, a, b]) => { o.onBeforeShadow = a; o.onAfterShadow = b; const g = o.geometry.userData.grof; o.geometry.setDrawRange(0, g[0]); }); if (q.eigen) { q.f.pak.position.y = -.95; ctx.tol.add(q.f.pak); } else { if (q.krul) q.krul.userData.weg(); q.f.opruimen(); } } scene.remove(groep); weg.forEach((x) => x.dispose()); houder.visible = true; ctx.tol.scale.setScalar(1);
     }
   };
-  if (lijn) { laatst = null; zin('Even klaarzetten…'); if (!ik) begin({ dieren: ctx.spaar.editie === 'dieren' }).then(() => { if (zinE.textContent.startsWith('Even')) zin(''); }).catch(fout); }
-  else if (laatst && laatst.o && laatst.t && performance.now() - laatst.t < 1500) await begin({ dieren: ctx.spaar.editie === 'dieren' }); else { laatst = null; menu(); }
+  if (lijn) { laatst = null; zin('Even klaarzetten…'); if (!ik) begin({ dieren: !!ctx.dieren }).then(() => { if (zinE.textContent.startsWith('Even')) zin(''); }).catch(fout); }
+  else if (laatst && laatst.o && laatst.t && performance.now() - laatst.t < 1500) await begin({ dieren: !!ctx.dieren }); else { laatst = null; menu(); }
   return spel;
 }
