@@ -1,6 +1,7 @@
 // Alle personages voor het speelplein en de spelletjes. Een nieuw personage is één regel in PERSONAGES.
 // laad(THREE) geeft een figuur terug: { pak, stap(dt, houding, snelheid, turbo), opruimen } met voeten op y = 0 en het gezicht naar +z.
-// Elk personage draagt de witte krul van Stip: geef hem een bot dat 'hoofd' heet en krul: { y, z, s, rx } (plek en maat in dat bot), het plein doet de rest.
+// Dieren (editie: 'dieren') dragen in plaats van de krul de halsband van Stip (halsband.js): naam(tekst) zet de naam erop, band = de kleur ervan.
+// Elk ander personage draagt de witte krul van Stip: geef hem een bot dat 'hoofd' heet en krul: { y, z, s, rx } (plek en maat in dat bot), het plein doet de rest.
 // Mag, hoeft niet: kleur(id) met LAK, onderdelen + draag(groep, id), en een bot dat 'hoofd' heet (dan kan er iets op zijn hoofd).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
 
@@ -17,6 +18,10 @@ export const PERSONAGES = {
   jade: { naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
   storm: { naam: 'Storm', wat: 'Razendsnel, vol bliksem', async laad(THREE) { return (await haal('./storm.js')).maakMech(THREE); } },
   brok: { naam: 'Brok', wat: 'Loodzwaar, met lava', async laad(THREE) { return (await haal('./brok.js')).maakMech(THREE); } },
+  zwart: { editie: 'dieren', band: '#1a63d8', naam: 'Zwarte labrador', wat: 'Stoer, met blauwe halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'zwart'); } },
+  bruin: { editie: 'dieren', band: '#f0a400', naam: 'Bruine labrador', wat: 'Altijd vrolijk, met gele halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'bruin'); } },
+  ruig: { editie: 'dieren', band: '#d01c28', naam: 'Ruige hond', wat: 'Wilde vacht, gek op water', async laad(THREE) { return (await haal('./ruig.js')).maak(THREE); } },
+  vos: { editie: 'dieren', band: '#178a48', naam: 'Vos', wat: 'Slim en snel', async laad(THREE) { return (await haal('./vos.js')).maak(THREE); } },
   bolletje: { naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
 };
 
