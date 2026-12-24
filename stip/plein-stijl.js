@@ -42,8 +42,8 @@ export function maakStijl(THREE) {
   const HOOFD = LAMP + 'uniform sampler2D dK; uniform vec4 dI, dMist; uniform vec3 dRand; varying vec3 dP, dN, dWp; varying mat3 dM;\n';
   // geef een materiaal het reliëf van een soort. Werkt voor losse, samengevoegde en instanced vormen
   function bekleed(m, soort) {
-    const q = SOORT[soort], u = { dK: { value: kaart(q[0]) }, dI: { value: new THREE.Vector4(q[3], q[4], q[5], 0) }, dRand: uRand, dMist: uMist, ...uLamp }, eerder = m.onBeforeCompile;
-    m.onBeforeCompile = (s, r) => { if (eerder) eerder.call(m, s, r); Object.assign(s.uniforms, u);
+    const q = SOORT[soort], u = { dK: { value: kaart(q[0]) }, dI: { value: new THREE.Vector4(q[3], q[4], q[5], 0) }, dRand: uRand, dMist: uMist, ...uLamp }, eerder = m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile ? null : m.onBeforeCompile;
+    const eigen = m.onBeforeCompile = (s, r) => { if (eerder) eerder.call(m, s, r); Object.assign(s.uniforms, u);
       s.vertexShader = 'varying vec3 dP, dN, dWp; varying mat3 dM;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         { mat3 dA = mat3(modelMatrix);
         #ifdef USE_INSTANCING
@@ -64,7 +64,8 @@ export function maakStijl(THREE) {
         { vec2 a = dX.xy * 2. - 1., b = dY.xy * 2. - 1., c = dZ.xy * 2. - 1.; normal = normalize(normal + dM * (vec3(0., a.y, a.x) * dW.x + vec3(b.x, 0., b.y) * dW.y + vec3(c.x, c.y, 0.) * dW.z) * dI.y); }`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += dRand * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * (.4 + diffuseColor.rgb) + diffuseColor.rgb * lampen(dWp, inverseTransformDirection(normal, viewMatrix));')
         .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, dMist.rgb, smoothstep(-8., -25., dWp.y) * dMist.a);'); };
-    m.customProgramCacheKey = () => 'dk' + (eerder ? eerder.toString().length + m.uuid : ''); return m;
+    // alle gewone materialen delen één programma op de grafische chip (minder haperen en laden). Alleen wie zelf iets aan de tekening verandert, voor of na dit, krijgt een eigen
+    m.customProgramCacheKey = () => 'dk' + (eerder || m.onBeforeCompile !== eigen ? m.uuid : ''); return m;
   }
   // los materiaal: S.mat('lak', { color: S.K.lak }). Gebruik één materiaal voor veel dingen
   const mat = (soort, meer = {}) => vast(bekleed(new THREE.MeshStandardMaterial({ roughness: SOORT[soort][1], metalness: SOORT[soort][2], ...meer }), soort));
