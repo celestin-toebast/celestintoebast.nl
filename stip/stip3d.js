@@ -16,28 +16,35 @@ const peer = v => { const s = 1.01 - .075 * v.y - .03 * v.y * v.y; v.x *= s; v.z
 const opLijf = (x, y, r = 1) => peer(new V3(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)))).multiplyScalar(r);
 
 /* ---------- vacht: dunne schillen met haartjes ---------- */
+// waar op zijn gezicht geen haar groeit: oogAf < 1 is oog, mondAf <= 0 is mond (de vorm van nu, zie mondVorm)
+const VRIJ = `uniform vec4 uMond, uMond2; uniform float uRiem;
+      float oogAf(vec3 p){ return length(vec2((abs(p.x)-.262)/.262,(p.y-.18)/.325)); }
+      float mondAf(vec3 p){ float x=p.x-uMond2.x, w=uMond.x+.012, u=clamp(x/w,-1.,1.), r=sqrt(max(0.,1.-u*u)), l=uMond2.y+uMond.y*(u*u-.4)+uMond2.z*x, bo=l+uMond.z*.6+uMond.w*r, on=l-uMond.z*.6-uMond2.w*r; return length(vec2(max(abs(x)-w,0.),max(max(p.y-bo,on-p.y),0.))); }`;
 export function vacht(geo, { lagen, lengte, dicht, gezicht = false, kleur = K.rood, wortel = K.dieprood }) {
   const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.instanceCount = lagen;
   for (const n of ['position', 'normal']) g.setAttribute(n, geo.attributes[n]);
   g.setAttribute('laag', new THREE.InstancedBufferAttribute(Float32Array.from({ length: lagen }, (_, i) => (i + 1) / lagen), 1));
-  const u = { uLengte: { value: lengte }, uDicht: { value: dicht }, uWind: { value: new V3() }, uWortel: { value: new THREE.Color(wortel) } };
+  const u = { uMond: { value: new THREE.Vector4(.17, .085, .04, 0) }, uMond2: { value: new THREE.Vector4(0, -.2, 0, 0) }, uRiem: { value: 1 }, uLengte: { value: lengte }, uDicht: { value: dicht }, uWind: { value: new V3() }, uWortel: { value: new THREE.Color(wortel) } };
   const m = new THREE.MeshPhysicalMaterial({ color: kleur, roughness: .8, specularIntensity: .3 }); m.alphaToCoverage = true;
+  m.customProgramCacheKey = () => 'vacht' + gezicht;   // anders krijgt het gezicht soms de vacht van een hand, met haar over de ogen
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float laag; uniform float uLengte; uniform vec3 uWind; varying float vLaag; varying vec3 vVoet; varying vec3 vNo; varying float vKort;
+      ${gezicht ? VRIJ : ''}
       float kort(vec3 p){ ${gezicht ? `
-        if(p.z<0.) return p.y<-.62&&p.y>-.8?.1:1.;
-        vec2 e=vec2((abs(p.x)-.285)/.29,(p.y-.2)/.36), mo=vec2(p.x/.36,(p.y+.29)/.24);
-        float a=smoothstep(.85,1.45,length(e)), b=mix(.16,1.,smoothstep(.7,1.35,length(mo))), c=1.-smoothstep(.0,.03,.1-abs(p.y+.71));
-        return max(.06,min(a,b)*max(c,.1));` : 'return 1.;'} }`)
+        if(p.z<0.) return uRiem>.5&&p.y<-.62&&p.y>-.8?.1:1.;
+        float a=smoothstep(.96,1.7,oogAf(p)), m=mondAf(p), b=min(smoothstep(.0,.17,m),mix(.3,1.,smoothstep(.7,1.35,length(vec2(p.x/.36,(p.y+.29)/.24))))), c=1.-uRiem*smoothstep(.0,.03,.1-abs(p.y+.71));
+        return max(.04,min(a,b)*max(c,.1));` : 'return 1.;'} }`)
       .replace('#include <begin_vertex>', `vLaag=laag; vVoet=position; vNo=normal; vKort=kort(position);
         vec3 zak=vec3(0.,-.55,0.)+uWind; zak-=normal*dot(zak,normal)*.6;
+        ${gezicht ? 'if(position.z>0.){ float na=1.-smoothstep(1.,1.7,oogAf(position)); vec2 uitw=normalize(vec2((abs(position.x)-.262)*sign(position.x),(position.y-.18)*.8)+1e-4); zak=mix(zak,vec3(uitw,0.)*1.1,na); }' : ''}
         vec3 transformed=position+(normal*laag+zak*laag*laag*.55)*uLengte*vKort;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uDicht; uniform vec3 uWortel; varying float vLaag; varying vec3 vVoet; varying vec3 vNo; varying float vKort;
+      uniform float uDicht; uniform vec3 uWortel; ${gezicht ? VRIJ : ''} varying float vLaag; varying vec3 vVoet; varying vec3 vNo; varying float vKort;
       vec3 ruis(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${gezicht ? 'if(vVoet.z>0.&&(oogAf(vVoet)<.985||mondAf(vVoet)<.004)) discard;' : ''}
         vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vVoet*uDicht; q+=.55*sin(q.yzx*.83+1.3)+.3*sin(q.zxy*1.9); vec3 c=floor(q), h=ruis(c+17.); vec3 d=fract(q)-(.3+.4*h); vec3 nn=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*vNo; d-=nn*dot(d,nn);
         float hoog=.45+.55*h.x, dik=.62*(1.-vLaag/hoog*.75);
         float a=smoothstep(dik,dik-.16,length(d))*step(vLaag,hoog); if(a<.05) discard; diffuseColor.a=a;
@@ -46,7 +53,7 @@ export function vacht(geo, { lagen, lengte, dicht, gezicht = false, kleur = K.ro
         float rnd=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.6); outgoingLight+=vec3(1.,.36,.3)*rnd*.32*vLaag;
         #include <opaque_fragment>`);
   };
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.userData.vacht = true; mesh.wind = u.uWind.value; return mesh;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.userData.vacht = true; mesh.wind = u.uWind.value; mesh.mond = [u.uMond.value, u.uMond2.value]; mesh.zonderRiem = () => { u.uRiem.value = 0; }; return mesh;
 }
 
 /* ---------- ogen: iris, glans en oogleden worden in één keer getekend ---------- */
@@ -387,6 +394,7 @@ export function maakStip({ lagen = 20 } = {}) {
       o.u.kijk.value.set(kx, ky); o.u.pupil.value = p.pup; o.u.lb.value = klem(p.lidB); o.u.lo.value = klem(p.lidO + (o.k < 0 ? p.oL : p.oR)); o.u.ls.value = -p.lidS;
       const r = opLijf(.29 * o.k, Math.min(.84, .625 + p.wy + p.wa * o.k), 1.085); o.wenk.position.copy(r); o.wenk.rotation.set(-Math.asin(klem(r.y / 1.085)) * .85, .3 * o.k, (-.1 + p.wr * -1) * -o.k * -1);
     }
+    { const som = (k) => MN.reduce((t, n) => t + (MONDEN[n][k] || 0) * p.mond[n], 0), q = vachten[0].mond; q[0].set(Math.max(.03, som('w')), som('s'), som('d'), som('b')); q[1].set(som('x'), som('y'), som('k'), som('o')); }
     for (const m of mond) MN.forEach((n, i) => { m.morphTargetInfluences[i] = p.mond[n]; });
 
     // handen veren na, zodat ze los en levend bewegen
@@ -417,7 +425,7 @@ export function maakStip({ lagen = 20 } = {}) {
   }
 
   const api = {
-    groep, delen: { alles, lijf, hart, krul, riem }, get emotie() { return nu; }, get hoogte() { return p.y; },
+    groep, delen: { alles, lijf, hart, krul, riem, hoofd: vachten[0] }, get emotie() { return nu; }, get hoogte() { return p.y; },
     zet(naam, direct) {
       if (!EMOTIES[naam]) return; const oud = nu, een = EMOTIES[naam].eenmalig;
       van = { ...p, om: p.om % TAU > Math.PI ? p.om - TAU : p.om }; if (een) { if (!EMOTIES[nu].eenmalig) straks = nu; } else straks = null;
