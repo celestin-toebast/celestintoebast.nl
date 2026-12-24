@@ -66,3 +66,12 @@ export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, 
     opruimen() { balk.remove(); }
   };
 }
+
+/* Om de beurt of tegelijk iets afspreken: meld(k, n, o) = dit deed ik bij stap n, wacht(k, n, f) = ga verder zodra de ander datzelfde meldt.
+   Raakt een bericht zoek, dan vraagt de wachter het na een paar tellen nog eens. Alles zonder k gaat naar anders(b). */
+export function maakAfspraak(lijn, anders = () => {}) {
+  const binnen = {}, gezegd = {}; let wacht = null;
+  const kijk = (dt = 0) => { if (!wacht) return; const b = binnen[wacht.s]; if (b) { const { f } = wacht; wacht = null; f(b); } else if ((wacht.t += dt) > 2.5) { wacht.t = 0; lijn.stuur({ nog: wacht.s }); } };
+  lijn.op((b) => { if (!b) return; if (b.nog) { if (gezegd[b.nog]) lijn.stuur(gezegd[b.nog]); } else if (b.k) { binnen[`${b.k}:${b.n}`] = b; kijk(); } else anders(b); });
+  return { meld(k, n, o = {}) { lijn.stuur(gezegd[`${k}:${n}`] = { ...o, k, n }); }, wacht(k, n, f) { wacht = { s: `${k}:${n}`, f, t: 0 }; kijk(); }, tik: kijk, get bezig() { return !!wacht; } };
+}
