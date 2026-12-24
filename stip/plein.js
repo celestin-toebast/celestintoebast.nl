@@ -3,7 +3,7 @@
 // Stip Sprint (spel.js) opent apart: het plein sluit dan eerst, zodat er maar één 3D-scherm tegelijk is.
 // Opslag op het toestel: stip:plein (alles van hier) en uit stip:spel alleen sleutels, lak en lakken (gedeeld met Stip Sprint).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
-const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, HOOFD, SPOOR, maakHoed, maakBolletje }, { maakVerandering }, { samen, kan, PLEKKEN, maakKamer, nieuweCode, linkVoor }, { lichteSchaduw: grof, maakMeter }, { maakSnel, maakDuel }, { maakSfeer, seizoen, BOOM }, { maakAura, STAPPEN, stapVan }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './samen.js', './licht.js', './duel.js', './plein-sfeer.js', './aura.js'].map(haal));
+const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, HOOFD, SPOOR, maakHoed, maakBolletje }, { maakVerandering }, { samen, kan, PLEKKEN, maakKamer, nieuweCode, linkVoor, kamerNog }, { lichteSchaduw: grof, maakMeter }, { maakSnel, maakDuel }, { maakSfeer, seizoen, BOOM }, { maakAura, STAPPEN, stapVan }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './samen.js', './licht.js', './duel.js', './plein-sfeer.js', './aura.js'].map(haal));
 await new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./plein.css' + V, import.meta.url); l.onload = l.onerror = ok; document.head.append(l); });
 
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), na = (k, dt) => 1 - Math.exp(-dt * k);
@@ -15,9 +15,9 @@ const spel = (id, naam, wat, kleur, doe, rec) => poort(id, naam, wat, kleur, { l
 // samen: true = kan met z'n tweeën, ieder op een eigen telefoon. duel = de regels van de wedstrijd (duel.js): stand(staat) = punten nu, laag = laagste wint, eigen = het spel bepaalt zelf wie wint
 const tijdT = (t) => t.toFixed(1).replace('.', ',') + ' s', met = (o, duel) => ({ ...o, samen: true, duel });
 export const POORTEN = [
-  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
-  met(spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''), { laag: true, stand: (q) => Math.max(0, q.tijd + q.straf), balk: (q) => `ring ${Math.min(18, q.nu)}`, tekst: tijdT }),
-  met(spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`), { eigen: true }),
+  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').ver || 0); return m ? `Verste ren: ${m} m` : ''; } }),
+  met(spel('ringen', 'Ringenvlucht', 'Vier banen vol ringen, vlieg zo snel je kunt', 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''), { laag: true, stand: (q) => Math.max(0, q.tijd + q.straf), balk: (q) => `ring ${Math.min(18, q.nu)}`, tekst: tijdT }),
+  met(spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 0xff3a6a, 'sumo', (s) => s.band > 9 && s.sumo > 10 ? `Titels: ${s.sumo - 10}` : `Band ${s.band || 1}`), { eigen: true }),
   met(spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 0x3f8dff, 'trivia', punten('triviaTop', ' punten')), { eigen: true }),
   met(spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 0xff5a1f, 'vuurspuwer', punten('vuur')), { stand: (q) => q.score, tekst: (n) => `${n} punten` }),
   met(spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')), { stand: (q) => q.hoog, tekst: (n) => `${n} hoog` }),
@@ -361,7 +361,8 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   toonGeld(); toonNiv(); stickRust(); if (kw < 3) wereld.kwaliteit(kw); else zon.castShadow = true;
   if (gast && !vanaf) P.x = 2.4;
   try { await word(spaar.wie); } catch (e) { sluit(true); throw e; } if (dicht) return null; if (!vanaf && intro) { fig.pak.visible = true; await aankomst(); if (dicht) return null; }
-  maat(); knoppenAan(); stap(.001); if (wordt) { fig.pak.visible = true; teken(); fig.pak.visible = false; } teken(); $('.pl-laad').classList.add('weg'); if (gast && !samen.kamer && kan()) samen.kamer = maakKamer({ code: gast.code, gast: true, ik: mijnKaart() }); if (samen.kamer) { vertel(); koppel(samen.kamer); }
+  maat(); knoppenAan(); stap(.001); if (wordt) { fig.pak.visible = true; teken(); fig.pak.visible = false; } teken(); $('.pl-laad').classList.add('weg'); if (gast && !samen.kamer && kan()) samen.kamer = maakKamer({ code: gast.code, gast: true, ik: mijnKaart() }); if (!gast && !samen.kamer && kan() && kamerNog()) samen.kamer = maakKamer({ code: nieuweCode(), ik: mijnKaart() });   // pagina ververst terwijl je samen speelde
+  if (samen.kamer) { vertel(); koppel(samen.kamer); }
   function uitleg() { if (spaar.geleerd) return; $('.pl-hint').textContent = 'Sleep links om te lopen, rechts om rond te kijken. Houd Spring vast om te zweven.'; $('.pl-hint').classList.remove('weg'); hint = 9; bewaar({ geleerd: true }); } if (!wordt) uitleg();
   if (lus) { vorig = performance.now(); raf = requestAnimationFrame(beeld); }
   // voor testen zonder beeldlus
