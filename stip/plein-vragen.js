@@ -187,7 +187,7 @@ export const SOORTEN = {
 3|In welk land ligt de oude rotsstad Petra?|Jordanië|Egypte|Israël|Turkije
 3|In welk land staat de tempel Angkor Wat?|Cambodja|Thailand|Vietnam|Laos
 3|Wat is het diepste meer ter wereld?|Baikalmeer|Victoriameer|Tanganyikameer|Bovenmeer
-3|Hoe heet het diepste punt van de zee?|Marianentrog|Tongatrog|Javatrog|Kermadectrog
+3|In welke trog ligt het diepste punt van de zee?|Marianentrog|Tongatrog|Javatrog|Kermadectrog
 3|In welk land ligt Transsylvanië?|Roemenië|Hongarije|Bulgarije|Polen
 3|Welk land ligt helemaal binnen Zuid-Afrika?|Lesotho|Botswana|Zimbabwe|Namibië
 3|In welk land ligt de Kilimanjaro?|Tanzania|Kenia|Oeganda|Ethiopië`)],
