@@ -1,5 +1,6 @@
 // Stip Sprint, het beeld: omgevingen, lucht, dingen op straat, deeltjes, brokstukken en de nabewerking (gloed, tempo).
 // Stip rent van de camera af. Afstand d = min z, dus een ding op d = 20 staat op z = -20.
+const { klaarzetten: allesKlaar, grofBeeld } = await import(new URL('./licht.js' + new URL(import.meta.url).search, import.meta.url));
 const TAU = Math.PI * 2;
 const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
 const toeval = (i) => { const x = Math.sin(i * 127.1 + 11.3) * 43758.5; return x - Math.floor(x); };
@@ -274,12 +275,12 @@ export function maakWereld(THREE, { r, scene, cam, zon, WINTER, uur }) {
       delen.forEach((q) => q.dispose()); const h = new THREE.Mesh(geo, m); h.userData.heel = true; l.forEach((o) => { if (bewaar) o.visible = false; else g.remove(o); }); g.add(h); }
   }
   const gebouwd = {};
-  function maakDing(soort) { if (gebouwd[soort] && soort !== 'container') { const k = gebouwd[soort], g = k.clone(); for (const n of ['leef', 'rol', 'zwaai']) if (k.userData[n]) { g.clear(); SOORT[soort].maak(g); voeg(g, true); break; } klaarzetten(g, soort); return g; }
-    const g = gebouwd[soort] = new THREE.Group(); SOORT[soort].maak(g); voeg(g, true); klaarzetten(g, soort); return g; }
+  function maakDing(soort) { const wat = soort === 'container' ? soort + kn % 5 : soort; if (gebouwd[wat]) { if (wat !== soort) kn++; const k = gebouwd[wat], g = k.clone(); for (const n of ['leef', 'rol', 'zwaai']) if (k.userData[n]) { g.clear(); SOORT[soort].maak(g); voeg(g, true); break; } klaarzetten(g, soort); return g; }
+    const g = gebouwd[wat] = new THREE.Group(); SOORT[soort].maak(g); voeg(g, true); klaarzetten(g, soort); return g; }
   function klaarzetten(g, soort) { const pak = SOORT[soort].wijze === 'pak'; g.traverse((o) => { if (o.isMesh && !o.material.transparent && !pak) { o.castShadow = true; o.receiveShadow = true; } }); g.children.forEach((o) => { o.userData.o = [o.position.clone(), o.quaternion.clone()]; }); scene.add(g); }
   function haal(soort) { const l = vrij[soort] = vrij[soort] || []; const g = l.pop() || maakDing(soort); g.visible = true; g.rotation.set(0, 0, 0); return g; }
   function terug(d) { d.g.visible = false; if (d.brok) d.g.children.forEach((o) => { if (!o.isGroup) o.visible = !!o.userData.heel; o.position.copy(o.userData.o[0]); o.quaternion.copy(o.userData.o[1]); }); vrij[d.soort].push(d.g); }
-  for (const s in SOORT) { const g = maakDing(s); g.visible = false; (vrij[s] = vrij[s] || []).push(g); }    // alvast klaar, dan hapert het niet onderweg
+  for (const s in SOORT) for (let i = s === 'sleutel' ? 16 : s === 'container' ? 5 : SOORT[s].wijze === 'pak' ? 1 : 3; i--;) { const g = maakDing(s); g.visible = false; (vrij[s] = vrij[s] || []).push(g); }    // alvast klaar, dan hapert het niet onderweg
 
   // Brokstukken: elk onderdeel vliegt los weg, valt, stuitert en rolt uit
   function breek(d, kracht, zij) { d.g.children.forEach((o) => { o.visible = !o.userData.heel; }); d.brok = d.g.children.filter((o) => !o.userData.heel).map((o) => ({ o, vx: zij * (2 + Math.random() * 5) + (Math.random() - .5) * 6 + o.position.x * 3, vy: 3 + Math.random() * kracht * .32, vz: -kracht * (.7 + Math.random() * .8), dx: (Math.random() - .5) * 14, dz: (Math.random() - .5) * 14, m: Math.min(.5, Math.min(o.scale.x, o.scale.y, o.scale.z) * .5) })); }
@@ -313,7 +314,7 @@ export function maakWereld(THREE, { r, scene, cam, zon, WINTER, uur }) {
   // De natte straat: dezelfde wereld nog eens, ondersteboven, op halve scherpte. De weg leest daar zijn spiegelbeeld uit
   function tekenSpiegel() {
     const weg = nietSpiegelen().filter((o) => o.visible); weg.forEach((o) => { o.visible = false; }); const auto = r.shadowMap.autoUpdate, sch = zon.shadow; r.shadowMap.autoUpdate = false; sm4.copy(sch.matrix); sch.matrix.multiply(OM);
-    scene.scale.y = -1; uRes.value.set(spiegel.width, spiegel.height); vuurM.uniforms.uH.value = spiegel.height * cam.projectionMatrix.elements[5] * .5; r.setRenderTarget(spiegel); r.render(scene, cam); scene.scale.y = 1; sch.matrix.copy(sm4); r.shadowMap.autoUpdate = auto; weg.forEach((o) => { o.visible = true; });
+    scene.scale.y = -1; uRes.value.set(spiegel.width, spiegel.height); vuurM.uniforms.uH.value = spiegel.height * cam.projectionMatrix.elements[5] * .5; r.setRenderTarget(spiegel); grofBeeld(scene, () => r.render(scene, cam)); scene.scale.y = 1; sch.matrix.copy(sm4); r.shadowMap.autoUpdate = auto; weg.forEach((o) => { o.visible = true; });
   }
   let eerder = false;
   function teken({ snel = 0, flits = 0, grijs = 0, zone = 'straat', dt = 0 } = {}) {
@@ -329,9 +330,9 @@ export function maakWereld(THREE, { r, scene, cam, zon, WINTER, uur }) {
   }
   const nK = new THREE.Color();
   // alles één keer klaarzetten voor de videokaart, dan hapert er onderweg niets
-  function warm() { const uit = []; scene.traverse((o) => { if (!o.visible) { uit.push(o); o.visible = true; } }); r.setRenderTarget(mooi ? vol : null); r.compile(scene, cam); r.setRenderTarget(null); uit.forEach((o) => { o.visible = false; }); }
-  // kwaliteit 4 = alles, 3 = minder scherp, 2 = zonder spiegeling, 1 = zonder gloed, 0 = ook zonder schaduw
-  function kwaliteit(k) { mooi = k >= 2; spiegelt = k >= 3; zon.castShadow = k >= 1; r.shadowMap.enabled = k >= 1; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
+  function warm() { const s = spiegelt; allesKlaar(scene, () => { r.setRenderTarget(mooi ? vol : null); r.render(scene, cam); if (s) tekenSpiegel(); r.setRenderTarget(null); }); }
+  // kwaliteit 4 = alles, 3 = minder scherp, 2 = zonder spiegeling, 1 = nog minder scherp, 0 = ook zonder gloed en schaduw
+  function kwaliteit(k) { mooi = k >= 1; spiegelt = k >= 3; const schaduw = k >= 1, anders = r.shadowMap.enabled !== schaduw; zon.castShadow = r.shadowMap.enabled = schaduw; if (anders) scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
   const opruimen = () => { [vol, a1, a2, b1, b2, c1, spiegel, helder, waas, bundel, eind, ruis, vlek, rond, doek.geometry].forEach((x) => x.dispose()); Object.values(G).forEach((x) => x.dispose()); };
   return { SOORT, voeg, haal, terug, schuif, breek, brokStap, vonk, vlam, knal, schokgolf, warm, voet, ringen, bij, teken, maat, kwaliteit, opruimen };
 }

@@ -28,7 +28,8 @@ const RL = .62, DIEP = 3.15, BREEK = [31, 20, 9], TEMPO = .38, WAARSCHUW = 1.35,
 export function maakStrijd(T, meld = () => {}, kans = Math.random) {
   const q0 = (z, massa) => ({ x: 0, y: 0, z, vx: 0, vz: 0, vy: 0, yaw: z > 0 ? Math.PI : 0, ix: 0, iz: 0, doe: 'vrij', t: 0, laad: 0, duur: 1, kracht: 0, koel: 0, goud: false, red: 0, ox: 0, oz: 0, wankels: 0, druk: 0, adem: 1, stem: 1, massa });
   const ik = q0(2.6, 1), hij = q0(-2.6, T.massa), laag = new Int8Array(VAK).fill(3), stuk = new Float32Array(VAK * 3);   // stuk: 0 = heel, boven 0 = seconden tot hij valt, -1 = weg
-  const s = { ik, hij, laag, stuk, duur: 0, bezig: false, uitslag: null }; let start = [0, 0, 0], kantje = 1, denkt = 0, plan = [0, 0], reactie = '', oog = 0, gezien = false, slim = 0, wilRed = false;
+  // T.mens = de tegenstander is geen computer maar een speler op een andere telefoon
+  const s = { ik, hij, laag, stuk, duur: 0, bezig: false, uitslag: null }, speler = (q) => q === ik || !!T.mens; let start = [0, 0, 0], kantje = 1, denkt = 0, plan = [0, 0], reactie = '', oog = 0, gezien = false, slim = 0, wilRed = false;
   s.opnieuw = () => { Object.assign(ik, q0(2.6, 1)); Object.assign(hij, q0(-2.6, T.massa)); laag.fill(3); stuk.fill(0); s.duur = 0; s.uitslag = null; s.bezig = false; start = start.map(() => Math.floor(kans() * VAK)); denkt = .35 + kans() * .4; plan = [0, 0]; reactie = ''; gezien = false; slim = 0; };
   s.opnieuw(); const vak = (x, z) => ((Math.round(Math.atan2(x, z) / STAP) % VAK) + VAK) % VAK;
   // hoe ver buiten de vloer, en welke kant op is de vloer
@@ -61,10 +62,10 @@ export function maakStrijd(T, meld = () => {}, kans = Math.random) {
     const l = Math.hypot(...plan); if (l > .1) { q.ix = plan[0] / l * T.loop; q.iz = plan[1] / l * T.loop; } if (a < 4.5) q.kijk = naar; else q.kijk = null;
   }
   function klap(van, op, nx, nz, f, soort) { op.vx = nx * f; op.vz = nz * f; if (op.doe === 'wankel') { val(op); } else if (op === hij && van.kracht < T.pantser && soort !== 'perfect' && (op.doe === 'laad' || f < 4.6)) { op.vx *= .3; op.vz *= .3; soort = 'schild'; } else { word(op, 'plat'); op.laad = 0; op.koel = Math.min(op.koel, .1); } op.druk = f; meld('raak', van, op, f, soort); }
-  const kracht = (q) => (q === ik ? 5.6 + 8.2 * q.kracht : 7.4 + 6.2 * q.kracht) * q.stem * (q.goud ? 1.15 : 1) * (q === hij ? T.duw : 1) * (1 + Math.max(0, s.duur - 42) * .025);
+  const kracht = (q) => (speler(q) ? 5.6 + 8.2 * q.kracht : 7.4 + 6.2 * q.kracht) * q.stem * (q.goud ? 1.15 : 1) * (q === hij ? T.duw : 1) * (1 + Math.max(0, s.duur - 42) * .025);
   function klein(dt) {
     for (const q of [ik, hij]) {
-      q.t += dt; q.koel -= dt; if (q.doe !== 'stoot') q.adem = Math.min(1, q.adem + dt * (q === ik ? .32 : .8));
+      q.t += dt; q.koel -= dt; if (q.doe !== 'stoot') q.adem = Math.min(1, q.adem + dt * (speler(q) ? .32 : .8));
       if (q.doe === 'ligt') continue;
       if (q.doe === 'val') { q.vy -= 21 * dt; q.y += q.vy * dt; const r = Math.hypot(q.x, q.z); if (r < 8 || q.x * q.vx + q.z * q.vz < 0) { q.x += q.vx * dt; q.z += q.vz * dt; } const r2 = Math.hypot(q.x, q.z), kern = laag[vak(q.x, q.z)]; if (r2 < RAND[kern] + .5 && r2 > .1) { const m = 2.5 * dt / r2; q.x += q.x * m; q.z += q.z * m; } if (q.y <= -DIEP) { q.y = -DIEP; word(q, 'ligt'); meld('plof', q); } continue; }
       if (q.doe === 'wankel') { q.vx *= Math.exp(-7 * dt); q.vz *= Math.exp(-7 * dt); q.x += q.vx * dt * .3; q.z += q.vz * dt * .3; const mee = -(q.ix * q.ox + q.iz * q.oz); q.red += (mee > .2 ? 1.75 * mee : -.72) * dt; if (q.red <= 0) { q.vx = q.ox * 2.4; q.vz = q.oz * 2.4; val(q); } else if (q.red >= 1) { const u = buiten(q.x, q.z); q.x += u.x * (u.a + .12) * (u.a > 0 ? 1 : 0); q.z += u.z * (u.a + .12) * (u.a > 0 ? 1 : 0); q.vx = -q.ox * 4.6; q.vz = -q.oz * 4.6; word(q, 'vrij'); q.koel = .05; meld('gered', q); } continue; }
@@ -72,7 +73,7 @@ export function maakStrijd(T, meld = () => {}, kans = Math.random) {
       const v = Math.hypot(q.vx, q.vz), l = Math.hypot(q.ix, q.iz);
       if (q.doe === 'vrij') { const d = q.kijk != null ? q.kijk : l > .15 ? Math.atan2(q.ix, q.iz) : null; if (d !== null) q.yaw += hoekjes(d - q.yaw) * na(12, dt); }
       if (q.doe === 'stoot' && q.t > s.lengte(q.kracht)) { word(q, 'herstel'); q.duur = .3 + .26 * q.kracht; q.mis = true; q.gestraft = false; meld('mis', q); }
-      else if (q.doe === 'herstel' && q.t > q.duur) { word(q, 'vrij'); q.koel = q === ik ? .16 : lerp(.55, .12, T.zin); if (q === hij && q.mis && !s.uitslag && kans() < T.dubbel && q.dubbel !== true) { q.dubbel = true; q.koel = 0; word(q, 'laad'); q.duur = T.laad * .6; q.schijn = false; meld('laad', q); } else q.dubbel = false; q.mis = false; }
+      else if (q.doe === 'herstel' && q.t > q.duur) { word(q, 'vrij'); q.koel = speler(q) ? .16 : lerp(.55, .12, T.zin); if (!speler(q) && q.mis && !s.uitslag && kans() < T.dubbel && q.dubbel !== true) { q.dubbel = true; q.koel = 0; word(q, 'laad'); q.duur = T.laad * .6; q.schijn = false; meld('laad', q); } else q.dubbel = false; q.mis = false; }
       else if (q.doe === 'plat' && q.t > .34 && v < 3.6) { word(q, 'vrij'); q.koel = Math.max(q.koel, .05); }
       const u = buiten(q.x, q.z); if (u.a > 0) { const eruit = -(q.vx * u.x + q.vz * u.z); if (q.doe === 'plat' || q.doe === 'stoot' || q.doe === 'herstel') { if (eruit > 6.4) val(q); else if (u.a > .1) wankel(q, Math.max(0, eruit)); } else if (u.a > .3) wankel(q, 0); else { q.x += u.x * u.a; q.z += u.z * u.a; if (eruit > 0) { q.vx += u.x * eruit; q.vz += u.z * eruit; } } }
     }
@@ -84,14 +85,16 @@ export function maakStrijd(T, meld = () => {}, kans = Math.random) {
     else if (s1 || s2) { const van = s1 ? ik : hij, op = s1 ? hij : ik, k = s1 ? 1 : -1, yx = Math.sin(van.yaw), yz = Math.cos(van.yaw), recht = (yx * nx + yz * nz) * k; let zx = nx * k + yx * .9, zz = nz * k + yz * .9; const l = Math.hypot(zx, zz) || 1; const tegen = op.doe === 'herstel' && op.mis, soort = recht < .5 ? 'schamp' : tegen ? 'tegen' : 'gewoon', f = kracht(van) / op.massa * (soort === 'schamp' ? .62 : tegen ? 1.32 : 1); van.vx *= .15; van.vz *= .15; word(van, 'herstel'); van.duur = .15; van.mis = false; van.gestraft = true; klap(van, op, zx / l, zz / l, f, soort); }
     else { const rv = (hij.vx - ik.vx) * nx + (hij.vz - ik.vz) * nz; if (rv < 0) { ik.vx += nx * rv * (1 - m1) * 1.2; ik.vz += nz * rv * (1 - m1) * 1.2; hij.vx -= nx * rv * m1 * 1.2; hij.vz -= nz * rv * m1 * 1.2; } }
   }
-  // inv: ix en iz = richting in de wereld, tik = net ingedrukt, vast = nog ingedrukt
-  s.stap = (dt, inv) => {
-    if (s.bezig && !s.uitslag) { s.duur += dt; breek(dt); ik.ix = inv.ix; ik.iz = inv.iz; const l = Math.hypot(ik.ix, ik.iz);
-      if (inv.tik) ik.wil = .18; else ik.wil = (ik.wil || 0) - dt;
-      if (ik.doe === 'wankel' && inv.tik) { ik.red += .09; ik.wil = 0; }
-      if (ik.wil > 0 && ik.doe === 'vrij' && ik.koel <= 0) { word(ik, 'laad'); ik.wil = 0; ik.goud = false; meld('laad', ik); }
-      if (ik.doe === 'laad') { const was = ik.laad; ik.laad = klem((ik.t - .1) / .6); if (l > .2) ik.yaw += hoekjes(Math.atan2(ik.ix, ik.iz) - ik.yaw) * na(16, dt); if (was < 1 && ik.laad >= 1) meld('vol', ik); if (!inv.vast) { if (l > .2) ik.yaw = Math.atan2(ik.ix, ik.iz); stoot(ik, ik.laad, ik.laad >= 1 && ik.t < .92); } }
-      computer(dt); hij.laad = hij.doe === 'laad' ? klem(hij.t / hij.duur) : 0; } else { ik.ix = ik.iz = hij.ix = hij.iz = 0; if (ik.doe === 'laad') word(ik, 'vrij'); if (hij.doe === 'laad') word(hij, 'vrij'); ik.laad = hij.laad = 0; }
+  // inv: ix en iz = richting in de wereld, tik = net ingedrukt, vast = nog ingedrukt. inv2 = hetzelfde van de ander, als dat een mens is
+  function bestuur(q, dt, inv) {
+    q.ix = inv.ix; q.iz = inv.iz; const l = Math.hypot(q.ix, q.iz); if (inv.tik) q.wil = .18; else q.wil = (q.wil || 0) - dt;
+    if (q.doe === 'wankel' && inv.tik) { q.red += .09; q.wil = 0; }
+    if (q.wil > 0 && q.doe === 'vrij' && q.koel <= 0) { word(q, 'laad'); q.wil = 0; q.goud = false; meld('laad', q); }
+    if (q.doe === 'laad') { const was = q.laad; q.laad = klem((q.t - .1) / .6); if (l > .2) q.yaw += hoekjes(Math.atan2(q.ix, q.iz) - q.yaw) * na(16, dt); if (was < 1 && q.laad >= 1) meld('vol', q); if (!inv.vast) { if (l > .2) q.yaw = Math.atan2(q.ix, q.iz); stoot(q, q.laad, q.laad >= 1 && q.t < .92); } }
+  }
+  s.stap = (dt, inv, inv2 = null) => {
+    if (s.bezig && !s.uitslag) { s.duur += dt; breek(dt); bestuur(ik, dt, inv); if (inv2) bestuur(hij, dt, inv2); else { computer(dt); hij.laad = hij.doe === 'laad' ? klem(hij.t / hij.duur) : 0; } }
+    else { ik.ix = ik.iz = hij.ix = hij.iz = 0; if (ik.doe === 'laad') word(ik, 'vrij'); if (hij.doe === 'laad') word(hij, 'vrij'); ik.laad = hij.laad = 0; }
     const n = Math.max(1, Math.ceil(dt / .008)); for (let i = 0; i < n; i++) klein(dt / n);
     if (s.bezig && !s.uitslag && (ik.doe === 'val' || hij.doe === 'val')) { s.uitslag = hij.doe === 'val' ? 'ik' : 'hij'; meld('punt', s.uitslag); }
   };
@@ -208,9 +211,10 @@ const CSS = `.sumo-top{position:absolute;left:50%;top:calc(66px + env(safe-area-
 .sumo-film button{position:absolute;right:var(--r);bottom:calc(9% + 10px);display:none}.sumo-film.aan button{display:block}.plein:has(.sumo-film.aan) .pl-stick{opacity:0}
 .sumo-ring{position:absolute;right:calc(var(--r) - 5px);bottom:calc(var(--o) + 13px);width:114px;height:114px;border-radius:50%;--k:0;background:conic-gradient(#ffd23a calc(var(--k)*360deg),#1b132266 0);-webkit-mask:radial-gradient(circle,#0000 49px,#000 50px);mask:radial-gradient(circle,#0000 49px,#000 50px);opacity:0;transition:opacity .12s}.sumo-ring.aan{opacity:1}.sumo-ring.vol{background:#fff6cf;box-shadow:none;filter:drop-shadow(0 0 8px #ffc040)}.sumo-ring.moe{background:conic-gradient(#ff6a4a calc(var(--k)*360deg),#1b132266 0)}
 @media (min-aspect-ratio:1/1){.sumo-top{top:calc(14px + env(safe-area-inset-top))}.sumo-naam{right:56%;bottom:46%}.sumo-naam b{font-size:44px}}`;
+// Samen: de telefoon met plek 0 rekent de strijd uit, de andere stuurt zijn duim en krijgt de stand terug. Die ziet alles een halve slag gedraaid, zodat je zelf altijd vooraan staat.
 export async function sumo(ctx) {
-  const { THREE, scene, cam, wereld, geluid, S } = ctx, band = klem(ctx.spaar.band || 1, 1, 10), T = TEGEN[band - 1], f2 = await ctx.tweede(), rustig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mijnHuid = ctx.fig.pas ? ctx.fig.pas({}).huid : '', RUIL = { stip: 'nacht', nacht: 'stip', goud: 'stip', ijs: 'nacht', bos: 'goud' }; f2.pas({ ...T.pas, huid: T.pas.huid === mijnHuid ? RUIL[mijnHuid] : T.pas.huid }, true);
+  const lijn = ctx.samen || null, baas = !lijn || lijn.ik === 0, { THREE, scene, cam, wereld, geluid, S } = ctx, band = lijn ? 5 : klem(ctx.spaar.band || 1, 1, 10), T = lijn ? { ...TEGEN[3], mens: true, naam: String(lijn.namen[1 - lijn.ik]).slice(0, 12), stijl: 'Wie eerst twee rondes wint', massa: 1, duw: 1, pantser: 0, maat: 1, hoed: null } : TEGEN[band - 1], f2 = await ctx.tweede(), rustig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!f2.geleend) { const mijnHuid = ctx.fig.pas ? ctx.fig.pas({}).huid : '', RUIL = { stip: 'nacht', nacht: 'stip', goud: 'stip', ijs: 'nacht', bos: 'goud' }; f2.pas({ ...T.pas, huid: T.pas.huid === mijnHuid ? RUIL[mijnHuid] : T.pas.huid }, true); }
   const huis2 = new THREE.Group(), tol2 = new THREE.Group(); tol2.position.y = .95; f2.pak.position.y = -.95; tol2.add(f2.pak); huis2.add(tol2); huis2.scale.setScalar(T.maat); scene.add(huis2); let hoed = null;
   if (T.hoed) { const { maakHoed } = await import(new URL('./personages.js' + V_, import.meta.url)), k = f2.pak.getObjectByName('hoofd'); hoed = maakHoed(THREE, T.hoed); hoed.position.set(0, f2.hoed.y, f2.hoed.z); if (k) k.add(hoed); }
   let D = BAK.get(S); if (!D) BAK.set(S, D = maakDecor(THREE, S)); const X = ARENA.x, Y = ARENA.y + BOVEN, Z = ARENA.z; D.groep.position.set(X, Y, Z); scene.add(D.groep); wereld.ring.visible = false;
@@ -218,12 +222,12 @@ export async function sumo(ctx) {
   const beeldVan = (h, t, f, pop, i) => ({ h, t, f, pop, i, sx: 1, sy: 1, veer: 0, vv: 0, lx: 0, lz: 0, r: 0 }), B1 = beeldVan(ctx.houder, ctx.tol, ctx.fig, pop1, 0), B2 = beeldVan(huis2, tol2, f2, pop2, 1); ctx.fig.pak.rotation.y = 0;
 
   /* scherm */
-  const el = ctx.eigen(), hx = (k) => '#' + BAND[k][1].toString(16).padStart(6, '0'); el.innerHTML = `<style>${CSS}</style><div class="sumo-film"><span>Herhaling</span><button type="button" class="pl-nee">Verder</button></div><div class="sumo-top"><div><b>Jij</b><i></i><i></i></div><u style="background:${hx(band - 1)}"></u><div><i></i><i></i><b class="n">${T.naam}</b></div></div><div class="sumo-naam"><span><u style="background:${hx(band - 1)}"></u>Band ${band}</span><b>${T.naam}</b><p>${T.stijl}</p><p>${band === 1 ? 'Houd Duw vast voor een harde stoot.' : band === 2 ? 'Rode baan op de grond? Stap opzij.' : band === 3 ? 'Duw net voor hij je raakt: alles kaatst terug.' : ''}</p></div><div class="sumo-ring"></div>`;
+  const el = ctx.eigen(), hx = (k) => '#' + BAND[k][1].toString(16).padStart(6, '0'); el.innerHTML = `<style>${CSS}</style><div class="sumo-film"><span>Herhaling</span><button type="button" class="pl-nee">Verder</button></div><div class="sumo-top"><div><b>Jij</b><i></i><i></i></div><u style="background:${hx(band - 1)}"></u><div><i></i><i></i><b class="n">${T.naam}</b></div></div><div class="sumo-naam"><span><u style="background:${hx(band - 1)}"></u>${lijn ? 'Tegen' : `Band ${band}`}</span><b>${T.naam}</b><p>${T.stijl}</p><p>${lijn ? 'Houd Duw vast voor een harde stoot.' : band === 1 ? 'Houd Duw vast voor een harde stoot.' : band === 2 ? 'Rode baan op de grond? Stap opzij.' : band === 3 ? 'Duw net voor hij je raakt: alles kaatst terug.' : ''}</p></div><div class="sumo-ring"></div>`;
   const $ = (s) => el.querySelector(s), bol = el.querySelectorAll('.sumo-top i'), ring = $('.sumo-ring'), knopEl = (el.parentElement || document).querySelector('.pl-spring'); let spatie = false, sla = false; $('.sumo-film button').onclick = () => { sla = true; }; const kd = (e) => { if (e.key === ' ') spatie = true; }, ku = (e) => { if (e.key === ' ') spatie = false; }, leeg = () => { spatie = false; }; addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', leeg);
   const klas = (e, k, a) => { if (e.classList.contains(k) !== a) e.classList.toggle(k, a); };
 
   let fase = 'intro', klok = band > 1 && ctx.spaar.sumoGezien === band ? 1.5 : 2.7, ronde = 1, score = [0, 0], cyaw = Math.PI, schok = 0, stoot = 0, stilte = 0, traag = 0, tijd = 0, juich = 0, slag = 0, over = false, wint = false, afgerond = false, terugkomst = 1, schud = null, zachtT = -9; const start = klok;
-  const kijk = new THREE.Vector3(), plek = new THREE.Vector3(), doel = new THREE.Vector3(), o3 = new THREE.Object3D(), kl = new THREE.Color(), camDir = [0, 0]; ctx.bewaar({ sumoGezien: band });
+  const kijk = new THREE.Vector3(), plek = new THREE.Vector3(), doel = new THREE.Vector3(), o3 = new THREE.Object3D(), kl = new THREE.Color(), camDir = [0, 0]; if (!lijn) ctx.bewaar({ sumoGezien: band });
   const kreet = (t, ms = 900) => ctx.roep(t, ms), vonk = (n, x, y, z, o) => wereld.vonk(n, X + x, Y + y, Z + z, o);
 
   /* wat er in de strijd gebeurt -> beeld en geluid */
@@ -247,7 +251,29 @@ export async function sumo(ctx) {
     else if (e === 'scheur') { geluid.bots(); if (a === 2 && ronde === 1) kreet('De rand breekt!', 900); }
     else if (e === 'breek') { const st = D.vallend; if (st) st.push({ l: a, i: b, y: 0, vy: 0, r: 0, ax: toeval(tijd * 7 + b) - .5, az: toeval(tijd * 3 + b) - .5, u: 0, klaar: false }); const h = b * STAP, r = (RAND[a] + RAND[a + 1]) / 2; geluid.land(); schok = Math.max(schok, .22); D.stof(5, sin(h) * r, -.1, cos(h) * r, { spreid: 1.6, maat: .6, op: .5 }); }
   }
-  const s = maakStrijd(T, meld);
+  const s = maakStrijd(T, (e, a, b, c, d) => { if (lijn && baas) seinen.push([++seinNr, e, wieIs(a), wieIs(b), c ?? null, d ?? null, e === 'raak' ? rond(b.vx) : 0, e === 'raak' ? rond(b.vz) : 0]); if (seinen.length > 14) seinen.shift(); meld(e, a, b, c, d); });
+  /* ---------- samen: stand heen, duim terug. Alles gaat herhaald over de lijn, dus een bericht mag zoekraken ---------- */
+  const rond = (x) => Math.round(x * 1000) / 1000, VELD = ['x', 'y', 'z', 'yaw', 't', 'laad', 'vx', 'vz', 'ox', 'oz', 'red', 'duur', 'kracht'], KEER = new Set(['x', 'z', 'vx', 'vz', 'ox', 'oz']), ver = { ix: 0, iz: 0, vast: false, tik: 0, was: 0 }; let seinen = [], seinNr = 0, zendT = 0, tikken = 0, doelS = null, doelT = 0, volg = 0;
+  function wieIs(q) { return q === s.ik ? 'i' : q === s.hij ? 'h' : q ?? null; }
+  function zend(dt, inv) {
+    if ((zendT -= dt) > 0) return; const direct = lijn.direct; zendT = direct ? 1 / 30 : .12; const weg_ = (o) => { if (!direct || !lijn.snel(o)) lijn.stuur(o); };
+    if (!baas) return weg_({ d: [rond(inv.ix), rond(inv.iz), inv.vast ? 1 : 0, tikken] });
+    const pak = (q) => [...VELD.map((k) => rond(q[k] || 0)), DOE.indexOf(q.doe)], stukken = []; s.stuk.forEach((w, j) => { if (w) stukken.push(j, rond(w)); });
+    weg_({ n: ++volg, f: fase, r: ronde, p: score, d: rond(s.duur), i: pak(s.ik), h: pak(s.hij), k: stukken, m: seinen });
+  }
+  if (lijn) lijn.op((b) => {
+    if (baas) { if (!Array.isArray(b.d)) return; const g = (x) => Number.isFinite(x) ? klem(x, -1, 1) : 0; ver.ix = -g(b.d[0]); ver.iz = -g(b.d[1]); ver.vast = !!b.d[2]; if (b.d[3] > ver.tik) ver.tik = b.d[3]; return; }
+    if (!(b.n > volg) || !Array.isArray(b.i) || !Array.isArray(b.h)) return; volg = b.n; doelS = b; doelT = 0;
+  });
+  // op de tweede telefoon: de stand volgen, een halve slag gedraaid
+  function volgStand(dt) {
+    const b = doelS; if (!b) return; doelT += dt; const vers = doelT <= dt + 1e-6, age = Math.min(doelT, .16);
+    for (const [q, l] of [[s.hij, b.i], [s.ik, b.h]]) { const g = {}; VELD.forEach((k, i) => { const x = Number.isFinite(l[i]) ? l[i] : 0; g[k] = KEER.has(k) ? -x : x; }); const doe = DOE[l[VELD.length]] || 'vrij', nieuw = doe !== q.doe; q.doe = doe; const tx = g.x + g.vx * age, tz = g.z + g.vz * age, sprong = Math.hypot(tx - q.x, tz - q.z) > 2.5, n = sprong ? 1 : na(22, dt); q.x += (tx - q.x) * n; q.z += (tz - q.z) * n; q.y = q.y + (g.y - q.y) * n; q.yaw += hoekjes(g.yaw + Math.PI - q.yaw) * na(24, dt); q.t = nieuw || vers ? g.t : q.t + dt; for (const k of ['laad', 'vx', 'vz', 'ox', 'oz', 'red', 'duur', 'kracht']) q[k] = g[k]; }
+    if (!vers) return; s.duur = b.d; if (b.r !== ronde) { ronde = b.r; opnieuw(); } s.laag.fill(3); const st = new Map(); for (let i = 0; i + 1 < b.k.length; i += 2) { const j = b.k[i], l = Math.floor(j / VAK); st.set(l * VAK + (j % VAK + VAK / 2) % VAK, b.k[i + 1]); } for (let j = 0; j < s.stuk.length; j++) { s.stuk[j] = st.get(j) || 0; if (s.stuk[j] < 0) s.laag[j % VAK] = Math.min(s.laag[j % VAK], Math.floor(j / VAK)); }
+    const wie = (x) => x === 'i' ? s.hij : x === 'h' ? s.ik : x; for (const m of b.m || []) if (m[0] > seinNr) { seinNr = m[0]; let [, e, x, y, z, w] = m; x = wie(x); y = wie(y); if (e === 'breek') y = (y + VAK / 2) % VAK; if (e === 'raak') { y.vx = -m[6]; y.vz = -m[7]; } if (e !== 'punt') meld(e, x, y, z, w); }
+    if (b.f !== fase && !afgerond) { const was = fase; if (b.f === 'vecht' && was !== 'vecht') { wissel('vecht', 0); kreet('Duw!', 700); geluid.turbo(); juich = .8; } else if (b.f === 'klaar') { wissel('klaar', 1.15); kreet(ronde === 1 ? 'Klaar?' : ronde === 3 ? 'Laatste ronde!' : `Ronde ${ronde}`, 850); } else if (b.f === 'val' || b.f === 'einde') { const w = b.p[1] > score[0]; if (b.p[0] + b.p[1] > score[0] + score[1]) { score = [b.p[1], b.p[0]]; punt(w); } if (b.f === 'einde') einde(); } }
+  }
+  function punt(w) { wint = score[0] > 1; over = score[0] > 1 || score[1] > 1; wissel('val', over ? 2 : 2.2); kreet(w ? (over ? 'Gewonnen!' : 'Raak!') : 'Oei!', 1200); if (w) geluid.record(); else geluid.bots(); }
   // terugspoelen: de laatste seconden bewaren
   const NR = 200, NV = 11, film = new Float32Array(NR * NV * 2), filmT = new Float64Array(NR), filmDoe = new Uint8Array(NR * 2); let fn = 0, spoelT = 0, spoelTot = 0, geraaktTerug = false, pop = null; const nu = [{}, {}];
   function neemOp() { const j = fn++ % NR; filmT[j] = tijd; [s.ik, s.hij].forEach((q, i) => { film.set([q.x, q.y, q.z, q.yaw, q.t, q.laad, q.vx, q.vz, q.ox, q.oz, q.red], (j * 2 + i) * NV); filmDoe[j * 2 + i] = DOE.indexOf(q.doe); }); }
@@ -256,7 +282,7 @@ export async function sumo(ctx) {
   function opnieuw() { s.opnieuw(); D.vallend = []; terugkomst = 0; laatste = null; fn = 0; }
   opnieuw(); terugkomst = 1;
   const wissel = (n, d) => { fase = n; klok = d; };
-  function einde() { if (afgerond) return; afgerond = true; wissel('einde', 9); klas($('.sumo-film'), 'aan', false); if (wint) ctx.bewaar({ band: Math.min(10, band + 1), sumo: (ctx.spaar.sumo || 0) + 1 }); ctx.klaar({ kop: wint ? 'Gewonnen!' : 'Net niet', tekst: wint ? (band < 10 ? `De ${BAND[band - 1][0]} band is van jou. Nu wacht ${TEGEN[band].naam}: ${TEGEN[band].stijl.toLowerCase()}.` : 'Je hebt de Oerdraak verslagen. De gouden band is van jou!') : `Het werd ${score[0]} tegen ${score[1]}. ${band > 4 ? 'Kaats zijn stoot terug, of stap opzij en duw dan.' : 'Stap opzij als hij stoot, en duw dan terug.'}`, sleutels: wint ? 14 + band * 3 : 4 + score[0] * 3, gewonnen: wint, wacht: 700 }); }
+  function einde() { if (afgerond) return; afgerond = true; wissel('einde', 9); klas($('.sumo-film'), 'aan', false); if (wint && !lijn) ctx.bewaar({ band: Math.min(10, band + 1), sumo: (ctx.spaar.sumo || 0) + 1 }); ctx.klaar({ kop: wint ? 'Gewonnen!' : 'Net niet', tekst: lijn ? `Het werd ${score[0]} tegen ${score[1]}.` : wint ? (band < 10 ? `De ${BAND[band - 1][0]} band is van jou. Nu wacht ${TEGEN[band].naam}: ${TEGEN[band].stijl.toLowerCase()}.` : 'Je hebt de Oerdraak verslagen. De gouden band is van jou!') : `Het werd ${score[0]} tegen ${score[1]}. ${band > 4 ? 'Kaats zijn stoot terug, of stap opzij en duw dan.' : 'Stap opzij als hij stoot, en duw dan terug.'}`, sleutels: lijn ? 6 + score[0] * 3 : wint ? 14 + band * 3 : 4 + score[0] * 3, gewonnen: wint, wacht: 700 }); }
 
   /* één figuur neerzetten. q = stand uit de strijd of uit de herhaling */
   function zet(w, q, an, dt) {
@@ -278,22 +304,24 @@ export async function sumo(ctx) {
       o3.position.set(x, y, z); o3.rotation.set(rx, h, rz, 'YXZ'); o3.scale.setScalar(m); o3.updateMatrix(); L.m.setMatrixAt(i, o3.matrix); L.m.setColorAt(i, kl.setRGB(k * r, k * g, k * b)); } L.m.instanceMatrix.needsUpdate = L.m.instanceColor.needsUpdate = true; });
     for (let i = 0; i < VAK; i++) { const l = s.laag[i], R = RAND[l], w = l ? s.stuk[(l - 1) * VAK + i] : 0, p = w > 0 ? .5 + .5 * sin(tijd * 18) : 0; o3.position.set(0, w > 0 ? 0 : .02, 0); o3.rotation.set(0, i * STAP, 0); o3.scale.set(R, R * .6 + 3, R).multiplyScalar(terugkomst < 1 && l === 3 ? Math.max(.001, terugkomst) : 1); o3.updateMatrix(); D.touw.setMatrixAt(i, o3.matrix); D.touw.setColorAt(i, w > 0 ? kl.setRGB(4 + p * 3, .35 + p * .4, .12) : kl.setRGB(1.7, .6, .13)); } D.touw.instanceMatrix.needsUpdate = D.touw.instanceColor.needsUpdate = true;
   }
-  function banen() { [s.ik, s.hij].forEach((q, i) => { const m = D.baan[i], u = m.material.uniforms, k = i ? T.kracht : q.laad, aan = fase === 'vecht' && q.doe === 'laad' && (i || q.laad > .02); u.a.value += ((aan ? 1 : 0) - u.a.value) * .35; m.visible = u.a.value > .03; if (!m.visible || !aan) return; u.sterk.value = i ? 1 : .5; const l = s.snelheid(k) * s.lengte(k) + RL * 1.6; m.position.set(q.x, .035 + i * .004, q.z); m.rotation.y = q.yaw; m.scale.set(1.35, 1, l); u.k.value = q.laad; u.l.value = l; const vast = i && q.duur - q.t < T.vast; if (i) u.kl.value.setRGB(vast ? 3.2 : 1.7, vast ? .22 : .06, .05); else q.laad >= 1 ? u.kl.value.setRGB(2.4, 1.5, .4) : u.kl.value.setRGB(1, .82, .5); }); }
+  function banen() { [s.ik, s.hij].forEach((q, i) => { const m = D.baan[i], u = m.material.uniforms, k = i && !T.mens ? T.kracht : q.laad, aan = fase === 'vecht' && q.doe === 'laad' && (i || q.laad > .02); u.a.value += ((aan ? 1 : 0) - u.a.value) * .35; m.visible = u.a.value > .03; if (!m.visible || !aan) return; u.sterk.value = i ? 1 : .5; const l = s.snelheid(k) * s.lengte(k) + RL * 1.6; m.position.set(q.x, .035 + i * .004, q.z); m.rotation.y = q.yaw; m.scale.set(1.35, 1, l); u.k.value = q.laad; u.l.value = l; const vast = i && (T.mens ? q.laad >= 1 : q.duur - q.t < T.vast); if (i) u.kl.value.setRGB(vast ? 3.2 : 1.7, vast ? .22 : .06, .05); else q.laad >= 1 ? u.kl.value.setRGB(2.4, 1.5, .4) : u.kl.value.setRGB(1, .82, .5); }); }
   function geluiden(dt) { slag -= dt; if (slag > 0 || fase === 'einde' || fase === 'herhaling') return; const druk = fase === 'vecht' ? klem(s.duur / 34) : 0; slag = fase === 'vecht' ? lerp(.95, .42, druk) : fase === 'klaar' ? .36 : .8; const t = D.trom[Math.floor(tijd * 3) % 2]; geluid.land(); juich = Math.max(juich, .1 + druk * .12); D.schok(t.x, t.y, t.z, 1.7, .3, 0xffb060, .5, false); }
 
   vloer(0); D.zetVolk(0, 0); ctx.tol.position.set(0, .95, 0);
   const uit = {
-    eigenStand: true, get vloer() { return s.ik.y < -.1 ? Y - 99 : Y; }, get knop() { return fase === 'intro' ? 'Verder' : fase === 'einde' || fase === 'herhaling' ? null : s.ik.doe === 'wankel' ? 'Red je!' : 'Duw'; },
+    eigenStand: true, get vloer() { return s.ik.y < -.1 ? Y - 99 : Y; }, get knop() { return fase === 'intro' ? (lijn ? null : 'Verder') : fase === 'einde' || fase === 'herhaling' ? null : s.ik.doe === 'wankel' ? 'Red je!' : 'Duw'; },
     staat: () => ({ fase, ronde, score: [...score], band, R: s.veilig(s.ik.x, s.ik.z), duur: s.duur, uitslag: s.uitslag, ik: { x: s.ik.x, z: s.ik.z, uit: s.ik.y < 0, koel: s.ik.koel, doe: s.ik.doe, laad: s.ik.laad, ox: s.ik.ox, oz: s.ik.oz }, hij: { x: s.hij.x, z: s.hij.z, uit: s.hij.y < 0, stoot: s.hij.doe === 'stoot' ? 1 : 0, doe: s.hij.doe, laad: s.hij.laad, duur: s.hij.duur }, cyaw }), strijd: s, decor: D.groep,
     stap(dt, inv) {
       const echt = dt; tijd += dt; klok -= dt; schok = Math.max(0, schok - dt * 2.6); stoot *= Math.exp(-dt * 7); juich = Math.max(0, juich - dt * .75);
-      if (stilte > 0) { stilte -= dt; dt *= .06; } else if (traag > 0) { traag -= dt; dt *= .42; }
+      if (!baas) { stilte = Math.max(0, stilte - dt); traag = 0; } else if (stilte > 0) { stilte -= dt; dt *= .06; } else if (traag > 0) { traag -= dt; dt *= .42; }
       const c = cos(cyaw), z = sin(cyaw), vast = inv.vast !== undefined ? inv.vast : spatie || !!(knopEl && knopEl.classList.contains('in')), ix = inv.x * -c + inv.y * z, iz = inv.x * z + inv.y * c;
-      if (fase === 'intro') { if (inv.tik && klok < start - .4 || klok <= 0) wissel('klaar', 1.15); }
+      if (lijn) { if (inv.tik && fase === 'vecht') tikken++; if (!baas) { volgStand(echt); zend(echt, { ix, iz, vast }); if (fase === 'intro' && klok < 0) klok = 0; } }
+      if (!baas) { /* de andere telefoon zegt wat er gebeurt */ }
+      else if (fase === 'intro') { if (!lijn && inv.tik && klok < start - .4 || klok <= 0) wissel('klaar', 1.15); }
       else if (fase === 'klaar') { if (klok <= 0) { wissel('vecht', 0); s.bezig = true; kreet('Duw!', 700); geluid.turbo(); juich = .8; } else if (klok < .95 && !over && klok + echt >= .95) kreet(ronde === 1 ? 'Klaar?' : ronde === 3 ? 'Laatste ronde!' : `Ronde ${ronde}`, 850); }
-      if (fase !== 'herhaling') { s.stap(dt, { ix, iz, tik: inv.tik && fase === 'vecht', vast }); if (dt > 0 && fase !== 'einde') neemOp(); }
-      if (fase === 'vecht' && s.uitslag) { const w = s.uitslag === 'ik'; score[w ? 0 : 1]++; wint = score[0] > 1; over = score[0] > 1 || score[1] > 1; wissel('val', over ? 2 : 2.2); kreet(w ? (over ? 'Gewonnen!' : 'Raak!') : 'Oei!', 1200); if (w) geluid.record(); else geluid.bots(); }
-      if (fase === 'val' && klok <= 0) { if (!over) { ronde++; opnieuw(); wissel('klaar', 1.25); } else if (laatste && filmT[(fn - 1) % NR] - laatste.t < 2.8 && fn > 30 && !rustig) { wissel('herhaling', 9); spoelT = Math.max(laatste.t - .5, filmT[Math.max(0, fn - NR) % NR]); spoelTot = laatste.t + 1.35; geraaktTerug = false; sla = false; [B1, B2].forEach((b) => { b.r = b.veer = b.vv = 0; }); } else einde(); }
+      if (baas && fase !== 'herhaling') { const tik2 = ver.tik > ver.was; ver.was = ver.tik; s.stap(dt, { ix, iz, tik: inv.tik && fase === 'vecht', vast }, lijn ? { ix: ver.ix, iz: ver.iz, tik: tik2 && fase === 'vecht', vast: ver.vast } : null); if (lijn) zend(echt); if (dt > 0 && fase !== 'einde') neemOp(); }
+      if (baas && fase === 'vecht' && s.uitslag) { const w = s.uitslag === 'ik'; score[w ? 0 : 1]++; punt(w); }
+      if (baas && fase === 'val' && klok <= 0) { if (!over) { ronde++; opnieuw(); wissel('klaar', 1.25); } else if (!lijn && laatste && filmT[(fn - 1) % NR] - laatste.t < 2.8 && fn > 30 && !rustig) { wissel('herhaling', 9); spoelT = Math.max(laatste.t - .5, filmT[Math.max(0, fn - NR) % NR]); spoelTot = laatste.t + 1.35; geraaktTerug = false; sla = false; [B1, B2].forEach((b) => { b.r = b.veer = b.vv = 0; }); } else einde(); }
       let a = s.ik, b = s.hij, d = dt;
       if (fase === 'herhaling') { const v = spoelT - laatste.t; d = echt * (v < -.08 ? .5 : v < .22 ? .13 : .42); spoelT += d; speelAf(spoelT); [a, b] = nu; if (!geraaktTerug && v >= 0) { geraaktTerug = true; inslag(laatste.x, laatste.z, laatste.dx, laatste.dz, laatste.f, laatste.soort); schok = .5; (wint ? B2 : B1).vv += 14; juich = 1; } if (sla || inv.tik || spoelT > spoelTot || klok <= 0) { fase = 'val'; a = s.ik; b = s.hij; einde(); } }
       zet(B1, a, b, d); zet(B2, b, a, d); vloer(fase === 'herhaling' ? 0 : dt); banen(); D.stapStof(fase === 'herhaling' ? d : dt); D.stapGolf(fase === 'herhaling' ? d * 1.6 : echt, cam); D.zetVolk(tijd, juich); geluiden(echt);

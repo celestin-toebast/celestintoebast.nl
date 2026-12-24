@@ -3,7 +3,7 @@
 // Stip Sprint (spel.js) opent apart: het plein sluit dan eerst, zodat er maar één 3D-scherm tegelijk is.
 // Opslag op het toestel: stip:plein (alles van hier) en uit stip:spel alleen sleutels, lak en lakken (gedeeld met Stip Sprint).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
-const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, HOOFD, SPOOR, maakHoed, maakBolletje }, { maakVerandering }, { samen, kan, PLEKKEN, maakKamer, nieuweCode, linkVoor }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './samen.js'].map(haal));
+const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, HOOFD, SPOOR, maakHoed, maakBolletje }, { maakVerandering }, { samen, kan, PLEKKEN, maakKamer, nieuweCode, linkVoor }, { lichteSchaduw: grof, maakMeter }, { maakSnel, maakDuel }, { maakSfeer, seizoen, BOOM }] = await Promise.all(['./stip3d.js', './plein-wereld.js', './personages.js', './plein-wordt.js', './samen.js', './licht.js', './duel.js', './plein-sfeer.js'].map(haal));
 await new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./plein.css' + V, import.meta.url); l.onload = l.onerror = ok; document.head.append(l); });
 
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), na = (k, dt) => 1 - Math.exp(-dt * k);
@@ -12,20 +12,22 @@ const lees = (s) => { try { return JSON.parse(localStorage.getItem(s)) || {}; } 
 /* ---------- de poorten. graden = volgorde in de ring, met de klok mee, 0 is recht vooruit ---------- */
 const poort = (id, naam, wat, graden, kleur, meer = {}) => ({ id, naam, wat, kleur, graden, ...meer });
 const spel = (id, naam, wat, graden, kleur, doe, rec) => poort(id, naam, wat, graden, kleur, { laad: async () => (await haal(`./plein-${id}.js`))[doe], rec }), punten = (veld, eenheid = '') => (s) => s[veld] ? `Record: ${s[veld]}${eenheid}` : '';
+// samen: true = kan met z'n tweeën, ieder op een eigen telefoon. duel = de regels van de wedstrijd (duel.js): stand(staat) = punten nu, laag = laagste wint, eigen = het spel bepaalt zelf wie wint
+const tijdT = (t) => t.toFixed(1).replace('.', ',') + ' s', met = (o, duel) => ({ ...o, samen: true, duel });
 export const POORTEN = [
   poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -12, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
-  spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -36, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''),
-  spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 12, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`),
-  spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 36, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')),
-  spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 60, 0xff5a1f, 'vuurspuwer', punten('vuur')),
-  spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -60, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')),
-  spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 84, 0xffd23a, 'schattenjacht', punten('schat')),
-  spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 108, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
-  spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
+  met(spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -36, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''), { laag: true, stand: (q) => Math.max(0, q.tijd + q.straf), balk: (q) => `ring ${Math.min(18, q.nu)}`, tekst: tijdT }),
+  met(spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 12, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`), { eigen: true }),
+  met(spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 36, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')), { eigen: true }),
+  met(spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 60, 0xff5a1f, 'vuurspuwer', punten('vuur')), { stand: (q) => q.score, tekst: (n) => `${n} punten` }),
+  met(spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -60, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')), { stand: (q) => q.hoog, tekst: (n) => `${n} hoog` }),
+  met(spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 84, 0xffd23a, 'schattenjacht', punten('schat')), { stand: (q) => q.punten, tekst: (n) => `${n} punten` }),
+  met(spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 108, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')), { stand: (q) => q.punten, tekst: (n) => `${n} punten` }),
+  met(spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''), { eigen: true }),
   { ...spel('hobbel', 'Holderdebolder', 'Hindernisbaan met een badkuip, springbed of reuzeneend', 190, 0xff6fa8, 'holderdebolder', (s) => s.hobbel ? `Sterren: ${s.hobbel} van 15` : ''), samen: true },
   { ...spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''), samen: true },
   { ...spel('slag', 'Vliegles', 'Sla de pinguïn zo ver mogelijk weg', -168, 0x58d8ff, 'vliegles', punten('slag', ' m')), samen: true },
-  spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
+  met(spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')), { eigen: true }),
   { ...spel('vonk', 'Vonk en Vloed', 'Klim samen een toren op, met vuur en water', 168, 0x4fa8ff, 'vonkEnVloed', (s) => { const v = s.vonk || {}, n = (v.ster || []).reduce((a, b) => a + (b || 0), 0); return v.open ? `Sterren: ${n} van 18` : ''; }), samen: true },
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
   spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 180, 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
@@ -63,17 +65,9 @@ const ic = (d, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" f
 const X = ic('<path d="M6 6l12 12M18 6L6 18"/>'), MENU = ic('<path d="M4 7h16M4 12h16M4 17h16"/>'), LIJST = ic('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'), KLEREN = ic('<path d="M9 3.5 3.5 6.5 5.5 11l2-1v10.5h9V10l2 1 2-4.5L15 3.5a3 3 0 0 1-6 0z"/>'), LUID = (stil) => ic('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>' + (stil ? '<path d="m16 9.5 5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>')), GELD = ic('<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8M16 7l3 3"/>', 17);
 const hex = (q) => '#' + q.toString(16).padStart(6, '0');
 
-// de draak heeft 90.000 driehoeken. Voor zijn schaduw is een grove versie genoeg: punten die dicht bij elkaar liggen vallen samen
-export function lichteSchaduw(f) {
-  f.pak.traverse((o) => {
-    const g = o.geometry, I = g && g.index; if (!o.isSkinnedMesh || !I || I.count < 60000 || Array.isArray(o.material)) return;
-    if (!g.userData.grof) { const P = g.attributes.position, vak = new Map(), wie = new Uint32Array(P.count), M = .03; for (let i = 0; i < P.count; i++) { const k = (Math.round(P.getX(i) / M) + 512) * 1048576 + (Math.round(P.getY(i) / M) + 512) * 1024 + Math.round(P.getZ(i) / M) + 512; if (!vak.has(k)) vak.set(k, i); wie[i] = vak.get(k); }
-      const uit = [], n = I.count; for (let i = 0; i < n; i += 3) { const a = wie[I.getX(i)], b = wie[I.getX(i + 1)], c = wie[I.getX(i + 2)]; if (a !== b && b !== c && a !== c) uit.push(a, b, c); } const l = new Uint32Array(n + uit.length); l.set(I.array.subarray(0, n)); l.set(uit, n); g.setIndex(new THREE.BufferAttribute(l, 1)); g.setDrawRange(0, n); g.userData.grof = [n, uit.length]; }
-    o.onBeforeShadow = () => g.setDrawRange(...g.userData.grof); o.onAfterShadow = () => g.setDrawRange(0, g.userData.grof[0]);
-  }); return f;
-}
+export const lichteSchaduw = (f) => grof(THREE, f);
 
-export async function start({ ouder = document.body, klaar, lus = true, intro = lus, kwaliteit, vanaf = null, gast = null } = {}) {
+export async function start({ ouder = document.body, klaar, lus = true, intro = lus, kwaliteit, vanaf = null, gast = null, sfeer: hoe = null } = {}) {
   const DIEREN = isDieren(), KIES = KIEZEN(DIEREN); for (const id in NAMEN) POORTEN.find((p) => p.id === id).naam = NAMEN[id][+DIEREN]; W.ROUTE.forEach((q, i) => { q[1] = DIEREN ? Math.max(ROUTE_Y[i], 4) : ROUTE_Y[i]; });   // boven zee vlieg je niet onder water
   const el = document.createElement('div'); el.className = 'plein'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Speelplein');
   el.innerHTML = `<div class="pl-stick"><i></i></div><button type="button" class="pl-spring">Spring</button><div class="pl-eigen"></div><div class="pl-stand" hidden><b></b><span></span></div><div class="pl-hint weg"></div><div class="pl-roep" aria-hidden="true"></div>
@@ -86,17 +80,19 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   let r; try { r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { el.remove(); throw e; }
   r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; el.prepend(r.domElement);
   const { scene, zon, vloer } = maakPodium(r); scene.remove(vloer); const cam = new THREE.PerspectiveCamera(58, 1, .15, 420), geluid = maakGeluid(), thema = DIEREN ? (await haal('./plein-dieren.js')).THEMA : null, grond = W.maakGrond(POORTEN, thema), wereld = W.maakWereld(THREE, { r, scene, cam, zon, poorten: POORTEN, grond, thema }); if (thema) r.setClearColor(0x9fd4ee);
+  const jaar = hoe || seizoen(), leven = maakSfeer(THREE, wereld, scene, grond, { ...jaar, nacht: !thema });
   const houder = new THREE.Group(), tol = new THREE.Group(); tol.position.y = .95; houder.add(tol); scene.add(houder);
 
   /* ---------- opslag ---------- */
-  const spaar = lees('stip:plein'), bewaar = (d) => { Object.assign(spaar, d); schrijf('stip:plein', d); }; if (!KIES[spaar.wie]) spaar.wie = Object.keys(KIES)[0]; const dierNaam = (n) => nettNaam((spaar.namen || {})[n]);   // de namen van de dieren staan alleen op dit toestel
+  const spaar = lees('stip:plein'), bewaar = (d) => { Object.assign(spaar, d); schrijf('stip:plein', d); }; if (!KIES[spaar.wie]) spaar.wie = Object.keys(KIES)[0]; if (spaar.namen && !Array.isArray(spaar.namen)) bewaar({ dierNamen: { ...spaar.namen, ...spaar.dierNamen }, namen: [] }); const dierNaam = (n) => nettNaam((spaar.dierNamen || {})[n]);   // de namen van de dieren staan alleen op dit toestel
   const geld = lees('stip:spel'); let sleutels = geld.sleutels || 0; const lakken = new Set(['stip', ...(geld.lakken || [])]); let lak = geld.lak || 'stip';
   const toonGeld = () => { $('.pl-geld b').textContent = sleutels; }, erbij = (n) => { sleutels += n; schrijf('stip:spel', { sleutels }); toonGeld(); };
   // niveau: alles wat je verdient telt mee als ervaring, uitgeven kost geen ervaring. Elk niveau is 25 zwaarder dan het vorige
   const drempel = (n) => 25 * (n - 1) * (n + 2) / 2, niveau = () => { let n = 1; while ((spaar.xp || 0) >= drempel(n + 1)) n++; return n; }, nogNodig = () => drempel(niveau() + 1) - (spaar.xp || 0);
   const toonNiv = () => { const n = niveau(), a = drempel(n), k = ((spaar.xp || 0) - a) / (drempel(n + 1) - a), q = $('.pl-niv'); q.style.setProperty('--k', k); q.setAttribute('aria-label', `Niveau ${n}`); zeg('.pl-niv b', String(n)); };
   // geeft een zin terug als je een niveau stijgt, met sleutels als beloning
-  const verdien = (n) => { const was = niveau(); bewaar({ xp: (spaar.xp || 0) + Math.max(0, n) }); const nu = niveau(); let extra = 0; for (let i = was + 1; i <= nu; i++) extra += i * 10; erbij(n + extra); toonNiv(); return extra ? `Niveau ${nu}! Je krijgt er ${extra} sleutels bij.` : ''; };
+  let blij = 0; const vier = () => { if (modus === 'loop') leven.feest(5); else blij = 5; };   // vuurwerk boven het eiland, desnoods pas als je terug bent
+  const verdien = (n) => { const was = niveau(); bewaar({ xp: (spaar.xp || 0) + Math.max(0, n) }); const nu = niveau(); let extra = 0; for (let i = was + 1; i <= nu; i++) extra += i * 10; erbij(n + extra); toonNiv(); if (extra) vier(); return extra ? `Niveau ${nu}! Je krijgt er ${extra} sleutels bij.` : ''; };
 
   /* ---------- het personage en wat hij aan heeft ---------- */
   let fig = null, wie = '', hoed = null, hoedNaam = 'geen', kop = null, krul = null, wissel = 0, spoorNaam = spaar.spoor in SPOOR ? spaar.spoor : 'geen';
@@ -139,7 +135,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   function menu() { modus = 'lijst'; const naar = (doe) => () => { venster0(); doe(); }; venster('Menu', samen.kamer && samen.kamer.ander ? 'Verlaat je het eiland, dan stop je ook met samen spelen.' : '', [['Verder spelen', venster0, 'pl-ja'], ['Alle spelletjes', naar(lijst)], ['Kleedkamer', naar(kleedkamer)], ...(DIEREN ? [['Namen van de dieren', () => dierNamen()], ['Naar de drakenwereld', () => naarEditie('draken')]] : [['Naar de dierenwereld', () => spaar.namen ? naarEditie('dieren') : dierNamen(() => naarEditie('dieren'))]]), ['Naar de kinderwereld', () => location.replace(new URL('../kinder/?stip', import.meta.url))], ['Eiland verlaten', naar(vertrek)]]); $('.pl-groot').classList.add('menu'); }
   function naarEditie(editie) { modus = 'wissel'; vensterWeg(); return door(async () => { const nieuw = KIEZEN(editie === 'dieren'), wies = { ...spaar.wies, [DIEREN ? 'dieren' : 'draken']: wie }; bewaar({ editie, wies, wie: nieuw[wies[editie]] ? wies[editie] : Object.keys(nieuw)[0] }); sluit(true); try { await start({ ouder, klaar, lus, intro, gast }); } catch (e) { console.warn(e); schrijf('stip:plein', { editie: 'draken' }); if (klaar) klaar(); } }); }
   function dierNamen(daarna) {
-    modus = 'lijst'; const dieren = Object.entries(KIEZEN(true)).filter(([, p]) => p.editie), klaarMee = () => { const namen = { ...spaar.namen }; el.querySelectorAll('[data-naam]').forEach((i) => { namen[i.dataset.naam] = nettNaam(i.value); }); bewaar({ namen }); if (daarna) return daarna(); if (fig.naam) fig.naam(dierNaam(wie)); vertel(); venster0(); };
+    modus = 'lijst'; const dieren = Object.entries(KIEZEN(true)).filter(([, p]) => p.editie), klaarMee = () => { const dierNamen = { ...spaar.dierNamen }; el.querySelectorAll('[data-naam]').forEach((i) => { dierNamen[i.dataset.naam] = nettNaam(i.value); }); bewaar({ dierNamen }); if (daarna) return daarna(); if (fig.naam) fig.naam(dierNaam(wie)); vertel(); venster0(); };
     venster('Hoe heten de dieren?', 'De naam komt op de halsband. Namen blijven op dit toestel. Speel je samen, dan ziet de ander de naam van jouw dier.', [[daarna ? 'Naar de dierenwereld' : 'Klaar', klaarMee, 'pl-ja']], dieren.map(([k, p]) => `<label class="pl-rij"><i style="background:${p.band}"></i><div><b>${p.naam}</b></div><input data-naam="${k}" maxlength="10" autocomplete="off" autocapitalize="words" placeholder="Naam" value="${dierNaam(k)}"></label>`).join(''));
   }
   function lijst() { modus = 'lijst'; venster('Spelletjes', `Je bent niveau ${niveau()}. Verdien nog ${nogNodig()} sleutels voor niveau ${niveau() + 1}.`, [['Terug', () => { modus = 'loop'; vensterWeg(); }]], POORTEN.filter((p) => p.soort !== 'kleed').map((p) => `<div class="pl-rij"><i style="background:${hex(p.kleur)}"></i><div><b>${p.naam}</b><span>${p.wat}${record(p.id) ? '. ' + record(p.id) : ''}</span></div>${p.dicht ? '<em>Komt nog</em>' : `<button type="button" class="pl-ja" data-speel="${p.id}">Spelen</button>`}</div>`).join('')); }
@@ -148,14 +144,18 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   /* ---------- een spel in, en weer terug ---------- */
   const door = (doe) => new Promise((ok) => { zwartNaar = 1; const w = async () => { if (dicht) return; try { await doe(); } finally { zwartNaar = 0; ok(); } }; if (lus) setTimeout(w, 260); else { zwart = 1; w(); } });
   function naarSprint(race) { return door(async () => { const { start: sprint } = await haal('./spel.js'), terugNaar = () => start({ ouder, klaar, gast, vanaf: race ? 'duel' : 'sprint' }).catch(() => klaar && klaar()); const held = DIEREN && KIES[wie].editie ? await PERSONAGES[wie].laad(THREE) : null; if (held) { held.pas(stijlVan(wie), true); held.naam(dierNaam(wie)); } bewaar({ sprintVan: sleutels }); sluit(true); try { sprint({ ouder, race, held, klaar: terugNaar }); } catch (e) { terugNaar(); } }); }
-  async function speel(id, met = null) {
+  const ZONDER = ['bord', 'toren', 'teken', 'casino', 'trivia'];   // vanuit deze spellen zie je het plein niet of nauwelijks, dus dan hoeft de telefoon het ook niet te tekenen
+  let duel = null, metNu = null;   // de wedstrijd om het spel heen, en met wie (alleen bij samen spelen)
+  async function speel(id, metMaat = null) {
     if (modus === 'wissel') return; const p = POORTEN.find((q) => q.id === id); if (!p || p.dicht) return; if (p.soort === 'kleed') return kleedkamer(); if (p.soort === 'duel') return samenVenster(); modus = 'wissel'; $('.pl-groot').hidden = true; toonKaart(null); geluid.poort();
     if (id === 'sprint') return naarSprint();
     return door(async () => {
       if (spel) { spel.opruimen(); spel = null; } eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan();
-      const ctx = { samen: met ? samenVoor(met) : null, verdien, S: wereld.S, eigen: () => $('.pl-eigen'), THREE, scene, cam, wereld, houder, tol, fig, geluid, spaar, bewaar, roep, hud, spoor, breed: () => breed, naar: met ? null : (n) => speel(n), tweede: async () => { if (DIEREN) { const n = wie === 'vos' ? 'ruig' : 'vos', d = lichteSchaduw(await PERSONAGES[n].laad(THREE)); d.naam(dierNaam(n)); return d; } const f = lichteSchaduw(await PERSONAGES.draak.laad(THREE)); f.pas({ huid: wie === 'draak' && lak === 'nacht' ? 'ijs' : 'nacht', ogen: 'rood', hoorns: 'reus' }, true); return f; },
-        klaar: (u) => { const op = verdien(u.sleutels); setTimeout(() => { if (dicht || !spel) return; if (op) geluid.record(); venster(u.kop, `${u.tekst} Je krijgt ${u.sleutels} sleutels.${op ? ' ' + op : ''}`, [['Naar het plein', terug], ...(u.ook ? [[u.ook[0], () => { u.ook[1](); speel(id); }]] : []), ['Nog een keer', () => met ? samenOpnieuw(id) : speel(id), 'pl-ja']]); }, lus ? u.wacht || 900 : 0); } };
-      spelId = id; const maak = await p.laad(); spel = await maak(ctx); modus = 'spel'; vensterWeg(); spel.stap(.001, { x: 0, y: 0, tik: false }); fov = spel.camera(0);
+      if (duel) { duel.opruimen(); duel = null; } metNu = metMaat; const lijn = metMaat ? samenVoor(metMaat) : null;
+      if (metMaat && p.duel) duel = maakDuel({ regels: p.duel, naam: lijn.namen[1 - lijn.ik], ik: lijn.ik, zaad: lijn.zaad, stuur: (o) => lijn.stuur({ $duel: o }), el, venster, verdien, roep, geluid, opnieuw: (zaad) => speel(id, { zaad, ik: metMaat.ik }), naarPlein: terug, sluit: vensterWeg, gewonnen: () => { blij = 6; } });
+      const ctx = { samen: lijn, verdien, S: wereld.S, eigen: () => $('.pl-eigen'), THREE, scene, cam, wereld, houder, tol, fig, geluid, spaar, bewaar, roep, hud, spoor, breed: () => breed, naar: metMaat ? null : (n) => speel(n), tweede: async () => { const f_ = lijn && await lijn.figuur(); if (f_) return leen(f_); if (DIEREN) { const n = wie === 'vos' ? 'ruig' : 'vos', d = lichteSchaduw(await PERSONAGES[n].laad(THREE)); d.naam(dierNaam(n)); return d; } const f = lichteSchaduw(await PERSONAGES.draak.laad(THREE)); f.pas({ huid: wie === 'draak' && lak === 'nacht' ? 'ijs' : 'nacht', ogen: 'rood', hoorns: 'reus' }, true); return f; },
+        klaar: (u) => { if (duel) { const d = duel; setTimeout(() => { if (!dicht && spel && d === duel) d.klaar(u, spel.staat()); }, lus ? Math.min(u.wacht || 900, 1600) : 0); return; } const op = verdien(u.sleutels); setTimeout(() => { if (dicht || !spel) return; if (op) geluid.record(); venster(u.kop, `${u.tekst} Je krijgt ${u.sleutels} sleutels.${op ? ' ' + op : ''}`, [['Naar het plein', terug], ...(u.ook ? [[u.ook[0], () => { u.ook[1](); speel(id); }]] : []), ['Nog een keer', () => metMaat ? samenOpnieuw(id) : speel(id), 'pl-ja']]); }, lus ? u.wacht || 900 : 0); } };
+      spelId = id; const maak = await p.laad(); spel = await maak(ctx); modus = 'spel'; vensterWeg(); spelOm = spel.stap(.001, { x: 0, y: 0, tik: false }); fov = spel.camera(0); if (lus) wereld.warm(); wereld.eiland(!ZONDER.includes(id));
     });
   }
   // een poort of de knop Spelen: loopt er iemand mee, dan eerst vragen of het samen of alleen is
@@ -167,10 +167,10 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   }
   const eigenLeeg = () => { const e = $('.pl-eigen'); e.innerHTML = ''; e.className = 'pl-eigen'; e.style.boxShadow = ''; };
   const samenOpnieuw = (id) => { const p = terug(); return p && p.then(() => vraag(id)); };
-  function terug() { if (modus === 'wissel') return; opZet = opWeg = null; zetten = []; modus = 'wissel'; $('.pl-groot').hidden = true; geluid.poort(); return door(() => { if (spel) spel.opruimen(); spel = null; eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan(); spawn(spelId); modus = 'loop'; vensterWeg(); beeldhoek(0); }); }
+  function terug() { if (modus === 'wissel') return; if (metNu && samen.kamer) samen.kamer.stuur('zet', { $weg: 1 }, maat2); metNu = null; if (duel) { duel.opruimen(); duel = null; } opZet = opWeg = null; zetten = []; modus = 'wissel'; $('.pl-groot').hidden = true; geluid.poort(); return door(() => { wereld.eiland(true); if (spel) spel.opruimen(); spel = null; eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan(); spawn(spelId); modus = 'loop'; vensterWeg(); beeldhoek(0); }); }
 
   /* ---------- samen: maximaal drie anderen lopen mee over het eiland, en samen een spel doen (samen.js) ---------- */
-  let zetten = [], opZet = null, opWeg = null, maat2 = '', zendKlok = 0, zendWas = '', uitKamer = [], samenOpen = false, vraagt = null, gevraagd = ''; const maatjes = new Map(), naamT = new THREE.Vector3();   // vraagt = { id, ids, ja, nee } als ik de vraag stelde, gevraagd = wie het mij vroeg
+  let maatGestopt = false, zetten = [], opZet = null, opWeg = null, maat2 = '', zendKlok = 0, zendWas = '', uitKamer = [], samenOpen = false, vraagt = null, gevraagd = ''; const maatjes = new Map(), naamT = new THREE.Vector3();   // vraagt = { id, ids, ja, nee } als ik de vraag stelde, gevraagd = wie het mij vroeg
   const naamVan = (a) => String((a && a.naam) || 'De ander').slice(0, 16), mijnNaam = () => gast ? gast.naam || 'Speler 2' : spaar.naam || (window.MIJN_CONFIG || {}).name || 'Speler 1', samenIn = (l) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} en ${l.at(-1)}`;
   const mijnKaart = () => ({ naam: mijnNaam(), wie, lak, stijl: stijlVan(wie), hoofd: spaar.hoofd || 'geen', band: dierNaam(wie) }), venster0 = () => { samenOpen = false; vraagt = null; gevraagd = ''; modus = 'loop'; vensterWeg(); };
   function vertel() { if (samen.kamer) samen.kamer.ik(mijnKaart()); }
@@ -191,24 +191,27 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     let volGezegd = false; uitKamer.forEach((f) => f()); const getal = (x, m) => Number.isFinite(x) ? klem(x, -m, m) : 0, HOUD = ['wacht', 'lopen', 'ren', 'sprong', 'vlieg'];
     uitKamer = [
       k.op('stand', (w) => { if (w === 'vol' && !volGezegd) { volGezegd = true; roep('Er zijn al vier spelers', 2600); } }), k.op('erbij', (a) => { maatHaal(a); roep(`${naamVan(a)} is er!`, 1500); geluid.record(); if (samenOpen) samenVenster(); }), k.op('ander', maatHaal),
-      k.op('weg', (a) => { roep(`${naamVan(a)} is weg`, 1300); maatWeg(a.id); if (opWeg && a.id === maat2) opWeg(); if (vraagt) antwoord(a, false); else if (gevraagd === a.id) venster0(); else if (samenOpen) samenVenster(); }),
+      k.op('weg', (a) => { roep(`${naamVan(a)} is weg`, 1300); maatWeg(a.id); if (a.id === maat2) { snelWeg(); if (duel) duel.weggegaan(); if (opWeg) opWeg(); } if (vraagt) antwoord(a, false); else if (gevraagd === a.id) venster0(); else if (samenOpen) samenVenster(); }),
       k.op('plek', (b, a) => { const m = maatjes.get(a.id); if (!m) return; const eerst = !m.D; m.D = { x: getal(b.x, 80), y: getal(b.y, 60), z: getal(b.z, 80), r: getal(b.r, 1e3) }; m.h = HOUD.includes(b.h) ? b.h : 'wacht'; m.v = getal(b.v, 20); m.bezig = b.b || ''; if (eerst) { m.g.position.copy(m.D); m.g.rotation.y = m.D.r; } }),
       k.op('racevraag', (b, a) => {
         const id = SAMEN(b.id), nee = (bezig) => k.stuur('racenee', { bezig }, a.id); if (!id) return nee(); if (vraagt) { if (a.nr > k.nr) return; k.stuur('racestop', {}, vraagt.ids); const zelfde = vraagt.id === id; vraagt = null; if (zelfde) return doeMee(k, a); }   // twee vragen tegelijk: de laagste plek wint
-        if (gevraagd && gevraagd !== a.id || (modus !== 'loop' && modus !== 'lijst')) return nee(true); modus = 'lijst'; samenOpen = false; gevraagd = a.id; geluid.turbo();
-        venster(id === 'sprint' ? `${naamVan(a)} wil racen` : `${naamVan(a)} wil ${naamPoort(id)} spelen`, id === 'sprint' ? 'Allemaal dezelfde straat. Wie na 90 seconden het verst is, wint.' : 'Ieder op een eigen telefoon.', [['Nu niet', () => { nee(); venster0(); }], ['Meedoen', () => doeMee(k, a), 'pl-ja']]);
+        if (modus === 'spel' && metNu && maatGestopt && a.id === maat2) { terug().then(() => { if (modus !== 'loop') return nee(true); vraagAan(); }); return; } vraagAan(); function vraagAan() { if (gevraagd && gevraagd !== a.id || (modus !== 'loop' && modus !== 'lijst')) return nee(true); modus = 'lijst'; samenOpen = false; gevraagd = a.id; geluid.turbo();
+        venster(id === 'sprint' ? `${naamVan(a)} wil racen` : `${naamVan(a)} wil ${naamPoort(id)} spelen`, id === 'sprint' ? 'Allemaal dezelfde straat. Wie na 90 seconden het verst is, wint.' : 'Ieder op een eigen telefoon.', [['Nu niet', () => { nee(); venster0(); }], ['Meedoen', () => doeMee(k, a), 'pl-ja']]); }
       }),
       k.op('racestop', (b, a) => { if (gevraagd === a.id) venster0(); }), k.op('racenee', (b, a) => antwoord(a, false, b.bezig)), k.op('raceja', (b, a) => antwoord(a, true)),
       k.op('racestart', (b, a) => { if (gevraagd === a.id && SAMEN(b.id) && Number.isFinite(b.zaad) && Array.isArray(b.wie) && b.wie.includes(k.id)) race(k, b.zaad, b.id, b.wie.slice(0, 4).map(String)); }),
-      k.op('zet', (b, a) => { if (a.id !== maat2) return; if (opZet) opZet(b); else if (zetten.length < 50) zetten.push(b); })
+      k.op('zet', (b, a) => { if (a.id !== maat2 || !b) return; if (b.$snel) return snel && snel.sein(b.$snel); if (b.$duel) return duel && duel.binnen(b.$duel); if (b.$weg) { maatGestopt = true; if (duel) duel.weggegaan(); if (opWeg) opWeg(); return; } if (opZet) opZet(b); else if (zetten.length < 50) zetten.push(b); })
     ]; k.anderen.forEach(maatHaal);
   }
   // spellen die samen kunnen: Stip Sprint (tot vier spelers), en elke poort met samen: true (twee spelers). Zo'n spel krijgt ctx.samen = { ik: 0 of 1, namen, zaad, stuur(object), op(doe), weg(doe) }
   const SAMEN = (id) => id === 'sprint' || POORTEN.some((p) => p.id === id && p.samen) ? id : '', naamPoort = (id) => POORTEN.find((p) => p.id === id).naam;
-  function race(k, zaad, id, wieAl) { samenOpen = false; vraagt = null; gevraagd = ''; $('.pl-groot').hidden = true; toonKaart(null); if (id !== 'sprint') { modus = 'loop'; zetten = []; maat2 = wieAl.find((x) => x !== k.id); return speel(id, { zaad, ik: wieAl[0] === k.id ? 0 : 1 }); } modus = 'wissel'; geluid.poort(); return naarSprint({ kamer: k, zaad, wie: wieAl }); }
-  const samenVoor = ({ zaad, ik }) => { const k = samen.kamer, id = maat2, n = [mijnNaam(), naamVan(k && k.wie(id))]; opZet = opWeg = null; return { ik, namen: ik ? n.reverse() : n, zaad, stuur: (o) => k && k.stuur('zet', o, id), op: (f) => { opZet = f; zetten.splice(0).forEach(f); }, weg: (f) => { opWeg = f; if (!k || !k.wie(id)) f(); },
+  function race(k, zaad, id, wieAl) { samenOpen = false; vraagt = null; gevraagd = ''; $('.pl-groot').hidden = true; toonKaart(null); if (id !== 'sprint') { modus = 'loop'; zetten = []; maat2 = wieAl.find((x) => x !== k.id); maatGestopt = false; return speel(id, { zaad, ik: wieAl[0] === k.id ? 0 : 1 }); } modus = 'wissel'; geluid.poort(); return naarSprint({ kamer: k, zaad, wie: wieAl }); }
+  let snel = null; const snelWeg = () => { if (snel) snel.sluit(); snel = null; };   // rechtstreeks tussen twee telefoons, blijft open zolang de ander er is
+  const samenVoor = ({ zaad, ik }) => { const k = samen.kamer, id = maat2, n = [mijnNaam(), naamVan(k && k.wie(id))]; opZet = opWeg = null; if (k && (!snel || snel.id !== id)) { snelWeg(); snel = maakSnel({ eerste: k.id < id, sein: (o) => k.stuur('zet', { $snel: o }, id), binnen: (b) => { if (opZet) opZet(b); } }); snel.id = id; } return { ik, namen: ik ? n.reverse() : n, zaad, snel: (o) => !!snel && snel.stuur(o), get direct() { return !!snel && snel.open; }, stuur: (o) => k && k.stuur('zet', o, id), op: (f) => { opZet = f; zetten.splice(0).forEach(f); }, weg: (f) => { opWeg = f; if (!k || !k.wie(id)) f(); },
     // het personage van de ander, aangekleed zoals op het eiland. Blijft van het eiland: na het spel weer teruggeven
     figuur: async () => { for (let i = 0; i < 100; i++) { const m = maatjes.get(id); if (!m || dicht) return null; if (m.fig) return m.fig; await new Promise((ok) => setTimeout(ok, 100)); } return null; } }; };
+  // de ander speelt mee als zichzelf: zijn figuur van het eiland gaat even naar het spel, en opruimen brengt hem terug
+  const leen = (f) => { const ouder = f.pak.parent, p = f.pak.position.clone(), r = f.pak.rotation.clone(); return Object.assign(Object.create(f), { geleend: true, opruimen() { f.pak.position.copy(p); f.pak.rotation.copy(r); if (ouder) ouder.add(f.pak); else f.pak.removeFromParent(); } }); };
   function doeMee(k, a) { modus = 'lijst'; gevraagd = a.id; k.stuur('raceja', {}, a.id); venster('Je doet mee!', k.anderen.length > 1 ? 'Wachten op de rest.' : 'Het begint zo.', [['Toch niet', () => { k.stuur('racenee', {}, a.id); venster0(); }]]); }
   function vraag(id, aan = null) {
     const k = samen.kamer; if (!k || !k.ander) return samenVenster(); samenOpen = false; modus = 'lijst'; if (id !== 'sprint' && !aan && k.anderen.length > 1) return venster('Met wie?', `${naamPoort(id)} speel je met z’n tweeën.`, [['Terug', samenVenster]], k.anderen.map((a) => `<div class="pl-rij"><div><b>${veilig(naamVan(a))}</b></div><button type="button" class="pl-ja" data-met="${id}" data-wie="${veilig(a.id)}">Vragen</button></div>`).join(''));
@@ -267,6 +270,9 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     const v = Math.hypot(P.vx, P.vz); loopt = v > .5; if (l > .12) { const d = hoekjes(Math.atan2(P.vx, P.vz) - P.yaw); P.yaw += d * na(12, dt); }
     houder.position.set(P.x, P.y, P.z); houder.rotation.y = P.yaw; tol.rotation.set(0, 0, 0); fig.stap(dt, !P.grond ? (zweef ? 'vlieg' : 'sprong') : v > 2.8 ? 'ren' : loopt ? 'lopen' : 'wacht', v, zweef); if (zweef) { houder.position.y -= .1; }
     if (v > 2 || !P.grond) spoor(dt, P.x - Math.sin(P.yaw) * .4, P.y + (zweef ? .9 : .2), P.z - Math.cos(P.yaw) * .4); if (v > 4.2 && P.grond && Math.random() < dt * 9) wereld.vonk(1, P.x, P.y + .08, P.z, { kleur: 0xcbb6a4, spreid: .8, op: .8, zw: 1, maat: .08, duur: .5 });
+    if (blij) { leven.feest(blij); blij = 0; }
+    // het cadeau onder de kerstboom, één keer per kerstdag
+    if (jaar.cadeau && spaar.cadeau !== jaar.cadeau && Math.hypot(P.x - BOOM.x, P.z - BOOM.z) < BOOM.r + 1) { bewaar({ cadeau: jaar.cadeau }); verdien(25); leven.feest(5); geluid.record(); wereld.vonk(40, BOOM.x, P.y + 1.4, BOOM.z, { kleur: 0xffd257, kracht: 3, spreid: 4, op: 6, maat: .08, duur: 1 }); roep('Fijne kerst! +25', 2200); }
     // sleutels pakken
     PLEK.forEach(([x, z, w], j) => { const q = wereld.sleutels[j]; if (q.visible && Math.hypot(P.x - x, P.z - z) < 1.15 && Math.abs(P.y + .9 - q.userData.y) < 1.6) { q.visible = false; gepakt.add(j); bewaar({ dag, gepakt: [...gepakt] }); const op = verdien(w); geluid.sleutel(gepakt.size % 8); wereld.vonk(16, x, q.userData.y, z, { kleur: 0xffc040, kracht: 4, spreid: 3, op: 3, maat: .06 }); roep(op ? `Niveau ${niveau()}!` : gepakt.size === PLEK.length ? 'Alle sleutels van vandaag!' : `+${w}`, op ? 1500 : 900); } });
     // poorten
@@ -288,11 +294,11 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     fov += (f - fov) * (dt ? na(5, dt) : 1); if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; } cam.updateProjectionMatrix();
   }
 
-  function veranderStap(dt) { if (!wordt) return fig.stap(dt, 'wacht', 0); const af = wordt.stap(dt); tol.rotation.set(0, wordt.draai, 0); tol.position.y = .95 + wordt.y; if (af) { tol.rotation.set(0, 0, 0); tol.position.y = .95; stopVerandering(); } }
+  let spelOm = houder.position; function veranderStap(dt) { if (!wordt) return fig.stap(dt, 'wacht', 0); const af = wordt.stap(dt); tol.rotation.set(0, wordt.draai, 0); tol.position.y = .95 + wordt.y; if (af) { tol.rotation.set(0, 0, 0); tol.position.y = .95; stopVerandering(); } }
   function stap(dt) {
     dt = Math.min(dt, .05); tijd += dt; zwart += klem(zwartNaar - zwart, -dt * 4.5, dt * 4.5); if (!fig) return; let om = houder.position;
-    if (modus === 'spel') { om = spel.stap(dt, { ...invoer(), tik, vast }); if (spel.knop !== undefined && $('.pl-groot').hidden) { const k = spel.knop || ''; if ($('.pl-spring').hidden === !!k) $('.pl-spring').hidden = !k; if (k) zeg('.pl-spring', k); } } else if (modus === 'loop') loop(dt); else if (modus === 'wordt') { P.y = Math.max(0, grond.hoogte(P.x, P.z)); houder.position.set(P.x, P.y, P.z); houder.rotation.y = wordt && wordt.soort === 'aan' ? P.yaw + Math.PI : P.yaw; veranderStap(dt); } else { if (modus === 'kleed') { P.y = .18; houder.position.set(P.x, P.y, P.z); houder.rotation.y = P.yaw; tol.rotation.set(0, 0, 0); if (proef && tab === 'spoor' || tab === 'spoor') spoor(dt, P.x, P.y + .3, P.z, 1.5); } if (wordt) veranderStap(dt); else fig.stap(dt, 'wacht', 0); }
-    tik = false; if (krul) krul.userData.stap(dt); if (hoed && hoed.userData.stap) hoed.userData.stap(tijd); wereld.stap(dt, om); maatStap(dt);
+    if (modus === 'spel' && duel && (duel.stap(dt, () => spel.staat()), !duel || duel.vast)) om = spelOm; else if (modus === 'spel') { om = spelOm = spel.stap(dt, { ...invoer(), tik, vast }); if (spel.knop !== undefined && $('.pl-groot').hidden) { const k = spel.knop || ''; if ($('.pl-spring').hidden === !!k) $('.pl-spring').hidden = !k; if (k) zeg('.pl-spring', k); } } else if (modus === 'loop') loop(dt); else if (modus === 'wordt') { P.y = Math.max(0, grond.hoogte(P.x, P.z)); houder.position.set(P.x, P.y, P.z); houder.rotation.y = wordt && wordt.soort === 'aan' ? P.yaw + Math.PI : P.yaw; veranderStap(dt); } else { if (modus === 'kleed') { P.y = .18; houder.position.set(P.x, P.y, P.z); houder.rotation.y = P.yaw; tol.rotation.set(0, 0, 0); if (proef && tab === 'spoor' || tab === 'spoor') spoor(dt, P.x, P.y + .3, P.z, 1.5); } if (wordt) veranderStap(dt); else fig.stap(dt, 'wacht', 0); }
+    tik = false; if (krul) krul.userData.stap(dt); if (hoed && hoed.userData.stap) hoed.userData.stap(tijd); wereld.stap(dt, om); leven.stap(dt, modus === 'loop' || modus === 'lijst' || modus === 'wordt', cam, el.clientHeight * r.getPixelRatio()); maatStap(dt);
     const h = modus === 'spel' ? (spel.vloer !== undefined ? spel.vloer : spelId === 'sumo' ? W.ARENA.y : spelId === 'vuur' ? W.VUURPLEK.y : -99) : modus === 'kleed' ? .19 : grond.hoogte(P.x, P.z), a = houder.position.y - h, v = wereld.voet; v.visible = h > -90 && a > -.3 && a < 9 && modus !== 'wissel'; if (v.visible) { const f = klem(1 - a / 7, .3, 1) * 2; v.position.set(houder.position.x, h + .04, houder.position.z); v.scale.set(f, 1, f); if (thema) { const q = (a, b) => { const y = grond.hoogte(P.x + a, P.z + b); return y < -90 || Math.abs(y - h) > .6 ? h : y; }, op = modus === 'loop' && !zweef; v.rotation.set(op ? Math.atan2(q(0, .4) - q(0, -.4), .8) * -1 : 0, 0, op ? Math.atan2(q(.4, 0) - q(-.4, 0), .8) : 0); } }
     if ((sfeer -= dt) <= 0 && modus !== 'spel') { sfeer = .62; if ((sfeerN * 7) % 5 < 3) geluid.sfeer(sfeerN); sfeerN++; }
     if (hint > 0 && (hint -= dt) <= 0) $('.pl-hint').classList.add('weg');
@@ -300,9 +306,10 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   const teken = (dt = 0) => { if (dicht || !fig || !(modus === 'spel' ? spel && (!spel.stil || !dt) : true)) return; if (modus !== 'wissel' || !dt) beeldhoek(dt); naamBij(); wereld.teken(zwart); };
 
   /* ---------- beeldlus. Haalt de telefoon het niet, dan stap voor stap minder mooi ---------- */
-  let kw = kwaliteit ?? klem(spaar.kw ?? 3, 0, 3), raf = 0, vorig = 0, traag = .016, beelden = 0; const ratio = () => Math.min(devicePixelRatio, [1, 1.4, 1.5, 2][kw]);
+  const meter = maakMeter({ top: 3, begin: kwaliteit === undefined ? spaar.meter : { kw: kwaliteit }, zet: (k) => { kw = k; wereld.kwaliteit(k); maat(); }, bewaar: (m) => bewaar({ meter: m }), klim: () => modus === 'loop' });
+  let kw = meter.kw, raf = 0, vorig = 0; const ratio = () => Math.min(devicePixelRatio, [1, 1.25, 1.6, 2][kw]);
   function maat() { const b = el.clientWidth || 1, h = el.clientHeight || 1; breed = b > h; r.setPixelRatio(ratio()); r.setSize(b, h, false); wereld.maat(b, h, ratio()); cam.aspect = b / h; cam.updateProjectionMatrix(); if (stick.id === null) stickRust(); }
-  function beeld(t) { raf = requestAnimationFrame(beeld); const dt = (t - vorig) / 1000; vorig = t; if (dt <= 0) return; if (dt < .2 && ++beelden > 50) { traag = traag * .96 + dt * .04; if (traag > .0245 && kw > 0) { kw--; beelden = 0; traag = .016; wereld.kwaliteit(kw); maat(); bewaar({ kw }); } } stap(dt); teken(Math.min(dt, .05)); }
+  function beeld(t) { raf = requestAnimationFrame(beeld); const dt = (t - vorig) / 1000; vorig = t; if (dt <= 0) return; meter.stap(dt); stap(dt); teken(Math.min(dt, .05)); }
 
   /* ---------- bediening ---------- */
   const st = $('.pl-stick'), knop = st.firstElementChild, sp = $('.pl-spring');
@@ -324,8 +331,8 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   $('[data-dicht]').onclick = () => { if (modus === 'spel') terug(); else if (modus === 'kleed') kleedUit(); else if (modus === 'lijst') { if (samen.kamer && vraagt) samen.kamer.stuur('racestop', {}, vraagt.ids); else if (samen.kamer && gevraagd) samen.kamer.stuur('racenee', {}, gevraagd); venster0(); } else if (modus === 'loop') menu(); else if (modus === 'wordt') { if (wordt) stopVerandering(); else if (gaatWeg) sluit(); } };
 
   function sluit(stilletjes = false) {
-    if (dicht) return; dicht = true; wissel++; cancelAnimationFrame(raf); clearTimeout(roepKlok); stopVerandering(); uitKamer.forEach((f) => f()); [...maatjes.keys()].forEach(maatWeg); if (!stilletjes && samen.kamer) samen.kamer.sluit(); removeEventListener('pointermove', beweeg); removeEventListener('pointerup', los); removeEventListener('pointercancel', los); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', leeg); removeEventListener('resize', maat);
-    if (spel) spel.opruimen(); geluid.dicht(); el.remove(); const w = new Set(); scene.traverse((o) => { if (o.geometry) w.add(o.geometry); if (o.material) [].concat(o.material).forEach((m) => w.add(m)); if (o.isInstancedMesh) w.add(o); }); if (scene.environment) w.add(scene.environment); w.forEach((o) => o.dispose()); wereld.opruimen(); if (fig) fig.opruimen(); r.dispose(); r.forceContextLoss(); if (!stilletjes && klaar) klaar();   // iOS geeft maar een paar 3D-schermen tegelijk
+    if (dicht) return; dicht = true; wissel++; cancelAnimationFrame(raf); clearTimeout(roepKlok); stopVerandering(); uitKamer.forEach((f) => f()); [...maatjes.keys()].forEach(maatWeg); snelWeg(); if (!stilletjes && samen.kamer) samen.kamer.sluit(); removeEventListener('pointermove', beweeg); removeEventListener('pointerup', los); removeEventListener('pointercancel', los); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', leeg); removeEventListener('resize', maat);
+    if (spel) spel.opruimen(); leven.opruimen(); geluid.dicht(); el.remove(); const w = new Set(); scene.traverse((o) => { if (o.geometry) w.add(o.geometry); if (o.material) [].concat(o.material).forEach((m) => w.add(m)); if (o.isInstancedMesh) w.add(o); }); if (scene.environment) w.add(scene.environment); w.forEach((o) => o.dispose()); wereld.opruimen(); if (fig) fig.opruimen(); r.dispose(); r.forceContextLoss(); if (!stilletjes && klaar) klaar();   // iOS geeft maar een paar 3D-schermen tegelijk
   }
   r.domElement.addEventListener('webglcontextlost', () => { if (!dicht) sluit(); }, { once: true });
 
@@ -337,5 +344,5 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   function uitleg() { if (spaar.geleerd) return; $('.pl-hint').textContent = 'Sleep links om te lopen, rechts om rond te kijken. Houd Spring vast om te zweven.'; $('.pl-hint').classList.remove('weg'); hint = 9; bewaar({ geleerd: true }); } if (!wordt) uitleg();
   if (lus) { vorig = performance.now(); raf = requestAnimationFrame(beeld); }
   // voor testen zonder beeldlus
-  return { get spel() { return spel; }, stap, teken, speel, kies, terug, kleedkamer, sluit, maat, P, cam, zet: (o) => { if (o.cy !== undefined) cy = o.cy; if (o.cp !== undefined) cp = o.cp; if (o.stick) Object.assign(stick, o.stick); if (o.tik) tik = true; if (o.vast !== undefined) vast = o.vast; if (o.kyaw !== undefined) kyaw = o.kyaw; if (o.tab) { tab = o.tab; toonKleed(); } }, samenVenster, staat: () => ({ maten: [...maatjes.values()].map((m) => ({ ...m.D, naam: m.bord.textContent, zie: m.g.visible, bezig: m.bezig })), modus, spelId, sleutels, kaart: kaart && kaart.id, wie, grond: P.grond, zweef, spel: spel && spel.staat() }), band: (b) => { spaar.band = b; return speel('sumo'); }, info: () => r.info };
+  return { get spel() { return spel; }, scene, wereld, leven, stap, teken, speel, kies, terug, kleedkamer, sluit, maat, P, cam, zet: (o) => { if (o.cy !== undefined) cy = o.cy; if (o.cp !== undefined) cp = o.cp; if (o.stick) Object.assign(stick, o.stick); if (o.tik) tik = true; if (o.vast !== undefined) vast = o.vast; if (o.kyaw !== undefined) kyaw = o.kyaw; if (o.tab) { tab = o.tab; toonKleed(); } }, samenVenster, staat: () => ({ maten: [...maatjes.values()].map((m) => ({ ...m.D, naam: m.bord.textContent, zie: m.g.visible, bezig: m.bezig })), modus, spelId, sleutels, kaart: kaart && kaart.id, wie, grond: P.grond, zweef, spel: spel && spel.staat() }), band: (b) => { spaar.band = b; return speel('sumo'); }, info: () => r.info };
 }
