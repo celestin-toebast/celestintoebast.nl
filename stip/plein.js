@@ -13,18 +13,20 @@ const lees = (s) => { try { return JSON.parse(localStorage.getItem(s)) || {}; } 
 const poort = (id, naam, wat, graden, kleur, meer = {}) => { const h = graden / 360 * TAU; return { id, naam, wat, kleur, x: Math.sin(h) * W.POORT_AF, z: -Math.cos(h) * W.POORT_AF, draai: -h, ...meer }; };
 const spel = (id, naam, wat, graden, kleur, doe, rec) => poort(id, naam, wat, graden, kleur, { laad: async () => (await haal(`./plein-${id}.js`))[doe], rec }), punten = (veld, eenheid = '') => (s) => s[veld] ? `Record: ${s[veld]}${eenheid}` : '';
 export const POORTEN = [
-  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -15, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
-  spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -45, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''),
-  spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 15, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`),
-  spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 45, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')),
-  spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 75, 0xff5a1f, 'vuurspuwer', punten('vuur')),
-  spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -75, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')),
-  spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 105, 0xffd23a, 'schattenjacht', punten('schat')),
-  spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 135, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
-  spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 165, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
-  spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -165, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
-  poort('duel', '1 tegen 1', 'Samen spelen, ieder op een eigen telefoon', -135, 0x9a6aff, { soort: 'duel' }),
-  poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -105, 0x9fd0ff, { soort: 'kleed' })
+  poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -12.86, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
+  spel('ringen', 'Ringenvlucht', 'Vlieg zo snel mogelijk door alle ringen', -38.57, 0xffa820, 'ringenvlucht', (s) => s.ringen ? `Record: ${s.ringen.toFixed(1).replace('.', ',')} s` : ''),
+  spel('sumo', 'Sumo', 'Duw je tegenstander van het platform', 12.86, 0xff3a6a, 'sumo', (s) => `Band ${s.band || 1}`),
+  spel('trivia', 'Drakentrivia', 'Quiz, alleen of met z’n tweeën', 38.57, 0x3f8dff, 'trivia', punten('triviaTop', ' punten')),
+  spel('vuur', 'Vuurspuwer', 'Schiet de stormgeesten uit de lucht', 64.29, 0xff5a1f, 'vuurspuwer', punten('vuur')),
+  spel('toren', 'Torenbouwer', 'Stapel zo hoog mogelijk, tot in de sterren', -64.29, 0x2fd07a, 'torenbouwer', punten('toren', ' hoog')),
+  spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 90, 0xffd23a, 'schattenjacht', punten('schat')),
+  spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 115.71, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
+  spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 141.43, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
+  spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -167.14, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
+  { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -141.43, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
+  { ...spel('poker', 'Pokercasino', 'Gaat binnenkort open', 167.14, 0x2fd07a, 'poker', punten('poker')), dicht: true },   // plein-poker.js komt nog
+  poort('duel', '1 tegen 1', 'Samen spelen, ieder op een eigen telefoon', -115.71, 0x9a6aff, { soort: 'duel' }),
+  poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -90, 0x9fd0ff, { soort: 'kleed' })
 ];
 
 /* ---------- geluid: korte tonen, volgt de stille stand van de iPhone ---------- */
@@ -131,7 +133,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     return door(async () => {
       if (spel) { spel.opruimen(); spel = null; } eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan();
       const ctx = { samen: met ? samenVoor(met.zaad) : null, S: wereld.S, eigen: () => $('.pl-eigen'), THREE, scene, cam, wereld, houder, tol, fig, geluid, spaar, bewaar, roep, hud, spoor, breed: () => breed, tweede: async () => { const f = lichteSchaduw(await PERSONAGES.draak.laad(THREE)); f.pas({ huid: wie === 'draak' && lak === 'nacht' ? 'ijs' : 'nacht', ogen: 'rood', hoorns: 'reus' }, true); return f; },
-        klaar: (u) => { const op = verdien(u.sleutels); setTimeout(() => { if (dicht || !spel) return; if (op) geluid.record(); venster(u.kop, `${u.tekst} Je krijgt ${u.sleutels} sleutels.${op ? ' ' + op : ''}`, [['Naar het plein', terug], ['Nog een keer', () => met ? samenOpnieuw(id) : speel(id), 'pl-ja']]); }, lus ? u.wacht || 900 : 0); } };
+        klaar: (u) => { const op = verdien(u.sleutels); setTimeout(() => { if (dicht || !spel) return; if (op) geluid.record(); venster(u.kop, `${u.tekst} Je krijgt ${u.sleutels} sleutels.${op ? ' ' + op : ''}`, [['Naar het plein', terug], ...(u.ook ? [[u.ook[0], () => { u.ook[1](); speel(id); }]] : []), ['Nog een keer', () => met ? samenOpnieuw(id) : speel(id), 'pl-ja']]); }, lus ? u.wacht || 900 : 0); } };
       spelId = id; const maak = await p.laad(); spel = await maak(ctx); modus = 'spel'; vensterWeg(); spel.stap(.001, { x: 0, y: 0, tik: false }); fov = spel.camera(0);
     });
   }
