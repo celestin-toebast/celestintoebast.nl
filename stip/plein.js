@@ -270,7 +270,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     if ((sfeer -= dt) <= 0 && modus !== 'spel') { sfeer = .62; if ((sfeerN * 7) % 5 < 3) geluid.sfeer(sfeerN); sfeerN++; }
     if (hint > 0 && (hint -= dt) <= 0) $('.pl-hint').classList.add('weg');
   }
-  const teken = (dt = 0) => { if (dicht || !fig || !(modus === 'spel' ? spel : true)) return; if (modus !== 'wissel' || !dt) beeldhoek(dt); naamBij(); wereld.teken(zwart); };
+  const teken = (dt = 0) => { if (dicht || !fig || !(modus === 'spel' ? spel && (!spel.stil || !dt) : true)) return; if (modus !== 'wissel' || !dt) beeldhoek(dt); naamBij(); wereld.teken(zwart); };
 
   /* ---------- beeldlus. Haalt de telefoon het niet, dan stap voor stap minder mooi ---------- */
   let kw = kwaliteit ?? klem(spaar.kw ?? 3, 0, 3), raf = 0, vorig = 0, traag = .016, beelden = 0; const ratio = () => Math.min(devicePixelRatio, [1, 1.4, 1.5, 2][kw]);
