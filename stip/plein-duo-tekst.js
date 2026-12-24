@@ -1,15 +1,15 @@
-// Teksten voor DUO CHAOS (teksteditie). Kies alleen feiten die vaststaan. Gewone quizvragen en jaartallen komen uit plein-vragen.js.
+// Teksten voor DUO CHAOS (teksteditie). Alle weetjes zijn op 24-12-2026 nagelopen; een nieuw weetje eerst met een bron nazoeken. Gewone quizvragen en jaartallen komen uit plein-vragen.js.
 const lees = (t) => t.trim().split('\n').map((r) => r.split('|').map((x) => x.trim()));
 
 // vraag | goed | fout | fout | fout | weetje. De eerste is altijd de openingsvraag van het allereerste potje.
 export const KENNIS = lees(`
 Welk dier heeft drie harten?|Octopus|Haai|Dolfijn|Krokodil|Twee harten pompen bloed naar de kieuwen, het derde doet de rest.
-Welke vorm heeft de poep van een wombat?|Blokjes|Sterren|Ringen|Spiralen|Daardoor rollen ze niet weg.
+Welke vorm heeft de poep van een wombat?|Blokjes|Sterren|Ringen|Spiralen|Zijn darmen drukken er vanzelf blokjes van.
 Welke kleur heeft het bloed van een degenkrab?|Blauw|Groen|Geel|Zwart|Er zit koper in, geen ijzer.
 Welke kleur heeft de huid van een ijsbeer, onder zijn vacht?|Zwart|Wit|Roze|Bruin|De haren zelf zijn doorzichtig.
 Wat is het nationale dier van Schotland?|Eenhoorn|Draak|Hert|Adelaar|Hij staat al eeuwen op het wapen.
-Wat blijft duizenden jaren goed in een dichte pot?|Honing|Kaas|Boter|Jam|Er zit te weinig water in voor bacteriën.
-Op welke planeet duurt een dag langer dan een jaar?|Venus|Mars|Jupiter|Saturnus|Venus draait heel langzaam om haar as.
+Wat bederft bijna nooit, zolang de pot dicht blijft?|Honing|Kaas|Boter|Melk|Er zit te weinig water in voor bacteriën.
+Welke planeet draait langzamer om haar as dan om de zon?|Venus|Mars|Jupiter|Saturnus|Eén keer om haar as duurt 243 dagen, om de zon 225.
 Welk dier slaapt met een half brein tegelijk?|Dolfijn|Paard|Egel|Konijn|De andere helft zorgt dat hij blijft ademen.
 Welk dier proeft met zijn poten?|Vlinder|Slang|Mol|Kikker|Zo weet hij meteen of een blad lekker is.
 Hoe noemen Engelsen een groep kraaien?|Een moord|Een begrafenis|Een heksenkring|Een schaduw|In het Engels: a murder of crows.
@@ -23,45 +23,45 @@ Welke kleur hadden veel wortels voordat oranje gewoon werd?|Paars|Blauw|Roze|Gri
 Wat is het oudst?|De universiteit van Oxford|De hoofdstad van de Azteken|De Eiffeltoren|De gloeilamp|In Oxford werd rond 1096 al lesgegeven.
 Cleopatra leefde dichter bij de maanlanding dan bij wat?|De bouw van de grote piramide|De val van het Romeinse rijk|De ontdekking van Amerika|De eerste ridders|De piramide was toen al 2500 jaar oud.
 Welke kleur heeft de zwarte doos van een vliegtuig?|Oranje|Zwart|Blauw|Zilver|Zo vind je hem sneller terug.
-Welk land heeft de meeste tijdzones, met alle gebieden overzee erbij?|Frankrijk|Rusland|Amerika|China|Het zijn er twaalf.
+Welk land heeft de meeste tijdzones, met alle gebieden overzee erbij?|Frankrijk|Rusland|Amerika|China|Het zijn er twaalf. Rusland heeft er elf.
 Welk land heeft een vlag die geen rechthoek is?|Nepal|Bhutan|Zwitserland|Mongolië|Het zijn twee driehoeken boven elkaar.
-Uit welk land komt de voorloper van de croissant?|Oostenrijk|Frankrijk|België|Spanje|Daar heet hij Kipferl.
+Uit welk land komt de voorloper van de croissant?|Oostenrijk|Portugal|België|Spanje|Daar heet hij Kipferl. Het bladerdeeg kwam later, in Frankrijk.
 Hoe lang duurde de kortste oorlog ooit ongeveer?|40 minuten|Vier uur|Twee dagen|Een week|Engeland tegen Zanzibar, in 1896.
-Tegen welk dier zette Australië in 1932 soldaten in?|Emoe|Kangoeroe|Konijn|Krokodil|De emoes wonnen eigenlijk.
+Tegen welk dier zette Australië in 1932 soldaten in?|Emoe|Kangoeroe|Konijn|Krokodil|Na ruim een maand stopte het leger. De emoes bleven.
 Op welk werelddeel leven geen mieren?|Antarctica|Australië|Europa|Afrika|Daar is het ze echt te koud.
 Waar zitten de oren van een krekel?|Op zijn voorpoten|Op zijn kop|Op zijn vleugels|Op zijn rug|Net onder de knie.
-Welk dier is het nauwst verwant aan de olifant?|Zeekoe|Nijlpaard|Neushoorn|Tapir|Ze hebben dezelfde voorouder.
-Als wat werd ketchup rond 1830 in Amerika verkocht?|Medicijn|Verf|Schoensmeer|Lijm|Het zou helpen tegen buikpijn.
+Welk dier is het nauwst verwant aan de olifant?|Zeekoe|Nijlpaard|Neushoorn|Tapir|De kleine klipdas is ook dichte familie.
+Waarvan verkochten Amerikanen rond 1835 pillen als wondermiddel?|Tomaat|Aardappel|Komkommer|Wortel|In sommige pillen zat helemaal geen tomaat.
 Welke sport is echt op de maan gespeeld?|Golf|Tennis|Honkbal|Voetbal|Alan Shepard sloeg er twee ballen weg in 1971.
-Hoe heet het harde puntje aan het eind van een veter?|Nestel|Gesp|Pin|Kram|Nu weet je het voor altijd.
+Hoe heet het harde puntje aan het eind van een veter?|Nestel|Gesp|Pin|Kram|Malie is ook een goed woord.
 Welk deel van je lichaam heeft geen bloedvaten?|Hoornvlies|Oorlel|Tong|Neus|Je oog haalt daar zuurstof uit de lucht.
-Hoeveel botten heeft een haai?|Nul|Ongeveer 50|Ongeveer 100|Ongeveer 200|Zijn skelet is van kraakbeen.
-Welke planeet zou op water drijven, als er een bad groot genoeg was?|Saturnus|Mars|Mercurius|Venus|Saturnus is lichter dan water.
-In welk land mag je geen cavia alleen houden?|Zwitserland|Noorwegen|Japan|Canada|Een cavia heeft daar recht op gezelschap.
+Hoeveel botten heeft een haai?|Nul|Ongeveer 50|Ongeveer 100|Ongeveer 200|Zijn hele skelet is van kraakbeen.
+Welke planeet is gemiddeld lichter dan evenveel water?|Saturnus|Mars|Mercurius|Venus|Hij bestaat vooral uit waterstof en helium.
+In welk land mag je geen cavia alleen houden?|Zwitserland|Noorwegen|Japan|Canada|Dat staat daar in de regels voor dierenwelzijn.
 Waarmee wasten de Romeinen hun kleren?|Urine|Melk|Wijn|Olijfolie|De ammoniak haalt vet weg.
 Wat smokkelde een astronaut in 1965 mee de ruimte in?|Een broodje vlees|Een pizza|Een hamburger|Een appeltaart|De kruimels zweefden door de cabine.
-Welk dier maakt zoemende geluiden in de nacht?|Giraffe|Zebra|Kameel|Struisvogel|Heel laag, je hoort het bijna niet.
-Hoeveel neusgaten gebruikt je neus meestal vooral tegelijk?|Eén|Twee|Geen|Dat verschilt per land|Om de paar uur wisselen ze van dienst.
-Wat was het eerste dat ooit online verkocht werd op eBay?|Een kapotte laserpen|Een oude laptop|Een stripboek|Een paar sokken|De koper verzamelde kapotte laserpennen.
+Welk dier maakt zoemende geluiden in de nacht?|Giraffe|Zebra|Kameel|Struisvogel|Een lage bromtoon, opgenomen in dierentuinen.
+Welke kleur heeft de lucht rond de ondergaande zon op Mars?|Blauw|Groen|Paars|Roze|Dat komt door het fijne stof in de lucht.
+Wat was het eerste dat op eBay verkocht werd?|Een kapotte laserpen|Een oude laptop|Een stripboek|Een paar sokken|In 1995, voor 14,83 dollar.
 `);
 
 // vraag | antwoord | eenheid (naast de jaartallen en maten uit plein-vragen.js)
 export const SCHATTEN = lees(`
-Hoeveel gulden kreeg je voor 100 euro?|220|gulden
+Hoeveel gulden was 100 euro waard?|220|gulden
 Je hebt van elke euromunt er één, van 1 cent tot en met 2 euro. Hoeveel cent is dat samen?|388|cent
 Je hebt van elk eurobiljet er één, van 5 tot en met 500 euro. Hoeveel euro is dat?|885|euro
-Hoeveel dollar kostte de goedkoopste eerste iPhone in 2007?|499|dollar
+Hoeveel dollar kostte de goedkoopste iPhone in Amerika toen hij in 2007 uitkwam?|499|dollar
 Hoeveel botten heeft een volwassen mens?|206|botten
 Hoeveel seconden zitten er in een dag?|86400|seconden
 Hoeveel uur zit er in een jaar van 365 dagen?|8760|uur
 Hoeveel toetsen heeft een gewone piano?|88|toetsen
 Hoeveel stippen staan er op twee dobbelstenen samen?|42|stippen
-Hoeveel traptreden zijn er naar de top van de Eiffeltoren?|1665|treden
+Hoeveel traptreden zijn er van de grond tot de top van de Eiffeltoren?|1665|treden
 Hoeveel kilometer is het hemelsbreed van Amsterdam naar Parijs?|430|kilometer
 Hoeveel kilometer is het vliegen van Amsterdam naar New York?|5850|kilometer
 Hoeveel meter is een marathon?|42195|meter
-Hoeveel kilometer legt geluid in een uur af door de lucht?|1235|kilometer
-Hoeveel kilometer legt licht in één seconde af?|300000|kilometer
+Hoeveel kilometer legt geluid in een uur af door lucht van 20 graden?|1235|kilometer
+Hoeveel kilometer legt licht in één seconde af, afgerond?|300000|kilometer
 Hoe lang is de Elfstedentocht ongeveer?|200|kilometer
 Hoe diep is het diepste punt van de zee ongeveer?|11000|meter
 Hoeveel minuten zitten er in een week?|10080|minuten
@@ -263,23 +263,23 @@ Liedje|🖌️ ⚫|Paint It Black
 Liedje|👉 ☀️ 🎶|Here Comes the Sun
 Liedje|💡 😵 🌃|Blinding Lights
 Liedje|🌍 👶 👧|We Are the World
-Spreekwoord|🐱 🌳 👀|De kat uit de boom kijken
-Spreekwoord|🪰 🪰 👋|Twee vliegen in één klap
-Spreekwoord|🍎 ⬇️ 🌳|De appel valt niet ver van de boom
-Spreekwoord|🐱 🚪 🐭 💃|Als de kat van huis is, dansen de muizen
-Spreekwoord|🚪 🏠 🤕|Met de deur in huis vallen
-Spreekwoord|🐘 🍽️ 💥|Een olifant in de porseleinkast
-Spreekwoord|🐕 🗣️ 🦷 ❌|Blaffende honden bijten niet
-Spreekwoord|🍪 👉 😬|Een koekje van eigen deeg
-Spreekwoord|🐄 ✊ 💪|De koe bij de horens vatten
-Spreekwoord|🍎 ⚖️ 🍐|Appels met peren vergelijken
-Spreekwoord|💰 ❌ 🔙|Het geld groeit niet op mijn rug
-Spreekwoord|💐 🚪 🥳|De bloemetjes buiten zetten
-Spreekwoord|🌅 🥇 👄|De morgenstond heeft goud in de mond
-Spreekwoord|🕳️ 👷 😵|Wie een kuil graaft voor een ander, valt er zelf in
-Spreekwoord|1️⃣ 🐦 ❌ ☀️|Eén zwaluw maakt nog geen zomer
-Spreekwoord|❤️ 🙈|Liefde maakt blind
-Spreekwoord|🎁 🐴 👄 ❌|Een gegeven paard kijk je niet in de bek
+Gezegde|🐱 🌳 👀|De kat uit de boom kijken
+Gezegde|🪰 🪰 👋|Twee vliegen in één klap
+Gezegde|🍎 ⬇️ 🌳|De appel valt niet ver van de boom
+Gezegde|🐱 🚪 🐭 💃|Als de kat van huis is, dansen de muizen
+Gezegde|🚪 🏠 🤕|Met de deur in huis vallen
+Gezegde|🐘 🍽️ 💥|Een olifant in de porseleinkast
+Gezegde|🐕 🗣️ 🦷 ❌|Blaffende honden bijten niet
+Gezegde|🍪 👉 😬|Een koekje van eigen deeg
+Gezegde|🐄 ✊ 💪|De koe bij de horens vatten
+Gezegde|🍎 ⚖️ 🍐|Appels met peren vergelijken
+Gezegde|💰 ❌ 🔙|Het geld groeit mij niet op de rug
+Gezegde|💐 🚪 🥳|De bloemetjes buiten zetten
+Gezegde|🌅 🥇 👄|De morgenstond heeft goud in de mond
+Gezegde|🕳️ 👷 😵|Wie een kuil graaft voor een ander, valt er zelf in
+Gezegde|1️⃣ 🐦 ❌ ☀️|Eén zwaluw maakt nog geen zomer
+Gezegde|❤️ 🙈|Liefde maakt blind
+Gezegde|🎁 🐴 👄 ❌|Een gegeven paard moet je niet in de bek kijken
 `);
 
 export const PRAAT = {
