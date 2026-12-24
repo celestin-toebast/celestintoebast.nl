@@ -67,7 +67,7 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond }) {
 
   /* ---------- licht: laag warm avondlicht van links, blauw van de hemel, koel tegenlicht van de maan ---------- */
   const hemel = new THREE.HemisphereLight(0x7f97ff, 0x4d4a86, 1.45); scene.add(hemel); const ZON = 2.3; zon.color.set(0xffb489); zon.intensity = ZON; scene.environmentIntensity = .75;
-  scene.children.forEach((l) => { if (l.isDirectionalLight && l !== zon) { l.color.set(0x6d8dff); l.intensity = 1.5; l.position.set(4, 5, -9); } });
+  let tegen = null; scene.children.forEach((l) => { if (l.isDirectionalLight && l !== zon) { tegen = l; l.color.set(0x6d8dff); l.intensity = 1.5; l.position.set(4, 5, -9); } });
   Object.assign(zon.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 70 }); zon.shadow.mapSize.set(2048, 2048); zon.shadow.bias = -.0005; zon.shadow.normalBias = .06; zon.shadow.radius = 3; zon.shadow.camera.updateProjectionMatrix(); scene.add(zon.target);
   const vuurL = new THREE.PointLight(0xff7a2a, 40, 22, 1.7); vuurL.position.set(0, 3, 0); scene.add(vuurL);
 
@@ -228,10 +228,13 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond }) {
   // 0 = bij het eiland, 1 = tussen de sterren (Torenbouwer)
   const MIST = scene.fog.color.clone(), RUIMTE = C(0x120c34); function hoogte(k) { lU.hoog.value = k; scene.fog.color.lerpColors(MIST, RUIMTE, k); zon.intensity = lerp(ZON, ZON * .75, k); wolkU.op.value = 1 - k; wolken.visible = k < .98; }
 
+  // voor een spel met een eigen lucht (Drakenkart): het licht om te lenen, en spiegelingen van een andere hemel
+  function omgeving(hemelbol) { const s = new THREE.Scene(), oud = hemelbol.parent, m = new THREE.MeshBasicMaterial({ color: C(0xffa050, 6) }), g = new THREE.SphereGeometry(1, 10, 6); s.add(hemelbol); for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(g, m), h = i / 6 * TAU; l.position.set(Math.cos(h) * 13, 2 + (i % 3) * 2, Math.sin(h) * 13); s.add(l); } const d = pm.fromScene(s, .015, .1, 500); if (oud) oud.add(hemelbol); m.dispose(); g.dispose(); return d; }
+
   /* ---------- per beeld ---------- */
-  const mid = new V3();
+  const mid = new V3(), ZONW = new V3(-16, 24, 13);
   // het licht en het vak met echte schaduw (34 m) om een plek heen leggen
-  function zonOp(bij) { mid.copy(bij); const kx = 34 / 2048; mid.x = Math.round(mid.x / kx) * kx; mid.z = Math.round(mid.z / kx) * kx; zon.target.position.copy(mid); zon.position.set(mid.x - 16, mid.y + 24, mid.z + 13); zon.target.updateMatrixWorld(); zon.updateMatrixWorld(); }
+  function zonOp(bij) { mid.copy(bij); const kx = 34 / 2048; mid.x = Math.round(mid.x / kx) * kx; mid.z = Math.round(mid.z / kx) * kx; zon.target.position.copy(mid); zon.position.copy(mid).add(ZONW); zon.target.updateMatrixWorld(); zon.updateMatrixWorld(); }
   function stap(dt, bij) {
     tijd.value += dt; S.wind.value = tijd.value; const t = tijd.value; vuurL.intensity = 30 + 7 * Math.sin(t * 11) + 5 * Math.sin(t * 17.3);
     sleutels.forEach((s, i) => { if (s.visible) { s.rotation.y = t * 2.2 + i; s.position.y = s.userData.y + Math.sin(t * 2 + i) * .08; } });
@@ -269,5 +272,5 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond }) {
   // kwaliteit 3 = alles, 2 = minder scherp en zonder schaduw in hoeken, 1 = zonder gloed, 0 = ook zonder schaduw en gras
   function kwaliteit(k) { mooi = k >= 2; const h = k >= 3 && type === THREE.HalfFloatType; if (h !== metHoeken) { metHoeken = h; vol.dispose(); vol = rt({ depthBuffer: true, samples: 4, ...(h ? { depthTexture: diep() } : {}) }); vol.setSize(...VM); } zon.castShadow = r.shadowMap.enabled = k >= 1; gras.visible = k >= 1; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
   const opruimen = () => { if (vol.depthTexture) vol.depthTexture.dispose(); [vol, a1, a2, b1, b2, o1, o2, helder, waas, hoek, glad, eind, doek.geometry, ...weg, ...Object.values(G)].forEach((x) => x.dispose()); S.opruimen(); };
-  return { S, hoogte, stap, teken, zonOp, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, kleed, tijd, TEMPEL };
+  return { S, hoogte, stap, teken, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, kleed, tijd, TEMPEL };
 }
