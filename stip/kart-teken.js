@@ -1,0 +1,10 @@
+// De tekens en namen van de voorwerpen in Drakenkart. Los bestand: de telefoon als stuur (tv-mee.js) laadt alleen dit.
+export const NAMEN = { vuurbal: 'Vuurbal', honing: 'Honing', peper: 'Peper', schild: 'Schild', wind: 'Windvlaag', rook: 'Rookwolk', donder: 'Donder', gouden: 'Gouden vlucht' };
+export const TEK = {
+  vuurbal: '<path d="M12 2.5c.6 4 5.8 5.600 5.800 11a5.800 5.800 0 0 1-11.600 0c0-2.600 1.500-3.700 2-5.700 1.400.7 2 1.700 2.200 2.900C11.900 8.500 12.300 5.500 12 2.500z" fill="#ff7a2a" stroke="#ffd9a0"/>', schild: '<path d="M12 3l7.500 2.800v5.400c0 4.700-3.100 8-7.500 9.800-4.400-1.800-7.500-5.100-7.500-9.800V5.800z" fill="#3fa8ff" stroke="#dff1ff"/>',
+  wind: '<path d="M3 9h10.500a2.800 2.800 0 1 0-2.700-3.600M3 13h15a2.800 2.800 0 1 1-2.700 3.600M3 17h7.500a2.200 2.200 0 1 1-2 3" stroke="#bff4ff" stroke-width="2.400"/>', honing: '<path d="M6 8h12l1.500 3v6.500a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3V11zM7 4.500h10V8H7z" fill="#ffb21a" stroke="#fff0c0"/>',
+  peper: '<path d="M15.500 6.500c3.300 1.700 3.400 6.500.2 9.700-3 3-7.300 4.300-11.200 3.900 4.300-1.700 5.700-4.500 6.500-8 .6-2.800 2-6.500 4.500-5.600z" fill="#ff3a3a" stroke="#ffd0c0"/><path d="M15 6.500c.2-1.800 1.200-3.200 3-3.700" stroke="#7fe07a" stroke-width="2.400"/>',
+  rook: '<path d="M7 19a4.200 4.200 0 0 1-.8-8.300A5.200 5.200 0 0 1 16 8.300 4.600 4.600 0 0 1 17.500 17.300 4 4 0 0 1 11 19.200 5 5 0 0 1 7 19z" fill="#7d769c" stroke="#e0daf5"/>', donder: '<path d="M13.500 2.500 5.500 13.500h5l-1.500 8 9-12h-5.500z" fill="#ffe14a" stroke="#fff8c8"/>',
+  gouden: '<path d="M12 13C9 6 5.500 5 2.500 5.500c1 5.500 3.500 8.500 7 9.500zM12 13c3-7 6.500-8 9.500-7.500-1 5.500-3.500 8.500-7 9.500z" fill="#ffc62e" stroke="#fff2b8"/><path d="M12 11.500l2 4.500-2 4.500-2-4.500z" fill="#fff2b8" stroke="#ffc62e"/>'
+};
+export const icoon = (naam, s = '1em') => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TEK[naam]}</svg>`;
