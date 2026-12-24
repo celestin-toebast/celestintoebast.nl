@@ -25,7 +25,7 @@ export const POORTEN = [
   spel('kart', 'Drakenkart', 'Race in een kart, met bochten, sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''),
   spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
-  spel('poker', 'Pokercasino', 'Leer pokeren en speel tegen de bots', 180, 0x2fd07a, 'poker', (s) => s.poker ? `Gewonnen: ${s.poker}` : ''),
+  spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 180, 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', -108, 0x9a6aff, { soort: 'duel' }),
   poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -84, 0x9fd0ff, { soort: 'kleed' })
 ];
