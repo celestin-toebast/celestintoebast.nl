@@ -9,8 +9,8 @@ await new Promise((ok) => { const l = document.createElement('link'); l.rel = 's
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), na = (k, dt) => 1 - Math.exp(-dt * k);
 const lees = (s) => { try { return JSON.parse(localStorage.getItem(s)) || {}; } catch (e) { return {}; } }, schrijf = (s, d) => { try { localStorage.setItem(s, JSON.stringify({ ...lees(s), ...d })); } catch (e) { /* privémodus: niet bewaren */ } };
 
-/* ---------- de poorten. graden = richting vanaf het midden, 0 is recht vooruit ---------- */
-const poort = (id, naam, wat, graden, kleur, meer = {}) => { const h = graden / 360 * TAU; return { id, naam, wat, kleur, x: Math.sin(h) * W.POORT_AF, z: -Math.cos(h) * W.POORT_AF, draai: -h, ...meer }; };
+/* ---------- de poorten. graden = volgorde in de ring, met de klok mee, 0 is recht vooruit ---------- */
+const poort = (id, naam, wat, graden, kleur, meer = {}) => ({ id, naam, wat, kleur, graden, ...meer });
 const spel = (id, naam, wat, graden, kleur, doe, rec) => poort(id, naam, wat, graden, kleur, { laad: async () => (await haal(`./plein-${id}.js`))[doe], rec }), punten = (veld, eenheid = '') => (s) => s[veld] ? `Record: ${s[veld]}${eenheid}` : '';
 export const POORTEN = [
   poort('sprint', 'Stip Sprint', 'Ren, spring en duik zo ver je kunt', -12, 0x30c8ff, { rec: () => { const m = Math.floor(lees('stip:spel').record || 0); return m ? `Record: ${m} m` : ''; } }),
@@ -22,6 +22,7 @@ export const POORTEN = [
   spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 84, 0xffd23a, 'schattenjacht', punten('schat')),
   spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 108, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
   spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
+  { ...spel('hobbel', 'Holderdebolder', 'Hindernisbaan met een badkuip, springbed of reuzeneend', 190, 0xff6fa8, 'holderdebolder', (s) => s.hobbel ? `Sterren: ${s.hobbel} van 15` : ''), samen: true },
   { ...spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''), samen: true },
   spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
@@ -29,6 +30,8 @@ export const POORTEN = [
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', -108, 0x9a6aff, { soort: 'duel' }),
   poort('kleed', 'Kleedkamer', 'Kies en verander je personage', -84, 0x9fd0ff, { soort: 'kleed' })
 ];
+// het getal bij een poort bepaalt alleen de volgorde. De poorten verdelen zich vanzelf gelijk over de ring, dus een poort erbij kan zonder de rest te verzetten
+[...POORTEN].sort((a, b) => (a.graden + 360) % 360 - (b.graden + 360) % 360).forEach((p, i, l) => { const h = (i + .5) / l.length * TAU; Object.assign(p, { x: Math.sin(h) * W.POORT_AF, z: -Math.cos(h) * W.POORT_AF, draai: -h }); });
 
 // De editie bepaalt de wereld en wie je kunt zijn (stip:plein, editie). In de dierenwereld horen de vier dieren; Stip zelf hoort overal.
 const isDieren = () => lees('stip:plein').editie === 'dieren', KIEZEN = (dieren) => Object.fromEntries(Object.entries(PERSONAGES).filter(([k, p]) => k === 'bolletje' || (p.editie || 'draken') === (dieren ? 'dieren' : 'draken')));
