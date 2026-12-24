@@ -15,13 +15,15 @@ export async function maakBolletje(THREE) {
 export const PERSONAGES = {
   draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
   jade: { naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
+  storm: { naam: 'Storm', wat: 'Razendsnel, vol bliksem', async laad(THREE) { return (await haal('./storm.js')).maakMech(THREE); } },
+  brok: { naam: 'Brok', wat: 'Loodzwaar, met lava', async laad(THREE) { return (await haal('./brok.js')).maakMech(THREE); } },
   bolletje: { naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
 };
 
 // Een editie is een wereld met eigen personages. Nu alleen draken; later bijvoorbeeld honden. spelers = wie je bent op de tv, op volgorde van binnenkomst, met de kleur van je naambord.
 export const EDITIES = {
   draken: { naam: 'Draken', spelers: [
-    { wie: 'draak', stijl: { huid: 'stip' }, kleur: '#e0332c' }, { wie: 'jade', kleur: '#3fae52' }, { wie: 'draak', stijl: { huid: 'ijs' }, kleur: '#4aa8e8' }, { wie: 'draak', stijl: { huid: 'goud' }, kleur: '#e8a02a' }
+    { wie: 'draak', stijl: { huid: 'stip' }, kleur: '#e0332c' }, { wie: 'jade', kleur: '#3fae52' }, { wie: 'storm', kleur: '#2f7cf0' }, { wie: 'brok', kleur: '#e8a02a' }
   ] }
 };
 
