@@ -43,7 +43,7 @@ export function maakKamer({ code, gast = false, ik = {} }) {
         if (!i.gast) return; const nieuw = !lijst[v]; if (nieuw) { const vrij = [1, 2, 3].slice(0, PLEKKEN - 1).find((n) => !Object.values(lijst).includes(n)); if (!vrij) return stuur('vol', {}, v); lijst = { ...lijst, [v]: vrij }; } if (nieuw || i.terug) hallo(false); zetIn(v, i);
       } else if (!i.gast) {
         baas = v; const l = i.lijst && typeof i.lijst === 'object' ? i.lijst : {}, vreemd = Object.keys(l).some((x) => x !== id && !mensen.has(x)); lijst = l; nr = l[id] || 9; if (l[id]) { zetIn(v, i); for (const x of [...mensen.keys()]) if (x !== v && !l[x]) los(x); } if (vreemd || i.terug || !l[id]) hallo(!!vreemd || !l[id]);
-      } else if (lijst[v]) { zetIn(v, i); if (i.terug) hallo(false); }
+      } else if (lijst[v] && lijst[id]) { zetIn(v, i); if (i.terug) hallo(false); }
       return;
     }
     if (s === 'vol') return meld('stand', 'vol'); if (s === 'wie') return hallo(true);

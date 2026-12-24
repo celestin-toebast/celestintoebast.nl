@@ -159,9 +159,9 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   }
   function naamBij() { maatjes.forEach((m) => { const e = m.bord; let aan = m.g.visible && modus === 'loop'; if (aan) { naamT.copy(m.g.position); naamT.y += 2.45; naamT.project(cam); aan = naamT.z < 1 && Math.abs(naamT.x) < 1.1 && Math.abs(naamT.y) < 1.1; if (aan) e.style.transform = `translate(${((naamT.x + 1) / 2 * el.clientWidth).toFixed(1)}px,${((1 - naamT.y) / 2 * el.clientHeight).toFixed(1)}px) translate(-50%,-100%)`; } if (e.hidden === aan) e.hidden = !aan; }); }
   function koppel(k) {
-    uitKamer.forEach((f) => f()); const getal = (x, m) => Number.isFinite(x) ? klem(x, -m, m) : 0, HOUD = ['wacht', 'lopen', 'ren', 'sprong', 'vlieg'];
+    let volGezegd = false; uitKamer.forEach((f) => f()); const getal = (x, m) => Number.isFinite(x) ? klem(x, -m, m) : 0, HOUD = ['wacht', 'lopen', 'ren', 'sprong', 'vlieg'];
     uitKamer = [
-      k.op('erbij', (a) => { maatHaal(a); roep(`${naamVan(a)} is er!`, 1500); geluid.record(); if (samenOpen) samenVenster(); }), k.op('ander', maatHaal),
+      k.op('stand', (w) => { if (w === 'vol' && !volGezegd) { volGezegd = true; roep('Er zijn al vier spelers', 2600); } }), k.op('erbij', (a) => { maatHaal(a); roep(`${naamVan(a)} is er!`, 1500); geluid.record(); if (samenOpen) samenVenster(); }), k.op('ander', maatHaal),
       k.op('weg', (a) => { roep(`${naamVan(a)} is weg`, 1300); maatWeg(a.id); if (opWeg && a.id === maat2) opWeg(); if (vraagt) antwoord(a, false); else if (gevraagd === a.id) venster0(); else if (samenOpen) samenVenster(); }),
       k.op('plek', (b, a) => { const m = maatjes.get(a.id); if (!m) return; const eerst = !m.D; m.D = { x: getal(b.x, 80), y: getal(b.y, 60), z: getal(b.z, 80), r: getal(b.r, 1e3) }; m.h = HOUD.includes(b.h) ? b.h : 'wacht'; m.v = getal(b.v, 20); m.bezig = b.b || ''; if (eerst) { m.g.position.copy(m.D); m.g.rotation.y = m.D.r; } }),
       k.op('racevraag', (b, a) => {
