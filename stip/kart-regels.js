@@ -2,6 +2,7 @@
 // Gebruikt maakBaan van Drakenrace (plein-race.js). Iedereen rijdt in baanmaten: s = meters langs de baan, d = meters naar rechts van het midden, h = hoeveel hij naar rechts kijkt.
 // Renner 0 tot en met mensen - 1 zijn spelers, de rest rijdt vanzelf. Per speler één invoer: { stuur, drift (vast), truc (tik), ding (tik) }.
 const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, na = (k, dt) => 1 - Math.exp(-dt * k);
+const { WAGENS } = await import(new URL('./kart-wagens.js' + new URL(import.meta.url).search, import.meta.url));
 const toeval = (i) => { const x = Math.sin(i * 127.1 + 11.3) * 43758.5; return x - Math.floor(x); };
 
 /* ---------- de banen. Punt: [x, hoogte, z, soort tot het volgende punt, halve breedte]. s = steen, b = houten brug, g = grot, x = gat om over te springen, o = steen zonder rand ---------- */
@@ -15,19 +16,19 @@ export const BANEN = [
 ];
 export const KLASSEN = [{ naam: 'Rustig', top: 22.5, wat: 'Om te leren' }, { naam: 'Snel', top: 26.5, wat: 'Zoals het hoort' }, { naam: 'Razend', top: 30.5, wat: 'Voor kenners' }];
 export const RONDEN = 3, AANTAL = 8, PUNTEN = [10, 8, 6, 5, 4, 3, 2, 1];
-// de computerspelers: lak van de kart, huid, buik en broek van de draak
+// de computerspelers: voertuig (alleen voor het oog, ze rijden allemaal even goed), lak van de kart, huid, buik en broek van de draak
 export const RIJDERS = [
-  { naam: 'Vonk', lak: 0xff8a1e, huid: 0xff8a1e, buik: 0xffe0a0, broek: 0x5a2a6e, durf: 1, vals: .5 }, { naam: 'Nevel', lak: 0x35b8e8, huid: 0x35b8e8, buik: 0xe2f6ff, broek: 0x27356e, durf: .6, vals: .3 }, { naam: 'Mos', lak: 0x8a5a2a, huid: 0x6fae42, buik: 0xf0f2b0, broek: 0x6b4030, durf: .3, vals: .2 }, { naam: 'Pruim', lak: 0xa35cf0, huid: 0xa35cf0, buik: 0xffd6f0, broek: 0x1f4f5c, durf: .8, vals: .9 },
-  { naam: 'Zilver', lak: 0xc9d2ea, huid: 0xb4bfda, buik: 0xffffff, broek: 0xa3211c, durf: .5, vals: .6 }, { naam: 'Roos', lak: 0xff6fa8, huid: 0xf47aa8, buik: 0xffe6f0, broek: 0x4a2a6a, durf: .7, vals: .4 }, { naam: 'Roet', lak: 0x3a3650, huid: 0x4d4866, buik: 0xffa060, broek: 0x8a1c20, durf: .9, vals: .8 }];
+  { naam: 'Vonk', wagen: 'racemotor', lak: 0xff8a1e, huid: 0xff8a1e, buik: 0xffe0a0, broek: 0x5a2a6e, durf: 1, vals: .5 }, { naam: 'Nevel', wagen: 'racer', lak: 0x35b8e8, huid: 0x35b8e8, buik: 0xe2f6ff, broek: 0x27356e, durf: .6, vals: .3 }, { naam: 'Mos', wagen: 'truck', lak: 0x8a5a2a, huid: 0x6fae42, buik: 0xf0f2b0, broek: 0x6b4030, durf: .3, vals: .2 }, { naam: 'Pruim', wagen: 'kart', lak: 0xa35cf0, huid: 0xa35cf0, buik: 0xffd6f0, broek: 0x1f4f5c, durf: .8, vals: .9 },
+  { naam: 'Zilver', wagen: 'kart', lak: 0xc9d2ea, huid: 0xb4bfda, buik: 0xffffff, broek: 0xa3211c, durf: .5, vals: .6 }, { naam: 'Roos', wagen: 'cross', lak: 0xff6fa8, huid: 0xf47aa8, buik: 0xffe6f0, broek: 0x4a2a6a, durf: .7, vals: .4 }, { naam: 'Roet', wagen: 'chopper', lak: 0x3a3650, huid: 0x4d4866, buik: 0xffa060, broek: 0x8a1c20, durf: .9, vals: .8 }];
 const STUUR = 1.5, ZW = 27;                                              // draaisnelheid en zwaartekracht
 export const TRAP = [.55, 1.25, 2.1], TURBO = [0, .75, 1.3, 2];          // zo lang driften voor blauw, oranje en paars, en hoeveel turbo dat geeft
 
-// mensen = aantal spelers, hulp = hoeveel de bocht vanzelf meestuurt per speler (op tv meer, want daar zit vertraging in)
-export function maakKartRace(baan, { mensen = 1, klasse = 1, hulp = .45, toevallig = Math.random, meld = () => {} } = {}) {
+// mensen = aantal spelers, wagens = per speler zijn voertuig (kart-wagens.js), hulp = hoeveel de bocht vanzelf meestuurt per speler (op tv meer, want daar zit vertraging in)
+export function maakKartRace(baan, { mensen = 1, wagens = [], klasse = 1, hulp = .45, toevallig = Math.random, meld = () => {} } = {}) {
   const R = toevallig, L = baan.L, b = {}, b2 = {}, VMAX = KLASSEN[klasse].top, moeilijk = klasse / 2, einde = L * RONDEN, wikkel = (a) => a - L * Math.round(a / L), veilig = (s) => 'sbgo'.includes(baan.soort[baan.idx(s)]), hussel = (l) => l.map((x) => [R(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
   // de computer staat vooraan, de spelers achteraan in willekeurige volgorde
   const start = [...hussel(Array.from({ length: AANTAL - mensen }, (_, i) => mensen + i)), ...hussel(Array.from({ length: mensen }, (_, i) => i))];
-  const renners = Array.from({ length: AANTAL }, (_, nr) => { const g = start.indexOf(nr), mens = nr < mensen; return { nr, mens, robot: !mens, wie: mens ? null : RIJDERS[nr - mensen], s: -5 - g * 3.1, d: (g % 2 ? 1 : -1) * 2.5, h: 0, v: 0, y: 0, vy: 0, grond: true, lucht: 0, hupje: false, salto: 0, saltoGoed: false, drift: 0, laad: 0, trap: 0, wilDrift: false, magDrift: true, stuur: 0, turbo: 0, tol: 0, sloom: 0, klein: 0, rook: 0, vlucht: 0, schild: 0, veilig: 0, ding: null, dingT: 0, lamp: 0, totaal: 0, val: 0, slip: 0, duw: 0, stoot: 0, bots: 0, plaats: g + 1, klaar: 0, ronde: 1, kracht: 1, basis: 1, kunde: .6, fout: 0, foutT: 4 + R() * 9, foutS: 0, suf: 0, eigen: (R() - .5) * 2.4, eigenT: 0, gas: 0, tijden: [], beste: 0 }; });
+  const renners = Array.from({ length: AANTAL }, (_, nr) => { const g = start.indexOf(nr), mens = nr < mensen; return { nr, mens, robot: !mens, wie: mens ? null : RIJDERS[nr - mensen], wagen: mens ? (WAGENS[wagens[nr]] ? wagens[nr] : 'kart') : RIJDERS[nr - mensen].wagen, rijd: mens && WAGENS[wagens[nr]] || WAGENS.kart, s: -5 - g * 3.1, d: (g % 2 ? 1 : -1) * 2.5, h: 0, v: 0, y: 0, vy: 0, grond: true, lucht: 0, hupje: false, salto: 0, saltoGoed: false, drift: 0, laad: 0, trap: 0, wilDrift: false, magDrift: true, stuur: 0, turbo: 0, tol: 0, sloom: 0, klein: 0, rook: 0, vlucht: 0, schild: 0, veilig: 0, ding: null, dingT: 0, lamp: 0, totaal: 0, val: 0, slip: 0, duw: 0, stoot: 0, bots: 0, plaats: g + 1, klaar: 0, ronde: 1, kracht: 1, basis: 1, kunde: .6, fout: 0, foutT: 4 + R() * 9, foutS: 0, suf: 0, eigen: (R() - .5) * 2.4, eigenT: 0, gas: 0, tijden: [], beste: 0 }; });
   const spelers = renners.slice(0, mensen), bots = renners.slice(mensen);
   hussel(bots).forEach((q, i) => { const k = 1 - i / Math.max(1, bots.length - 1); q.basis = lerp(lerp(.85, .935, k), lerp(.885, .955, k), moeilijk); q.kunde = klem(lerp(.18, .95, moeilijk) + (k - .5) * .2); });
 
@@ -70,11 +71,11 @@ export function maakKartRace(baan, { mensen = 1, klasse = 1, hulp = .45, toevall
     baan.bij(q.s, b); let st = klem(q.stuur, -1, 1); if (q.tol > 0) { q.tol -= dt; st = 0; }
     // driften: vasthouden terwijl je stuurt. De kart maakt een hupje en gaat dwars
     if (!q.wilDrift) q.magDrift = true; if (q.wilDrift && q.magDrift && q.grond && !q.drift && Math.abs(st) > .22 && q.v > 12 && q.tol <= 0) { q.drift = Math.sign(st); q.laad = 0; q.trap = 0; q.vy = 3.2; q.grond = false; q.lucht = 0; q.hupje = true; q.magDrift = false; meld('drift', q); }
-    if (q.drift) { q.laad += dt * (.72 + .5 * klem(st * q.drift, -.4, 1)); const t = TRAP.filter((x) => q.laad > x).length; if (t > q.trap) { q.trap = t; meld('trap', q, t); } if (!q.wilDrift || q.v < 8 || q.tol > 0) { const t2 = q.trap; los(q); if (t2 && q.tol <= 0) turbo(q, TURBO[t2] * (q.robot ? lerp(.1, .55, q.kunde) : 1), 'drift' + t2); } }
+    if (q.drift) { q.laad += dt * (q.rijd.laad || 1) * (.72 + .5 * klem(st * q.drift, -.4, 1)); const t = TRAP.filter((x) => q.laad > x).length; if (t > q.trap) { q.trap = t; meld('trap', q, t); } if (!q.wilDrift || q.v < 8 || q.tol > 0) { const t2 = q.trap; los(q); if (t2 && q.tol <= 0) turbo(q, TURBO[t2] * (q.robot ? lerp(.1, .55, q.kunde) : 1), 'drift' + t2); } }
     if (q.grond) for (const k of strepen) { const a = wikkel(q.s - k.s); if (a > 0 && a < k.l && Math.abs(q.d - k.d) < 2 && q.turbo < .8) turbo(q, 1.05, 'strook'); }
-    const mee = q.robot ? .45 : hulp, tempo = VMAX / 26.5, draai = (q.drift ? q.drift * (.92 + .74 * st * q.drift) * 1.12 * (q.grond ? 1 : .6) : st * STUUR * (q.grond ? 1 : .3)) * lerp(1, tempo, .8);
-    let doel = VMAX * q.kracht * (1 + q.lamp * .003) * (1 - (q.drift ? .025 : .085 * st * st)) - b.helling * 7; if (q.turbo > 0) doel = Math.max(doel, VMAX * lerp(q.kracht, 1, .5)) + 8 * tempo; if (q.sloom > 0) doel *= .62; if (q.klein > 0) doel *= .74; if (q.rook > 0 && q.robot) doel *= .9; if (q.tol > 0) doel = 6; if (q.klaar) doel = q.mens ? 15 : 18;
-    q.v += (doel - q.v) * na(q.v < doel ? (q.turbo > 0 ? 5 : q.robot ? 1.15 : 1.4) : q.tol > 0 ? 2.8 : q.sloom > 0 ? 3 : 1.5, dt);
+    const mee = q.robot ? .45 : hulp, tempo = VMAX / 26.5, W = q.rijd, draai = W.draai * (q.drift ? q.drift * (.92 + .74 * st * q.drift) * 1.12 * (q.grond ? 1 : .6) : st * STUUR * (q.grond ? 1 : .3)) * lerp(1, tempo, .8);
+    let doel = VMAX * W.top * q.kracht * (1 + q.lamp * .003) * (1 - (q.drift ? .025 : .085 * st * st)) - b.helling * 7; if (q.turbo > 0) doel = Math.max(doel, VMAX * lerp(q.kracht, 1, .5)) + 8 * tempo; if (q.sloom > 0) doel *= .62; if (q.klein > 0) doel *= .74; if (q.rook > 0 && q.robot) doel *= .9; if (q.tol > 0) doel = 6; if (q.klaar) doel = q.mens ? 15 : 18;
+    q.v += (doel - q.v) * na(q.v < doel ? (q.turbo > 0 ? 5 : (q.robot ? 1.15 : 1.4) * W.trek) : q.tol > 0 ? 2.8 : q.sloom > 0 ? 3 : 1.5, dt);
     const ds = q.v * Math.cos(q.h) / (1 - klem(q.d * b.kr, -.6, .6)) * dt; q.h += draai * dt - b.kr * ds * (1 - (q.drift ? .1 : mee)); if (!q.drift && Math.abs(st) < .12) q.h -= q.h * na(2.4 + (q.robot ? 0 : (hulp - .45) * 6), dt);
     q.h = klem(q.h, -.95, .95); q.duw *= Math.exp(-dt * 5); q.d += (q.v * Math.sin(q.h) - (q.drift ? q.drift * 2.2 : 0) + q.duw) * dt; q.s += ds; baan.bij(q.s, b);
     // een stoeprand houdt je tegen, zonder rand val je eraf
@@ -111,7 +112,7 @@ export function maakKartRace(baan, { mensen = 1, klasse = 1, hulp = .45, toevall
   function botsen(dt) {
     for (let i = 0; i < AANTAL; i++) for (let j = i + 1; j < AANTAL; j++) { const p = renners[i], q = renners[j]; if (p.val > 0 || q.val > 0 || Math.abs(p.y - q.y) > 1.7) continue; const a = q.s - p.s, e = q.d - p.d; if (Math.abs(a) > 2.2 || Math.abs(e) > 1.6) continue;
       if (p.vlucht > 0 || q.vlucht > 0) { if (p.vlucht > 0) raak(q, p, 'gouden'); if (q.vlucht > 0) raak(p, q, 'gouden'); continue; }
-      const t = a * a / 4.8 + e * e / 2.5; if (t >= 1) continue; const z = e >= 0 ? 1 : -1, m = (1 - Math.sqrt(t)) * .5, zwaar = (o) => (1 + (o.turbo > 0 ? 1.4 : 0)) * (o.klein > 0 ? .4 : 1), pk = zwaar(p), qk = zwaar(q); p.d -= z * m; q.d += z * m;
+      const t = a * a / 4.8 + e * e / 2.5; if (t >= 1) continue; const z = e >= 0 ? 1 : -1, m = (1 - Math.sqrt(t)) * .5, zwaar = (o) => o.rijd.zwaar * (1 + (o.turbo > 0 ? 1.4 : 0)) * (o.klein > 0 ? .4 : 1), pk = zwaar(p), qk = zwaar(q); p.d -= z * m; q.d += z * m;
       if (!(p.bots > 0 && q.bots > 0)) { p.duw -= z * klem(3.2 * qk / pk, 0, 8); q.duw += z * klem(3.2 * pk / qk, 0, 8); if (Math.abs(a) > 1.2) { const dv = a > 0 ? p.v - q.v : q.v - p.v; if (dv > 0) { const [ach, vo] = a > 0 ? [p, q] : [q, p]; ach.v -= dv * .35; vo.v += dv * .35; } } p.bots = q.bots = .4; meld('bots', p, q); } }
     for (const q of renners) q.bots -= dt;
   }

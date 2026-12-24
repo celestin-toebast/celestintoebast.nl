@@ -22,7 +22,7 @@ export const POORTEN = [
   spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 84, 0xffd23a, 'schattenjacht', punten('schat')),
   spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 108, 0xbfe8ff, 'sneeuwballen', punten('sneeuw')),
   spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 132, 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''),
-  spel('kart', 'Drakenkart', 'Race in een kart, met bochten, sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''),
+  spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''),
   spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
   spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 180, 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
@@ -147,7 +147,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     if (id === 'sprint') return naarSprint();
     return door(async () => {
       if (spel) { spel.opruimen(); spel = null; } eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan();
-      const ctx = { samen: met ? samenVoor(met) : null, S: wereld.S, eigen: () => $('.pl-eigen'), THREE, scene, cam, wereld, houder, tol, fig, geluid, spaar, bewaar, roep, hud, spoor, breed: () => breed, tweede: async () => { if (DIEREN) { const n = wie === 'vos' ? 'ruig' : 'vos', d = lichteSchaduw(await PERSONAGES[n].laad(THREE)); d.naam(dierNaam(n)); return d; } const f = lichteSchaduw(await PERSONAGES.draak.laad(THREE)); f.pas({ huid: wie === 'draak' && lak === 'nacht' ? 'ijs' : 'nacht', ogen: 'rood', hoorns: 'reus' }, true); return f; },
+      const ctx = { samen: met ? samenVoor(met) : null, S: wereld.S, eigen: () => $('.pl-eigen'), THREE, scene, cam, wereld, houder, tol, fig, geluid, spaar, bewaar, roep, hud, spoor, breed: () => breed, naar: met ? null : (n) => speel(n), tweede: async () => { if (DIEREN) { const n = wie === 'vos' ? 'ruig' : 'vos', d = lichteSchaduw(await PERSONAGES[n].laad(THREE)); d.naam(dierNaam(n)); return d; } const f = lichteSchaduw(await PERSONAGES.draak.laad(THREE)); f.pas({ huid: wie === 'draak' && lak === 'nacht' ? 'ijs' : 'nacht', ogen: 'rood', hoorns: 'reus' }, true); return f; },
         klaar: (u) => { const op = verdien(u.sleutels); setTimeout(() => { if (dicht || !spel) return; if (op) geluid.record(); venster(u.kop, `${u.tekst} Je krijgt ${u.sleutels} sleutels.${op ? ' ' + op : ''}`, [['Naar het plein', terug], ...(u.ook ? [[u.ook[0], () => { u.ook[1](); speel(id); }]] : []), ['Nog een keer', () => met ? samenOpnieuw(id) : speel(id), 'pl-ja']]); }, lus ? u.wacht || 900 : 0); } };
       spelId = id; const maak = await p.laad(); spel = await maak(ctx); modus = 'spel'; vensterWeg(); spel.stap(.001, { x: 0, y: 0, tik: false }); fov = spel.camera(0);
     });
