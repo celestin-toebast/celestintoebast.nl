@@ -4,8 +4,8 @@
 // Mag, hoeft niet: kleur(id) met LAK, onderdelen + draag(groep, id), en een bot dat 'hoofd' heet (dan kan er iets op zijn hoofd).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
 
-// het pluizige bolletje van het beginscherm, met dezelfde aansluiting als de draak
-async function bolletje(THREE) {
+// het pluizige bolletje van het beginscherm. Zo komt Stip binnen; daarna verandert hij in een personage
+export async function maakBolletje(THREE) {
   const { maakStip } = await haal('./stip3d.js'), s = maakStip({ lagen: 11 }), pak = new THREE.Group(), kantel = new THREE.Group(); s.groep.scale.setScalar(.62); kantel.add(s.groep); pak.add(kantel);
   const DOE = { hallo: 'hallo', wacht: 'rustig', lopen: 'hardlopen', ren: 'hardlopen', sprong: 'verrast', vlieg: 'hardlopen', duw: 'verrast', juich: 'blij', sip: 'oeps', val: 'verrast' }; let was = '', hoek = 0;
   s.zet('rustig', true);
@@ -15,7 +15,7 @@ async function bolletje(THREE) {
 export const PERSONAGES = {
   draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
   jade: { naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
-  bolletje: { naam: 'Bolletje', wat: 'Het pluizige origineel', laad: bolletje }
+  bolletje: { naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
 };
 
 // Een editie is een wereld met eigen personages. Nu alleen draken; later bijvoorbeeld honden. spelers = wie je bent op de tv, op volgorde van binnenkomst, met de kleur van je naambord.

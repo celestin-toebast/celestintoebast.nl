@@ -1,7 +1,7 @@
 // Pokercasino: Texas Hold'em met speelfiches tegen vier dieren, elk met een eigen speelstijl. Stip deelt de kaarten en legt uit. Nooit om echt geld.
 // Drie dingen om te doen: de les (een vaste oefenhand plus een korte quiz), 'Wie wint?' (alleen de quiz) en een tafel tot er één alle fiches heeft.
 // De regels en de bots staan in plein-poker-regels.js. Dat rekent in één keer en geeft gebeurtenissen terug; hier worden die een voor een afgespeeld (draad = een generator, yield getal = wachten, yield functie = wachten tot die waar is).
-const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url)), [R, { PERSONAGES }] = await Promise.all([haal('./plein-poker-regels.js'), haal('./personages.js')]), { TEKENS, HANDEN, BOTS } = R;
+const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url)), [R, { maakBolletje }] = await Promise.all([haal('./plein-poker-regels.js'), haal('./personages.js')]), { TEKENS, HANDEN, BOTS } = R;
 const PLEK = { x: -150, y: 9, z: 150 };   // eigen plek, los van het eiland
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, na = (k, dt) => 1 - Math.exp(-dt * k), hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), glad = (t) => t * t * (3 - 2 * t), hoofd = (t) => t[0].toUpperCase() + t.slice(1), geld = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 // tekens van de soorten als pad in een vak van 24, zodat de iPhone er geen emoji van maakt
@@ -46,7 +46,7 @@ const kaartje = (k, kl = '', m = 0) => `<span class="pk-k${ROOD[k & 3] ? ' rood'
 
 export async function poker(ctx) {
   const { THREE, scene, cam, wereld, geluid, S, spaar, bewaar } = ctx, { K } = S, O = PLEK, groep = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; }, stilM = matchMedia('(prefers-reduced-motion: reduce)').matches, V3 = THREE.Vector3;
-  groep.position.set(O.x, O.y, O.z); scene.add(groep); const stip = await PERSONAGES.bolletje.laad(THREE);
+  groep.position.set(O.x, O.y, O.z); scene.add(groep); const stip = await maakBolletje(THREE);
   const el = document.createElement('div'); el.className = 'pl-eigen pk'; ctx.eigen().innerHTML = `<style>${CSS}</style>`; ctx.eigen().append(el);
   el.innerHTML = `<div class="pk-labels" hidden></div><div class="pk-info" hidden></div><button type="button" class="pk-boek" aria-label="Volgorde van de handen" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="10" height="15" rx="2"/><path d="m14.500 5.500 5.300 1.600a1.500 1.500 0 0 1 1 1.900l-3 9.700"/></svg></button><div class="pk-on"></div><div class="pk-over"></div>`;
   const $ = (s) => el.querySelector(s), on = $('.pk-on'), over = $('.pk-over'), labels = $('.pk-labels'), o3 = new THREE.Object3D(), kl = new THREE.Color(), va = new V3(), nul = new THREE.Matrix4().makeScale(0, 0, 0);

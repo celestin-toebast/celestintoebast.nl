@@ -1,6 +1,7 @@
 // Jade, de groene drakin voor de spelletjes: slank, met hoge vleugels, een bladerkuif, goud en een zijden rok.
 // De vormen komen uit draakin.py. Eén huid met botten, dus één tekenopdracht. Voeten op y = 0, ze kijkt naar +z.
 const { KOP, DATA } = await import(new URL('./jade-lijf.js' + new URL(import.meta.url).search, import.meta.url));
+const PAS_ = (await import(new URL('./pas.js' + new URL(import.meta.url).search, import.meta.url))).maakPas(.42, .38);
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, zacht = (k) => { k = klem(k); return k * k * (3 - 2 * k); };
 
 // naam, prijs, huid, buik, bladpunt, vlieghuid binnen, vlieghuid rand, glans
@@ -134,16 +135,18 @@ export function maakMech(THREE) {
   const PAS = [[0, .5, .34, -.12], [.12, .1, .62, 0], [.27, -.46, .28, .75], [.4, -.34, 1.3, 1.15], [.52, .25, 2.1, .95], [.65, .95, 1.95, .5], [.78, 1.2, 1.35, .1], [.9, .86, .55, -.2]];
   const been = (f, r) => { f = ((f % 1) + 1) % 1; let i = PAS.length - 1; while (PAS[i][0] > f) i--; const q = (j) => { const w = PAS[(j + 8) % 8]; return [w[0] + Math.floor(j / 8), w[1], w[2], w[3]]; }, a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2), u = (f - b[0]) / (c[0] - b[0]); return [1, 2, 3].map((k) => { const m1 = (c[k] - a[k]) / (c[0] - a[0]) * (c[0] - b[0]), m2 = (d[k] - b[k]) / (d[0] - b[0]) * (c[0] - b[0]), u2 = u * u, u3 = u2 * u; return ((2 * u3 - 3 * u2 + 1) * b[k] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * c[k] + (u3 - u2) * m2) * (k === 1 ? r : 1); }); };
   const sin = Math.sin, cos = Math.cos, max = Math.max; let t = 0, fase = 0, snel = 0, sinds = 0;
+  // tot 9 m/s staat de voet echt stil op de grond (pas.js); op de sprintbaan, harder dan 13, blijft de grote loopslag van PAS
+  let gang = 0, hard = 1; const rust = (a, b) => lerp(b, a, hard), stap_ = (f, r) => { const a = been(f, r); if (hard >= 1) return a; const b = PAS_.been(true, gang, f); return [rust(a[0], -b[0]), rust(a[1], b[1]), rust(a[2], b[2])]; };
   // Een houding: hoogte (op = los van de grond, y = vast), heup / borst / hals / hoofd [voorover, draai, zij], armen [zwaai, wijd, draai, elleboog], hv = handen [buig L, zij L, buig R, zij R],
   // benen [bovenbeen, wijd, knie, voet: hoek t.o.v. de grond]. Links is +x.
   const HOUD = {
-    ren: () => { const a = been(fase, .94 + snel * .1), b = been(fase + .5, .94 + snel * .1), s = sin(fase * TAU + .55), k = (fase * 2) % 1, lucht = k > .54 ? sin((k - .54) / .46 * Math.PI) : 0, z = .9 + snel * .15;
+    ren: () => { const a = stap_(fase, .94 + snel * .1), b = stap_(fase + .5, .94 + snel * .1), s = sin(fase * TAU + .55), k = (fase * 2) % 1, lucht = k > .54 ? sin((k - .54) / .46 * Math.PI) : 0, z = .9 + snel * .15;
       return { op: .06 * lucht, heup: [.12 + snel * .06, -.20 * s, .07 * cos(fase * TAU)], borst: [.13 + snel * .08, .34 * s, -.08 * cos(fase * TAU)], hals: [.22, -.06 * s, 0], hoofd: [-.40 - snel * .12, -.08 * s, 0], L: [.85 * s * z + .10, .20, -.35, -1.45 + .3 * s], R: [-.85 * s * z + .10, .20, -.35, -1.45 - .3 * s], hv: [.1, 0, .1, 0], bL: [-a[0], .0, a[1], a[2]], bR: [-b[0], .0, b[1], b[2]] }; },
     struikel: () => { const p = HOUD.ren(); p.heup[0] += .2; p.borst[0] += .25; p.L = [-1.1 + .5 * sin(t * 22), .9, 0, -.5]; p.R = [-.7 - .5 * sin(t * 22), 1, 0, -.5]; return p; },
     sprong: () => ({ y: 1.02, heup: [.10, .14, 0], borst: [.05, -.12, 0], hals: [.05, 0, 0], hoofd: [-.18, 0, 0], L: [.35, .95, -.4, -.45], R: [-1.55, .45, -.2, -.45], hv: [.4, 0, .3, 0], bL: [-1.30, .04, 1.85, .7], bR: [.55, .03, .55, 1.2] }),
     salto: () => ({ y: 1.05, heup: [.35, 0, 0], borst: [.70, 0, 0], hals: [.35, 0, 0], hoofd: [.2, 0, 0], L: [-1.1, .1, -.3, -1.2], R: [-1.1, .1, -.3, -1.2], bL: [-1.9, .03, 2.2, .5], bR: [-1.9, .03, 2.2, .5] }),
     duik: () => ({ y: .30 + .015 * sin(t * 9), heup: [1.46, 0, .06 * sin(t * 6)], borst: [-.10, 0, 0], hals: [-.35, 0, 0], hoofd: [-.62, .06 * sin(t * 5), 0], L: [.25, .45, 0, -.25], R: [.25, .45, 0, -.25], bL: [1.5 + .06 * sin(t * 15), .02, .12, 2.6], bR: [1.5 - .06 * sin(t * 15), .02, .12, 2.6] }),
-    lopen: () => { const w = fase * TAU, s = sin(w), been2 = (f) => [-.44 * sin(f), -.035, .12 + .66 * max(0, cos(f)), .34 * max(0, -sin(f)) - .08 * max(0, sin(f))], a = been2(w), b = been2(w + Math.PI); return { op: 0, heup: [.0, -.16 * s, .085 * cos(w)], borst: [-.02, .24 * s, -.10 * cos(w)], hals: [.03, -.04 * s, .02 * cos(w)], hoofd: [-.02, -.05 * s, .02 * cos(w)], L: [.40 * s, .24, -.35, -.38 + .12 * s], R: [-.40 * s, .24, -.35, -.38 - .12 * s], hv: [-.05, .25, -.05, .25], bL: a, bR: b }; },
+    lopen: () => { const w = fase * TAU, s = sin(w), been2 = (f) => { const b = PAS_.been(false, gang, f / TAU - .25); return [b[0], -.035, b[1], b[2]]; }, a = been2(w), b = been2(w + Math.PI); return { op: 0, heup: [.0, -.16 * s, .085 * cos(w)], borst: [-.02, .24 * s, -.10 * cos(w)], hals: [.03, -.04 * s, .02 * cos(w)], hoofd: [-.02, -.05 * s, .02 * cos(w)], L: [.40 * s, .24, -.35, -.38 + .12 * s], R: [-.40 * s, .24, -.35, -.38 - .12 * s], hv: [-.05, .25, -.05, .25], bL: a, bR: b }; },
     vlieg: () => ({ y: .98 + .05 * sin(t * 7 - 1), heup: [1.30, 0, .05 * sin(t * 2)], borst: [-.12, 0, 0], hals: [-.42, 0, 0], hoofd: [-.72, .06 * sin(t * 1.7), 0], L: [.30, .30, 0, -.2], R: [.30, .30, 0, -.2], hv: [.25, 0, .25, 0], bL: [1.38 + .05 * sin(t * 4), .0, .16, 2.5], bR: [1.38 - .05 * sin(t * 4), .0, .10, 2.5] }),
     duw: () => { const k = zacht((sinds - .09) / .10), i = zacht(sinds / .09) * (1 - k); return { op: 0, heup: [.08 + .16 * k - .10 * i, 0, 0], borst: [.06 + .20 * k - .22 * i, 0, 0], hals: [0, 0, 0], hoofd: [-.24 * k, 0, 0], L: [lerp(.45, -1.55, k), .06, -.12, lerp(-1.95, -.12, k)], R: [lerp(.45, -1.55, k), .06, -.12, lerp(-1.95, -.12, k)], hv: [-.9 * k, 0, -.9 * k, 0], bL: [-.60, .04, .74, 0], bR: [.42, .05, .26, .1] }; },
     // hand in de zij, gewicht op één been, kin iets omlaag
@@ -175,7 +178,7 @@ export function maakMech(THREE) {
     upgrades() {},
     stap(dt, modus = 'wacht', tempo = 0, turbo = false) {
       t += dt; sinds += dt; const S = HOUD[modus] ? modus : 'wacht', glad = (k) => 1 - Math.exp(-dt * k); snel += (klem((tempo - 14) / 15) - snel) * glad(5);
-      fase += dt * (S === 'lopen' ? klem(.75 + tempo * .14, .8, 1.7) : S === 'ren' || S === 'struikel' ? klem(1.55 + tempo * .062, 2, 3.4) : 0);
+      if (S === 'lopen' || S === 'ren' || S === 'struikel') { gang += (tempo - gang) * (was === S ? 1 - Math.exp(-dt * 14) : 1); hard = zacht((gang - 9) / 4); } fase += dt * (S === 'lopen' ? PAS_.tempo(false, tempo) : S === 'ren' || S === 'struikel' ? rust(klem(1.55 + tempo * .062, 2, 3.4), PAS_.tempo(true, tempo)) : 0);
       if (S !== was) { sinds = 0; van = p; hoogVan = hoog; meng = p ? 0 : 1; was = S; } meng = Math.min(1, meng + dt / (S === 'duik' || S === 'sprong' ? .12 : S === 'ren' ? .15 : .26));
       const h = HOUD[S](), k = zacht(meng), q = plat(h); p = van && k < 1 ? q.map((a, i) => lerp(van[i], a, k)) : q; zetBot(p);
       bij.heup.position.y = 0; for (const b of botten) b.updateMatrix();
