@@ -32,12 +32,15 @@ export const POORTEN = [
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
   spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
   { ...spel('knal', 'Drakenknal', 'Schiet om de beurt, de grond gaat kapot', 0xff6a3a, 'drakenknal', (s) => s.knal ? `Gewonnen: ${s.knal}` : ''), samen: true },
+  { ...spel('spring', 'Sterrensprong', 'Spring van eilandje naar eilandje, alleen of samen', 0xffd84a, 'sterrensprong', (s) => { const v = (s.spring || {}).ster || [], n = v.reduce((a, b) => a + (b || 0), 0); return n ? `Sterren: ${n}` : ''; }), samen: true },
+  { ...spel('wok', 'Wokchaos', 'Kook samen zo veel mogelijk gerechten', 0xff8a3a, 'wokchaos', punten('wok', ' punten')), samen: true },
+  { ...spel('golf', 'Eilandgolf', 'Minigolf met gekke banen', 0x58e08a, 'eilandgolf', (s) => s.golf ? `Beste ronde: ${s.golf}` : ''), samen: true },
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', 0x9a6aff, { soort: 'duel' }),
   poort('kleed', 'Kleedkamer', 'Kies en verander je personage', 0x9fd0ff, { soort: 'kleed' })
 ];
 // welk spel op welk eilandje staat (W.EILANDJES), in de volgorde van links naar rechts. Samen spelen en de kleedkamer staan op het plein zelf.
 // Een spel erbij = de id hier in een rijtje zetten; de poorten verdelen zich vanzelf. Er passen er zeven op een eilandje
-export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel'], vechten: ['sumo', 'vuur', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag'], quiz: ['trivia', 'teken', 'bord', 'casino'] };
+export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel', 'spring'], vechten: ['sumo', 'vuur', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag', 'golf'], quiz: ['trivia', 'teken', 'bord', 'casino', 'wok'] };
 for (const e of W.EILANDJES) { const l = WIJKEN[e.id].map((id) => POORTEN.find((p) => p.id === id)); l.forEach((p, i) => { const h = e.h + (i - (l.length - 1) / 2) * (l.length > 5 ? .72 : .79); Object.assign(p, { wijk: e.id, y: e.y, x: e.x + Math.sin(h) * W.EILAND_POORT, z: e.z - Math.cos(h) * W.EILAND_POORT, draai: -h }); }); }
 for (const [id, z] of [['duel', -1], ['kleed', 1]]) Object.assign(POORTEN.find((p) => p.id === id), { y: 0, x: 0, z: z * W.POORT_AF, draai: z > 0 ? -Math.PI : 0 });
 const wijkVan = (p) => W.EILANDJES.find((e) => e.id === p.wijk);
