@@ -23,3 +23,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .tk .krijt{position:absolute;pointer-events:auto;display:flex;gap:6px;align-items:end;justify-content:center}.tk .krijt button{flex:1 1 0;max-width:62px;height:70px;padding:0;background:none;transition:transform .15s}.tk .krijt button[aria-pressed=true]{transform:translateY(-16px)}.tk .krijt svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 3px #1b3a1050)}
 .tk .nieuw{position:absolute;pointer-events:auto;width:68px;height:68px;left:auto}
 @media (orientation:landscape){.tk .krijt{flex-direction:column;align-items:stretch}.tk .krijt button{height:auto;width:70px;max-width:none;min-height:0}.tk .krijt button[aria-pressed=true]{transform:translateX(-14px)}.tk .krijt button{display:grid;place-items:center}.tk .krijt svg{width:min(46px,11vh);height:68px;margin:-14px 0;transform:rotate(-90deg)}}
+/* letters */
+.lt .papier canvas{pointer-events:none}.lt .papier.klaar canvas{animation:dans .7s ease-in-out infinite alternate}@keyframes dans{from{transform:rotate(-2.5deg) scale(.98)}to{transform:rotate(2.5deg) scale(1.02) translateY(-8px)}}
+.lt-woord{position:absolute;left:12px;right:12px;top:10px;height:60px;display:flex;justify-content:center;gap:2px;pointer-events:none}.lt-woord svg{height:52px;min-width:0;flex:0 1 auto;transition:transform .3s;opacity:.95}.lt-woord svg.nu{transform:scale(1.18)}.lt-woord svg.nu path{stroke:#e8a94a}
+.lt-plaat{position:absolute;font-size:74px;line-height:1;pointer-events:none}.lt-plaat.hop{animation:hop .6s cubic-bezier(.3,1.6,.5,1)}@keyframes hop{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+.kleurt .lt-woord{display:none}
