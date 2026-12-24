@@ -14,6 +14,7 @@ async function bolletje(THREE) {
 
 export const PERSONAGES = {
   draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
+  jade: { naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
   bolletje: { naam: 'Bolletje', wat: 'Het pluizige origineel', laad: bolletje }
 };
 
