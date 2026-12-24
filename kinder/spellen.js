@@ -1,7 +1,7 @@
-// De acht spelletjes van de kinderwereld. Elk spel heeft een versie voor klein (1 tot 3 jaar) en groot (4 tot 6 jaar).
+// De negen spelletjes van de kinderwereld. Elk spel heeft een versie voor klein (1 tot 3 jaar) en groot (4 tot 6 jaar).
 // Er is nooit een tijd, een score of een 'fout': een verkeerde keus wiebelt en vertelt wat het wel is.
 // maak(ctx) -> { schik() plaatsen bij staand of liggend, begin(), stap(dt, t), neer(p), beweeg(p), los(p), hint(), opruimen() }
-const V = new URL(import.meta.url).search, K = await import('./kit.js' + V);
+const V = new URL(import.meta.url).search, K = await import('./kit.js' + V), { letters } = await import('./letters.js' + V);
 const { THREE, TAU, klem, lerp, zacht, kies, schud, bouwer, dier, eten, struik, vormGeo, bel, KLEUR, DIEREN, ETEN, VORMEN } = K, V3 = THREE.Vector3;
 const weg = (o) => { o.removeFromParent(); o.traverse((q) => { if (q.isMesh) { if (!K.isGedeeld(q.geometry)) q.geometry.dispose(); if (!K.isGedeeld(q.material)) q.material.dispose(); } }); };
 const groei = (ctx, o, s, na = 0, duur = .4) => { o.scale.setScalar(.001); o.userData.maat = s; ctx.tween(na + .001, null, () => ctx.tween(duur, (k) => o.scale.setScalar(Math.max(.001, s * (zacht(k) + Math.sin(k * Math.PI) * .18))))); };
@@ -14,6 +14,7 @@ function wolkje(ctx) {
 function treden(ctx, l) { const b = bouwer(); for (const [y, z, w] of l) { b.bol(0x93df5c, [0, y - 1.7, z - .4], [w, 1.72, 1.7], [0, 0, 0], 0x4aa544); } const m = b.klaar(); ctx.groep.add(m); return m; }
 
 export const SPELLEN = {
+  letters,                                                                   // 9. letters schrijven en inkleuren: letters.js
   /* ---------- 1. bellen prikken ---------- */
   bellen: { naam: 'Bellen prikken!', maak(ctx) {
     const { groep, st, stip, geluid, vonken, groot } = ctx, bellen = [], vallend = [], kleuren = ['rood', 'geel', 'blauw', 'groen']; let br = 5, h = 8, wacht = .3, nr = 0, doel = null, raak = 0, vast = false, wolk = groot ? wolkje(ctx) : null;
@@ -128,8 +129,7 @@ export const SPELLEN = {
 
   /* ---------- 7. tekenen en kleuren ---------- */
   teken: { naam: 'Tekenen!', maak(ctx) {
-    const { st, stip, geluid, groot, dom } = ctx, kleuren = ['#f0353c', '#ff8a1f', '#ffc928', '#3dbb5a', '#2f86f0', '#9358e0', 'regenboog']; let kleur = kleuren[0], plaat = groot ? 1 : 0, streken = 0, d = null, papier, verf, lijn, x, tint = 0; const vingers = new Map();
-    const krijt = (k) => `<svg viewBox="0 0 60 84" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="rb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f0353c"/><stop offset=".25" stop-color="#ffb01f"/><stop offset=".5" stop-color="#3dbb5a"/><stop offset=".75" stop-color="#2f86f0"/><stop offset="1" stop-color="#9358e0"/></linearGradient></defs><path d="M20 24 26 5q4-6 8 0l6 19z" fill="${k === 'regenboog' ? '#f0353c' : k}"/><rect x="9" y="22" width="42" height="62" rx="9" fill="${k === 'regenboog' ? 'url(#rb)' : k}"/><rect x="9" y="36" width="42" height="34" fill="#fff" opacity=".28"/><rect x="15" y="25" width="6" height="55" rx="3" fill="#fff" opacity=".35"/></svg>`;
+    const { st, stip, geluid, groot, dom } = ctx, kleuren = K.KRIJT, krijt = K.krijt; let kleur = kleuren[0], plaat = groot ? 1 : 0, streken = 0, d = null, papier, verf, lijn, x, tint = 0; const vingers = new Map();
     // kleurplaten in een vak van 100 bij 100
     const PLATEN = [null,
       (c) => { c.rect(26, 48, 48, 36); c.moveTo(18, 50); c.lineTo(50, 20); c.lineTo(82, 50); c.closePath(); c.rect(43, 62, 14, 22); c.rect(31, 55, 9, 10); c.rect(60, 55, 9, 10); c.moveTo(94, 17); c.arc(85, 17, 9, 0, TAU); c.moveTo(4, 84); c.lineTo(96, 84); c.moveTo(12, 84); c.lineTo(12, 66); c.moveTo(19, 60); c.arc(12, 60, 7, 0, TAU); },
@@ -147,7 +147,7 @@ export const SPELLEN = {
         papier.onpointerdown = (e) => { e.preventDefault(); geluid.wek(); const p = plek(e); vingers.set(e.pointerId, { v: p, a: p }); streep(p, p, { x: p.x + .1, y: p.y }); streken++; geluid.noot(streken % 8); if (streken % 14 === 0) { stip.zet('blij'); ctx.zeg(kies(['Wat mooi!', 'Prachtig!', 'Ooo, mooi zeg!'])); ctx.na(2.5, () => stip.zet('rustig')); } };
         papier.onpointermove = (e) => { const f = vingers.get(e.pointerId); if (!f) return; for (const q of e.getCoalescedEvents ? (e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) : [e]) { const p = plek(q); f.v = streep(f.v, f.a, p); f.a = p; } };
         for (const n of ['onpointerup', 'onpointercancel', 'onpointerleave']) papier[n] = (e) => vingers.delete(e.pointerId);
-        dom.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { kleur = b.dataset.k; dom.querySelectorAll('[data-k]').forEach((q) => q.setAttribute('aria-pressed', q === b)); geluid.tik(); ctx.zeg({ '#f0353c': 'rood', '#ff8a1f': 'oranje', '#ffc928': 'geel', '#3dbb5a': 'groen', '#2f86f0': 'blauw', '#9358e0': 'paars', regenboog: 'regenboog!' }[kleur]); }; });
+        dom.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { kleur = b.dataset.k; dom.querySelectorAll('[data-k]').forEach((q) => q.setAttribute('aria-pressed', q === b)); geluid.tik(); ctx.zeg(K.KRIJTNAAM[kleur]); }; });
         dom.querySelector('.nieuw').onclick = () => { geluid.ritsel(); const mooi = streken > 5; plaat = (plaat + 1) % PLATEN.length; streken = 0; x.clearRect(0, 0, verf.width, verf.height); tekenPlaat(); if (mooi) ctx.feest(null, 'Wat een mooie tekening' + ctx.naam() + '!'); };
         // Stip kijkt over de rand van het papier mee
         if (s) { st.scale.setScalar(1); st.position.set(0, 0, 0); ctx.kader(5, 10, { y: 5, boven: 0, kantel: .06 }); const m = ctx.opVlak({ x: B / 2, y: L.t + 26 }, 0); st.position.y = m.y - .28; } else { ctx.kader(12, 5, { y: 2.2, boven: 0, kantel: .06 }); const m = ctx.opVlak({ x: L.l * .47, y: H * .8 }, 0); st.position.set(m.x, m.y, 0); st.scale.setScalar(klem(L.l / 260, .7, 1.1)); } },
