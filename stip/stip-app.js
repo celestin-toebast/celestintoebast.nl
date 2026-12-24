@@ -1,4 +1,4 @@
-// Stip op het scherm Vandaag. app.js roept alleen Stip.plaats(), Stip.doe(), Stip.sta() en Stip.weer() aan.
+// Stip op het scherm Vandaag. app.js roept alleen Stip.plaats(), Stip.doe(), Stip.sta(), Stip.weer() en Stip.pauze() aan.
 // Het 3D-deel wordt pas geladen als hij in beeld komt. Tot die tijd, of zonder WebGL, staat er een plaatje.
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   const vak = document.createElement('div'); vak.className = 'stipvak';
   vak.innerHTML = '<img src="icons/stip.png' + V + '" alt="" width="140" height="144">';
   const img = vak.firstChild;
-  let tekst = null, lib = null, laadt = false, w = null, raf = 0, vorig = 0, inBeeld = false;
+  let tekst = null, lib = null, laadt = false, w = null, raf = 0, vorig = 0, inBeeld = false, pauze = false;
   let vast = '', tijdelijk = '', klok = 0, nu = '';
 
   // Wat hij uit zichzelf doet: nacht gaat voor kerst, kerst voor weer, weer voor koffie.
@@ -53,7 +53,7 @@
     laadt = false; loop();
   }
 
-  const mag = () => w && inBeeld && document.visibilityState === 'visible' && !stil.matches;
+  const mag = () => w && inBeeld && !pauze && document.visibilityState === 'visible' && !stil.matches;
   function loop() { if (!raf && mag()) { vorig = performance.now(); raf = requestAnimationFrame(beeld); } }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
   function beeld(t) {
@@ -93,6 +93,7 @@
       if (!gegroet) { gegroet = true; doe('hallo', 4800); } else kies();
     },
     doe, sta,
+    pauze(aan) { pauze = aan; if (aan) stop(); else { kies(); loop(); } },   // tijdens het spelletje staat dit poppetje stil
     // w = antwoord van open-meteo, of null als het weer niet lukt
     weer(w) {
       const c = w && w.current, d = w && w.daily;

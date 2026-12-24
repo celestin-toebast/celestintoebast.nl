@@ -520,7 +520,7 @@
 
   function vVandaag() {
     const s = settings(), t = today(), h = new Date().getHours();
-    let html = `<div class="stiprij" id="stipRij"><div><div class="stipzegt"></div><p class="muted">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>`;
+    let html = `<div class="stiprij" id="stipRij"><div><div class="stipzegt"></div><p class="muted">${h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'}, ${esc((C.name || 'Célestin'))} · ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button type="button" class="spelknop" data-spel="plein">Naar het speelplein</button></div></div>`;
     html += briefing();
     html += `<form class="ask" id="askForm"><input id="askQ" placeholder="Vraag het Stip… (bv. 'plan mijn week')" autocomplete="off"><button class="btn primary">Vraag</button></form>`;
     html += teamBlok();
@@ -746,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 50 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Tien spellen op het drakeneiland' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div></div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 52 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -940,11 +940,20 @@
     $$('[data-href]', $('#sheet')).forEach((el) => el.onclick = () => { const k = el.dataset.href.slice(5); closeSheet(); if (k === 'idee') { setTimeout(nieuwIdee, 50); return; } setTimeout(() => editItem(k, null, k === 'aankoop' ? { lijst: 'aankoop' } : null), 50); });
   }
 
+  // De spellen worden pas geladen als je erop tikt: stip/plein.js (speelplein) of stip/spel.js (Stip Sprint)
+  let speelt = false;
+  async function speel(wat) {
+    if (speelt) return; speelt = true; stip('pauze', true); toast('Stip laadt op…');
+    const klaar = () => { speelt = false; stip('pauze', false); };
+    try { await (await import(`./stip/${wat}.js?v=52`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
+  }
+
   function bindView(v) {
     $$('[data-sub]', v).forEach((b) => b.onclick = () => { sub[view] = b.dataset.sub; render(); });
     const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) { stip('doe', 'denkt', 8000); askClaude(q); } };
     const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') stip('luisterKlaar'); }, 150); }
     stip('plaats', $('#stipRij', v));
+    $$('[data-spel]', v).forEach((b) => b.onclick = () => speel(b.dataset.spel));
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
     $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (THUIS && b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
     $$('[data-sheet="settings"]', v).forEach((b) => b.onclick = editSettings);
