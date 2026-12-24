@@ -2,6 +2,7 @@
 // laad(THREE) geeft een figuur terug: { pak, stap(dt, houding, snelheid, turbo), opruimen } met voeten op y = 0 en het gezicht naar +z.
 // Dieren (editie: 'dieren') dragen in plaats van de krul de halsband van Stip (halsband.js): naam(tekst) zet de naam erop, band = de kleur ervan.
 // Elk ander personage draagt de witte krul van Stip: geef hem een bot dat 'hoofd' heet en krul: { y, z, s, rx } (plek en maat in dat bot), het plein doet de rest.
+// vrij = hoe je hem vrijspeelt: { wijk, keer } (zo vaak spelen op dat eilandje) of { niveau }. Zonder vrij heeft iedereen hem meteen. gloed = de kleur van zijn uitstraling (aura.js).
 // Mag, hoeft niet: kleur(id) met LAK, onderdelen + draag(groep, id), en een bot dat 'hoofd' heet (dan kan er iets op zijn hoofd).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
 
@@ -14,15 +15,15 @@ export async function maakBolletje(THREE) {
 }
 
 export const PERSONAGES = {
-  draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
-  jade: { naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
-  storm: { naam: 'Storm', wat: 'Razendsnel, vol bliksem', async laad(THREE) { return (await haal('./storm.js')).maakMech(THREE); } },
-  brok: { naam: 'Brok', wat: 'Loodzwaar, met lava', async laad(THREE) { return (await haal('./brok.js')).maakMech(THREE); } },
-  zwart: { editie: 'dieren', band: '#1a63d8', naam: 'Zwarte labrador', wat: 'Stoer, met blauwe halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'zwart'); } },
-  bruin: { editie: 'dieren', band: '#f0a400', naam: 'Bruine labrador', wat: 'Altijd vrolijk, met gele halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'bruin'); } },
-  ruig: { editie: 'dieren', band: '#d01c28', naam: 'Ruige hond', wat: 'Wilde vacht, gek op water', async laad(THREE) { return (await haal('./ruig.js')).maak(THREE); } },
-  vos: { editie: 'dieren', band: '#178a48', naam: 'Vos', wat: 'Slim en snel', async laad(THREE) { return (await haal('./vos.js')).maak(THREE); } },
-  bolletje: { naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
+  draak: { gloed: 0xff5a2a, naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
+  jade: { gloed: 0x3dff9a, vrij: { wijk: 'racen', keer: 3 }, naam: 'Jade', wat: 'Sierlijk, met gouden ogen', async laad(THREE) { return (await haal('./jade.js')).maakMech(THREE); } },
+  storm: { gloed: 0x3aa0ff, vrij: { wijk: 'vechten', keer: 3 }, naam: 'Storm', wat: 'Razendsnel, vol bliksem', async laad(THREE) { return (await haal('./storm.js')).maakMech(THREE); } },
+  brok: { gloed: 0xffa61f, vrij: { wijk: 'bouwen', keer: 3 }, naam: 'Brok', wat: 'Loodzwaar, met lava', async laad(THREE) { return (await haal('./brok.js')).maakMech(THREE); } },
+  zwart: { gloed: 0x3a7dff, editie: 'dieren', band: '#1a63d8', naam: 'Zwarte labrador', wat: 'Stoer, met blauwe halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'zwart'); } },
+  bruin: { gloed: 0xffc23a, vrij: { wijk: 'quiz', keer: 3 }, editie: 'dieren', band: '#f0a400', naam: 'Bruine labrador', wat: 'Altijd vrolijk, met gele halsband', async laad(THREE) { return (await haal('./lab.js')).maak(THREE, 'bruin'); } },
+  ruig: { gloed: 0xff3a4a, vrij: { niveau: 5 }, editie: 'dieren', band: '#d01c28', naam: 'Ruige hond', wat: 'Wilde vacht, gek op water', async laad(THREE) { return (await haal('./ruig.js')).maak(THREE); } },
+  vos: { gloed: 0x35d97a, vrij: { niveau: 8 }, editie: 'dieren', band: '#178a48', naam: 'Vos', wat: 'Slim en snel', async laad(THREE) { return (await haal('./vos.js')).maak(THREE); } },
+  bolletje: { gloed: 0x8fd8ff, naam: 'Stip', wat: 'Zijn eigen hoofd, met armen en benen', async laad(THREE) { return (await haal('./stip-lijf.js')).maakLijf(THREE); } }
 };
 
 // Een editie is een wereld met eigen personages. Nu alleen draken; later bijvoorbeeld honden. spelers = wie je bent op de tv, op volgorde van binnenkomst, met de kleur van je naambord.
