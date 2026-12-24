@@ -277,5 +277,8 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
   // kwaliteit 3 = alles, 2 = minder scherp en zonder schaduw in hoeken, 1 = nog minder scherp, 0 = ook zonder gloed, schaduw en gras
   function kwaliteit(k) { mooi = k >= 1; const schaduw = k >= 1, anders = r.shadowMap.enabled !== schaduw; const h = k >= 3 && type === THREE.HalfFloatType; if (h !== metHoeken) { metHoeken = h; vol.dispose(); vol = rt({ depthBuffer: true, samples: 4, ...(h ? { depthTexture: diep() } : {}) }); vol.setSize(...VM); } zon.castShadow = r.shadowMap.enabled = schaduw; gras.visible = k >= 1; if (anders) scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
   const opruimen = () => { if (vol.depthTexture) vol.depthTexture.dispose(); [vol, a1, a2, b1, b2, o1, o2, helder, waas, hoek, glad, eind, doek.geometry, ...weg, ...Object.values(G)].forEach((x) => x.dispose()); S.opruimen(); };
-  return { S, hoogte, stap, teken, warm, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
+  // vanuit sommige spellen zie je het eiland niet, maar het zou wel getekend worden. eiland(false) zet alles uit wat op het plein zelf staat
+  const thuis = [], doos_ = new THREE.Box3(); for (const o of scene.children) { if (!(o.isMesh || o.isGroup) || !o.visible || o.frustumCulled === false) continue; doos_.setFromObject(o); if (!doos_.isEmpty() && Math.max(-doos_.min.x, doos_.max.x, -doos_.min.z, doos_.max.z) < 46) thuis.push(o); }
+  const eiland = (aan) => { for (const o of thuis) o.visible = aan; };
+  return { S, hoogte, stap, teken, warm, eiland, thuis, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
 }

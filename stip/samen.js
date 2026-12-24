@@ -53,7 +53,8 @@ export function maakKamer({ code, gast = false, ik = {} }) {
   function los(v) { const a = mensen.get(v); if (!a) return; mensen.delete(v); if (!gast) { lijst = { ...lijst }; delete lijst[v]; if (!weg) hallo(false); } meld('weg', a, a); }
   const lijn = maakLijn('stip-samen-' + code, { binnen, stand(w) { meld('stand', w); if (w === 'open') hallo(true); } });
   const zicht = () => { if (document.visibilityState === 'visible') { mensen.forEach((a) => { a.gehoord = Date.now(); }); if (!lijn.wek()) hallo(true); } };
-  const klok = setInterval(() => { if (gast ? mensen.has(baas) : mensen.size) stuur('leeft'); else hallo(true); if (document.visibilityState === 'visible' && lijn.open) for (const a of [...mensen.values()]) if (Date.now() - a.gehoord > 12000) los(a.id); }, 2500);
+  // stond deze telefoon zelf even stil (een zwaar spel laden), dan telt die tijd niet mee als stilte van de ander
+  let tik = Date.now(); const klok = setInterval(() => { const nu = Date.now(); if (nu - tik > 5000) mensen.forEach((a) => { a.gehoord = nu; }); tik = nu; if (gast ? mensen.has(baas) : mensen.size) stuur('leeft'); else hallo(true); if (document.visibilityState === 'visible' && lijn.open) for (const a of [...mensen.values()]) if (Date.now() - a.gehoord > 20000) los(a.id); }, 2500);
   document.addEventListener('visibilitychange', zicht); addEventListener('pagehide', dag); function dag() { stuur('dag'); }
   const rij = () => [...mensen.values()].sort((a, b) => a.nr - b.nr);
   return {

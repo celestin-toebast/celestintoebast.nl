@@ -27,7 +27,7 @@ export function maakSnel({ eerste, sein, binnen }) {
 
 /* regels = { stand(staat) = mijn punten nu, laag = laagste wint, tekst(n) = zo schrijf je het, balk(staat) = wat de ander onderweg ziet als dat iets anders is, eigen = het spel bepaalt zelf wie wint }
    naam = de ander, ik = 0 of 1, stuur(o), venster(kop, tekst, knoppen), verdien(n), opnieuw(zaad), naarPlein() */
-export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, roep, geluid, opnieuw, naarPlein }) {
+export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, roep, geluid, opnieuw, naarPlein, sluit = () => {}, gewonnen = () => {} }) {
   const { stand = null, laag = false, tekst = String } = regels, balk = document.createElement('div'); balk.className = 'pl-duel'; balk.hidden = true; balk.innerHTML = '<b></b><span></span>'; el.append(balk); const [nE, sE] = balk.children;
   let hier = false, wacht = 0, begonnen = false, mijn = 0, zijn = null, mijnEind = null, zijnEind = null, u = null, uit = false, weg = false, klok = 0, gestuurd = '', stil = 0, voor = 0, voorT = 0, ikWeer = false, zijWeer = false, nieuwZaad = 0, vroeg = false, meet = 0, balkT = '', zijnT = '';
   const zend = () => { gestuurd = JSON.stringify([mijn, balkT, mijnEind, uit, ikWeer]); klok = .4; stil = 0; stuur({ z: zaad, n: mijn, t: balkT, e: mijnEind, w: ikWeer ? 1 : 0, ...(nieuwZaad ? { nz: nieuwZaad } : {}) }); };
@@ -36,7 +36,7 @@ export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, 
   let uitKop = '', uitTekst = ''; const toonUit = () => venster(uitKop, uitTekst + (weg && !regels.eigen ? '' : zijWeer && !ikWeer ? ` ${naam} wil nog een keer.` : ikWeer ? ` Wachten op ${naam}.` : ''), knoppen());
   const weerKijk = () => { if (ikWeer && zijWeer && !nieuwZaad && ik === 0) { nieuwZaad = Math.floor(Math.random() * 4294967295) || 1; zend(); setTimeout(() => opnieuw(nieuwZaad), 250); } };
   function klaarMee(win, gelijk, waarom = '') {
-    if (uit) return; uit = true; vroeg = !u; const n = u ? u.sleutels : 5, erbij = win ? 20 : gelijk ? 12 : 6, op = verdien(n + erbij); if (win) geluid.record(); else geluid.koop();
+    if (uit) return; uit = true; vroeg = !u; const n = u ? u.sleutels : 5, erbij = win ? 20 : gelijk ? 12 : 6, op = verdien(n + erbij); if (win) { geluid.record(); gewonnen(); } else geluid.koop();
     uitKop = gelijk ? 'Gelijk!' : win ? 'Gewonnen!' : `${naam} wint`; uitTekst = `${waarom || `Jij: ${tekst(mijnEind ?? mijn)}. ${naam}: ${tekst(zijnEind ?? zijn ?? 0)}.`} Je krijgt ${n + erbij} sleutels.${op ? ' ' + op : ''}`; if (mijnEind === null) mijnEind = mijn; zend(); balk.hidden = true; toonUit();
   }
   function kijk() {
@@ -48,7 +48,7 @@ export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, 
   return {
     get vast() { return !begonnen || vroeg; }, get uit() { return uit; }, get begonnen() { return begonnen; }, get weg() { return weg; },
     binnen(b) {
-      if (!b) return; if (b.z !== zaad) { if (ikWeer && ik === 1 && !nieuwZaad && Number.isFinite(b.z)) opnieuw(nieuwZaad = b.z); return; } if (!hier) { hier = true; zend(); }
+      if (!b) return; if (b.z !== zaad) { if (ikWeer && ik === 1 && !nieuwZaad && Number.isFinite(b.z)) opnieuw(nieuwZaad = b.z); return; } if (weg && !begonnen) { weg = uit = false; wacht = 0; sluit(); } if (!hier) { hier = true; zend(); }
       if (Number.isFinite(b.n)) zijn = b.n; zijnT = String(b.t || '').slice(0, 16); if (Number.isFinite(b.e) && zijnEind === null) { zijnEind = b.e; if (!uit && mijnEind === null && !regels.eigen) roep(`${naam} is klaar: ${tekst(b.e)}`, 1700); }
       if (b.w && !zijWeer) { zijWeer = true; if (uit) toonUit(); weerKijk(); } if (b.nz && ikWeer && ik === 1 && !nieuwZaad) { nieuwZaad = b.nz; return opnieuw(b.nz); }
       if (mijnEind !== null && !uit && !regels.eigen && zijnEind === null) wachtTekst(); kijk();
@@ -58,7 +58,7 @@ export function maakDuel({ regels, naam, ik, zaad, stuur, el, venster, verdien, 
     klaar(x, staat) { if (uit) return; u = x; if (regels.eigen) { klaarMee(x.gewonnen, !!x.gelijk, x.tekst); return; } if (Number.isFinite(stand(staat))) mijn = stand(staat); mijnEind = mijn; zend(); if (zijnEind === null) { balk.hidden = true; wachtTekst(); } kijk(); },
     stap(dt, staat) {
       if ((klok -= dt) <= 0) { stil += .4; klok = .4; if (JSON.stringify([mijn, balkT, mijnEind, uit, ikWeer]) !== gestuurd || stil > 1.9) zend(); }
-      if (!begonnen) { balk.hidden = false; nE.textContent = `Wachten op ${naam}`; sE.textContent = ''; wacht += dt; if (hier || wacht > 15) { begonnen = true; if (!hier) return this.weggegaan(); balk.hidden = !stand; } return; }
+      if (!begonnen) { balk.hidden = false; nE.textContent = `Wachten op ${naam}`; sE.textContent = ''; wacht += dt; if (hier || wacht > 40) { begonnen = true; if (!hier) return this.weggegaan(); balk.hidden = !stand; } return; }
       if (uit || !stand) return; if (mijnEind === null && (meet -= dt) <= 0) { meet = .2; const q = staat(), n = stand(q); if (Number.isFinite(n)) mijn = n; if (regels.balk) balkT = regels.balk(q); } kijk(); if (uit) return;
       const v = zijn === null || laag ? 0 : Math.sign(mijn - zijn); if (v && v !== voor && (voorT += dt) > .8) { if (voor) roep(v > 0 ? 'Jij staat voor!' : `${naam} haalt je in!`, 900); voor = v; voorT = 0; } else if (v === voor) voorT = 0;
       if (nE.textContent !== naam) nE.textContent = naam; const t = zijn === null ? '...' : zijnT || tekst(zijn); if (sE.textContent !== t) sE.textContent = t; balk.classList.toggle('voor', v > 0); balk.classList.toggle('achter', v < 0);
