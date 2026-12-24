@@ -18,6 +18,13 @@ export const PERSONAGES = {
   bolletje: { naam: 'Bolletje', wat: 'Het pluizige origineel', laad: bolletje }
 };
 
+// Een editie is een wereld met eigen personages. Nu alleen draken; later bijvoorbeeld honden. spelers = wie je bent op de tv, op volgorde van binnenkomst, met de kleur van je naambord.
+export const EDITIES = {
+  draken: { naam: 'Draken', spelers: [
+    { wie: 'draak', stijl: { huid: 'stip' }, kleur: '#e0332c' }, { wie: 'jade', kleur: '#3fae52' }, { wie: 'draak', stijl: { huid: 'ijs' }, kleur: '#4aa8e8' }, { wie: 'draak', stijl: { huid: 'goud' }, kleur: '#e8a02a' }
+  ] }
+};
+
 /* ---------- voor op het hoofd ---------- */
 export const HOOFD = { geen: ['Niets', 0], kerstmuts: ['Kerstmuts', 0], kroon: ['Kroon', 150], hoed: ['Hoge hoed', 80], koptelefoon: ['Koptelefoon', 60], ster: ['Zwevende ster', 200] };
 export function maakHoed(THREE, naam) {
