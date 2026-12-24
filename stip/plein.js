@@ -26,6 +26,7 @@ export const POORTEN = [
   { ...spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 156, 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''), samen: true },
   { ...spel('slag', 'Vliegles', 'Sla de pinguïn zo ver mogelijk weg', -168, 0x58d8ff, 'vliegles', punten('slag', ' m')), samen: true },
   spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', -156, 0xff7ad0, 'tekenraden', punten('teken', ' goed')),
+  { ...spel('vonk', 'Vonk en Vloed', 'Klim samen een toren op, met vuur en water', 168, 0x4fa8ff, 'vonkEnVloed', (s) => { const v = s.vonk || {}, n = (v.ster || []).reduce((a, b) => a + (b || 0), 0); return v.open ? `Sterren: ${n} van 18` : ''; }), samen: true },
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag en Drakenstapel', -132, 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
   spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 180, 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
   { ...spel('knal', 'Drakenknal', 'Schiet om de beurt, de grond gaat kapot', 168, 0xff6a3a, 'drakenknal', (s) => s.knal ? `Gewonnen: ${s.knal}` : ''), samen: true },
@@ -157,6 +158,13 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
       spelId = id; const maak = await p.laad(); spel = await maak(ctx); modus = 'spel'; vensterWeg(); spel.stap(.001, { x: 0, y: 0, tik: false }); fov = spel.camera(0);
     });
   }
+  // een poort of de knop Spelen: loopt er iemand mee, dan eerst vragen of het samen of alleen is
+  function kies(id) {
+    const p = POORTEN.find((q) => q.id === id), k = samen.kamer; if (!p || p.dicht || p.soort || !k || !k.ander || modus === 'wissel') return speel(id); const wieAl = samenIn(k.anderen.map(naamVan)), alleen = () => { modus = 'loop'; return speel(id); };
+    modus = 'lijst'; poortUit = id; samenOpen = false; toonKaart(null); geluid.poort();
+    if (SAMEN(id)) return venster(p.naam, `Speel je tegen ${wieAl} of alleen?`, [['Terug', venster0], ['Alleen', alleen], ['Samen', () => vraag(id), 'pl-ja']]);
+    venster(p.naam, `Dit spel speel je alleen. Tegen ${wieAl} spelen kan met ${samenIn(POORTEN.filter((q) => SAMEN(q.id)).map((q) => q.naam))}.`, [['Terug', venster0], ['Alleen', alleen], ['Kies samen', () => samenVenster(), 'pl-ja']]);
+  }
   const eigenLeeg = () => { const e = $('.pl-eigen'); e.innerHTML = ''; e.className = 'pl-eigen'; e.style.boxShadow = ''; };
   const samenOpnieuw = (id) => { const p = terug(); return p && p.then(() => vraag(id)); };
   function terug() { if (modus === 'wissel') return; opZet = opWeg = null; zetten = []; modus = 'wissel'; $('.pl-groot').hidden = true; geluid.poort(); return door(() => { if (spel) spel.opruimen(); spel = null; eigenLeeg(); houder.visible = true; tol.rotation.set(0, 0, 0); kleedAan(); spawn(spelId); modus = 'loop'; vensterWeg(); beeldhoek(0); }); }
@@ -263,7 +271,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
     PLEK.forEach(([x, z, w], j) => { const q = wereld.sleutels[j]; if (q.visible && Math.hypot(P.x - x, P.z - z) < 1.15 && Math.abs(P.y + .9 - q.userData.y) < 1.6) { q.visible = false; gepakt.add(j); bewaar({ dag, gepakt: [...gepakt] }); const op = verdien(w); geluid.sleutel(gepakt.size % 8); wereld.vonk(16, x, q.userData.y, z, { kleur: 0xffc040, kracht: 4, spreid: 3, op: 3, maat: .06 }); roep(op ? `Niveau ${niveau()}!` : gepakt.size === PLEK.length ? 'Alle sleutels van vandaag!' : `+${w}`, op ? 1500 : 900); } });
     // poorten
     let dichtst = null, d0 = 4.4; for (const p of POORTEN) { const a = Math.hypot(P.x - p.x, P.z - p.z); if (a < d0) { d0 = a; dichtst = p; } if (p.id === poortUit && a > 5.2) poortUit = ''; }
-    bij = dichtst; toonKaart(bij); if (bij && !bij.dicht && bij.id !== poortUit && P.grond && d0 < (bij.soort === 'kleed' ? .9 : .85)) speel(bij.id);
+    bij = dichtst; toonKaart(bij); if (bij && !bij.dicht && bij.id !== poortUit && P.grond && d0 < (bij.soort === 'kleed' ? .9 : .85)) kies(bij.id);
     // de camera draait vanzelf rustig mee
     sinds += dt; if (v > 1.5 && sinds > .9 && i.y > -.35) cy += klem(hoekjes(P.yaw - cy), -1.4, 1.4) * dt * .95 * Math.abs(i.x);
   }
@@ -310,7 +318,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   const kd = (e) => { if (e.target.closest && e.target.closest('input')) return; const k = e.key.toLowerCase(); if (k === 'escape') return $('[data-dicht]').click(); if (e.target.closest && e.target.closest('button') && (k === ' ' || k === 'enter')) return; if (k === ' ') { e.preventDefault(); if (!e.repeat) tik = true; vast = true; } else if (k === 'enter') { if (kaart && !kaart.dicht) speel(kaart.id); } else { if (k.startsWith('arrow')) e.preventDefault(); toets.add(k); } }, ku = (e) => { const k = e.key.toLowerCase(); if (k === ' ') vast = false; toets.delete(k); }, leeg = () => { toets.clear(); vast = false; stickRust(); draai.id = null; };
   addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', leeg); addEventListener('resize', maat);
   el.addEventListener('touchmove', (e) => { if (!e.target.closest('.pl-lijst,.pl-tabs,.pl-keuze,.pl-vak,.pl-rol')) e.preventDefault(); }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
-  $('.pl-kaart button').onclick = () => { geluid.wek(); if (kaart) speel(kaart.id); }; $('.pl-groot .pl-lijst').onclick = (e) => { const w = e.target.closest('[data-samen]'), wm = e.target.closest('[data-met]'); if (wm) { geluid.wek(); return vraag(wm.dataset.met, wm.dataset.wie); } if (w) { geluid.wek(); return vraag(w.dataset.samen); } const b = e.target.closest('[data-speel]'); if (b) { geluid.wek(); speel(b.dataset.speel); } };
+  $('.pl-kaart button').onclick = () => { geluid.wek(); if (kaart) kies(kaart.id); }; $('.pl-groot .pl-lijst').onclick = (e) => { const w = e.target.closest('[data-samen]'), wm = e.target.closest('[data-met]'); if (wm) { geluid.wek(); return vraag(wm.dataset.met, wm.dataset.wie); } if (w) { geluid.wek(); return vraag(w.dataset.samen); } const b = e.target.closest('[data-speel]'); if (b) { geluid.wek(); kies(b.dataset.speel); } };
   $('[data-lijst]').onclick = () => { geluid.wek(); if (modus === 'loop') lijst(); }; $('[data-kleed]').onclick = () => { geluid.wek(); if (modus === 'loop') kleedkamer(); };
   $('[data-geluid]').innerHTML = LUID(geluid.stil); $('[data-geluid]').onclick = (e) => { e.currentTarget.innerHTML = LUID(geluid.wissel()); geluid.wek(); };
   $('[data-dicht]').onclick = () => { if (modus === 'spel') terug(); else if (modus === 'kleed') kleedUit(); else if (modus === 'lijst') { if (samen.kamer && vraagt) samen.kamer.stuur('racestop', {}, vraagt.ids); else if (samen.kamer && gevraagd) samen.kamer.stuur('racenee', {}, gevraagd); venster0(); } else if (modus === 'loop') menu(); else if (modus === 'wordt') { if (wordt) stopVerandering(); else if (gaatWeg) sluit(); } };
@@ -329,5 +337,5 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   function uitleg() { if (spaar.geleerd) return; $('.pl-hint').textContent = 'Sleep links om te lopen, rechts om rond te kijken. Houd Spring vast om te zweven.'; $('.pl-hint').classList.remove('weg'); hint = 9; bewaar({ geleerd: true }); } if (!wordt) uitleg();
   if (lus) { vorig = performance.now(); raf = requestAnimationFrame(beeld); }
   // voor testen zonder beeldlus
-  return { get spel() { return spel; }, stap, teken, speel, terug, kleedkamer, sluit, maat, P, cam, zet: (o) => { if (o.cy !== undefined) cy = o.cy; if (o.cp !== undefined) cp = o.cp; if (o.stick) Object.assign(stick, o.stick); if (o.tik) tik = true; if (o.vast !== undefined) vast = o.vast; if (o.kyaw !== undefined) kyaw = o.kyaw; if (o.tab) { tab = o.tab; toonKleed(); } }, samenVenster, staat: () => ({ maten: [...maatjes.values()].map((m) => ({ ...m.D, naam: m.bord.textContent, zie: m.g.visible, bezig: m.bezig })), modus, spelId, sleutels, kaart: kaart && kaart.id, wie, grond: P.grond, zweef, spel: spel && spel.staat() }), band: (b) => { spaar.band = b; return speel('sumo'); }, info: () => r.info };
+  return { get spel() { return spel; }, stap, teken, speel, kies, terug, kleedkamer, sluit, maat, P, cam, zet: (o) => { if (o.cy !== undefined) cy = o.cy; if (o.cp !== undefined) cp = o.cp; if (o.stick) Object.assign(stick, o.stick); if (o.tik) tik = true; if (o.vast !== undefined) vast = o.vast; if (o.kyaw !== undefined) kyaw = o.kyaw; if (o.tab) { tab = o.tab; toonKleed(); } }, samenVenster, staat: () => ({ maten: [...maatjes.values()].map((m) => ({ ...m.D, naam: m.bord.textContent, zie: m.g.visible, bezig: m.bezig })), modus, spelId, sleutels, kaart: kaart && kaart.id, wie, grond: P.grond, zweef, spel: spel && spel.staat() }), band: (b) => { spaar.band = b; return speel('sumo'); }, info: () => r.info };
 }
