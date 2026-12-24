@@ -1,0 +1,34 @@
+// Alle personages voor het speelplein en de spelletjes. Een nieuw personage is één regel in PERSONAGES.
+// laad(THREE) geeft een figuur terug: { pak, stap(dt, houding, snelheid, turbo), opruimen } met voeten op y = 0 en het gezicht naar +z.
+// Mag, hoeft niet: kleur(id) met LAK, onderdelen + draag(groep, id), en een bot dat 'hoofd' heet (dan kan er iets op zijn hoofd).
+const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
+
+// het pluizige bolletje van het beginscherm, met dezelfde aansluiting als de draak
+async function bolletje(THREE) {
+  const { maakStip } = await haal('./stip3d.js'), s = maakStip({ lagen: 11 }), pak = new THREE.Group(), kantel = new THREE.Group(); s.groep.scale.setScalar(.62); kantel.add(s.groep); pak.add(kantel);
+  const DOE = { wacht: 'rustig', lopen: 'hardlopen', ren: 'hardlopen', sprong: 'verrast', vlieg: 'hardlopen', duw: 'verrast', juich: 'blij', sip: 'oeps', val: 'verrast' }; let was = '', hoek = 0;
+  s.zet('rustig', true);
+  return { pak, stap(dt, houding = 'wacht') { const e = DOE[houding] || 'rustig'; if (e !== was) { was = e; s.zet(e); } hoek += ((houding === 'vlieg' ? 1.05 : houding === 'duw' ? .4 : 0) - hoek) * (1 - Math.exp(-dt * 9)); kantel.rotation.x = hoek; kantel.position.y = hoek * .55; s.stap(dt); }, opruimen() { const w = new Set(); s.groep.traverse((o) => { if (o.geometry) w.add(o.geometry); [].concat(o.material || []).forEach((m) => w.add(m)); }); w.forEach((x) => x.dispose()); } };
+}
+
+export const PERSONAGES = {
+  draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; return f; } },
+  bolletje: { naam: 'Bolletje', wat: 'Het pluizige origineel', laad: bolletje }
+};
+
+/* ---------- voor op het hoofd ---------- */
+export const HOOFD = { geen: ['Niets', 0], kerstmuts: ['Kerstmuts', 0], kroon: ['Kroon', 150], hoed: ['Hoge hoed', 80], koptelefoon: ['Koptelefoon', 60], ster: ['Zwevende ster', 200] };
+export function maakHoed(THREE, naam) {
+  const g = new THREE.Group(), S = (color, roughness = .6, meer = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...meer }), zet = (geo, m, p, s = 1, rot) => { const o = new THREE.Mesh(geo, m); o.position.set(...p); o.scale.set(...[].concat(s, s, s).slice(0, 3)); if (rot) o.rotation.set(...rot); o.castShadow = true; g.add(o); return o; };
+  const goud = () => S(0xffc040, .25, { metalness: .8, emissive: 0x7a4400, emissiveIntensity: .5 }), wit = () => S(0xffffff, .95);
+  if (naam === 'kerstmuts') { const p = [], r = []; for (let i = 0; i <= 8; i++) { const k = i / 8; p.push(new THREE.Vector3(.16 * k * k, .02 + .27 * Math.sin(k * 1.9), -.05 * k)); r.push(.128 * (1 - k * .82)); } const c = new THREE.CatmullRomCurve3(p), t = new THREE.TubeGeometry(c, 20, 1, 18), q = t.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { const a = Math.floor(i / 19) / 20; c.getPointAt(a, v); const f = .13 * (1 - a * .8); q.setXYZ(i, v.x + (q.getX(i) - v.x) * f, v.y + (q.getY(i) - v.y) * f, v.z + (q.getZ(i) - v.z) * f); } t.computeVertexNormals(); zet(t, S(0xd8141e, .8, { side: THREE.DoubleSide }), [0, 0, 0]); zet(new THREE.TorusGeometry(.128, .042, 10, 26), wit(), [0, .02, 0], 1, [Math.PI / 2, 0, 0]); zet(new THREE.SphereGeometry(.058, 14, 10), wit(), p[8].toArray()); }
+  if (naam === 'kroon') { const s = 7; zet(new THREE.CylinderGeometry(.14, .125, .09, 28, 1, true), S(0xffc040, .25, { metalness: .8, side: THREE.DoubleSide, emissive: 0x7a4400, emissiveIntensity: .5 }), [0, .05, 0]); for (let i = 0; i < s; i++) { const h = i / s * Math.PI * 2; zet(new THREE.ConeGeometry(.045, .14, 4), goud(), [Math.sin(h) * .138, .15, Math.cos(h) * .138]); zet(new THREE.SphereGeometry(.02, 10, 8), S([0xff2040, 0x20c0ff, 0x40ff90][i % 3], .15, { emissive: [0xff2040, 0x20c0ff, 0x40ff90][i % 3], emissiveIntensity: .7 }), [Math.sin(h) * .138, .055, Math.cos(h) * .138]); } }
+  if (naam === 'hoed') { const z = S(0x17151d, .45); zet(new THREE.CylinderGeometry(.13, .115, .26, 28), z, [0, .15, 0]); zet(new THREE.CylinderGeometry(.215, .215, .018, 32), z, [0, .02, 0]); zet(new THREE.CylinderGeometry(.121, .118, .05, 28), S(0xc01830, .5), [0, .055, 0]); }
+  if (naam === 'koptelefoon') { const z = S(0x1d2029, .4), l = S(0x20e0ff, .3, { emissive: 0x20c0ff, emissiveIntensity: 1.6 }); zet(new THREE.TorusGeometry(.2, .022, 10, 30, Math.PI), z, [0, -.1, 0]); for (const k of [-1, 1]) { zet(new THREE.CylinderGeometry(.075, .075, .06, 22), z, [k * .205, -.12, 0], 1, [0, 0, Math.PI / 2]); zet(new THREE.TorusGeometry(.055, .01, 8, 24), l, [k * .238, -.12, 0], 1, [0, Math.PI / 2, 0]); } }
+  if (naam === 'ster') { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const h = i / 10 * Math.PI * 2 + Math.PI / 2, a = i % 2 ? .06 : .135; s[i ? 'lineTo' : 'moveTo'](Math.cos(h) * a, Math.sin(h) * a); } s.closePath(); const o = zet(new THREE.ExtrudeGeometry(s, { depth: .03, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }).translate(0, 0, -.015), S(0xffc93c, .3, { emissive: 0xffa000, emissiveIntensity: 1.3 }), [0, .3, 0]); g.userData.stap = (t) => { o.rotation.y = t * 1.8; o.position.y = .3 + .03 * Math.sin(t * 2.4); }; }
+  g.userData.weg = () => g.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+  return g;
+}
+
+/* ---------- wat hij achter zich laat ---------- */
+export const SPOOR = { geen: ['Niets', 0], stof: ['Stofwolkjes', 0, [0xd8c4b0], .8, 3], vuur: ['Vuur', 100, [0xff5a10, 0xffa020, 0xffd040], 2.6, -2.5], bloesem: ['Bloesem', 60, [0xff8fb0, 0xffc0d4], 1, 1], ijs: ['IJskristal', 100, [0x7fe0ff, 0xd8f8ff], 2, 1.5], regenboog: ['Regenboog', 220, [0xff3b30, 0xff9a00, 0xffe040, 0x30e070, 0x30a0ff, 0xa050ff], 1.8, 0] };
