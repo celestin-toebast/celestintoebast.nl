@@ -73,7 +73,7 @@ const reeksVan = (z) => () => { z = z + 0x6d2b79f5 | 0; let t = Math.imul(z ^ z 
 export const RACE = 90;                                  // seconden
 
 // race: { kamer, zaad, wie } uit samen.js = een wedstrijd met twee tot vier telefoons, wie = de ids van wie meedoet. Zelfde straat, geen upgrades, botsen kost tijd in plaats van het spel
-export function start({ ouder = document.body, klaar, lus = true, kwaliteit, race = null } = {}) {
+export function start({ ouder = document.body, klaar, lus = true, kwaliteit, race = null, held = null } = {}) {
   const el = document.createElement('div'); el.className = 'spel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Stip Sprint');
   el.innerHTML = `<div class="spel-top"><div><b class="spel-punten">0</b><div class="spel-regel"><span class="spel-sleutels">${SLEUTELTJE}<i>0</i></span><span class="spel-combo" hidden></span></div><div class="spel-kracht"></div></div><div class="spel-knop"><button type="button" data-geluid aria-label="Geluid aan of uit"></button><button type="button" data-dicht aria-label="Spel sluiten">${X}</button></div></div>
     <div class="spel-race" hidden><b></b><span></span></div><div class="spel-roep" aria-hidden="true"></div><div class="spel-plus" aria-hidden="true"></div>
@@ -85,12 +85,12 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
   const cam = new THREE.PerspectiveCamera(60, 1, .1, 320), geluid = maakGeluid();
   const wereld = maakWereld(THREE, { r, scene, cam, zon, WINTER, uur: nu.getHours() });
   // om hem heen: 'houder' staat op straat, 'tol' draait om zijn midden (salto, vallen)
-  const houder = new THREE.Group(), tol = new THREE.Group(), MID = .95, mech = maakMech(THREE, wereld.voeg); tol.position.y = MID; mech.pak.position.y = -MID; mech.pak.scale.set(1.14, 1.06, 1.14); tol.add(mech.pak); houder.add(tol); scene.add(houder);
+  const houder = new THREE.Group(), tol = new THREE.Group(), MID = .95, mech = held || maakMech(THREE, wereld.voeg); tol.position.y = MID; mech.pak.position.y = -MID; mech.pak.scale.set(1.14, 1.06, 1.14); tol.add(mech.pak); houder.add(tol); scene.add(houder);
   // de reuzendraak: hetzelfde lijf, veel groter en in nachtkleur. Vliegt voor je uit en gooit blauwe vuurballen
   const reus = maakMech(THREE, wereld.voeg), baas = new THREE.Group(), bl = [], punt = new THREE.Vector3(); reus.kleur('nacht'); reus.pak.scale.setScalar(5); baas.add(reus.pak); baas.visible = false; scene.add(baas); for (const n of ['vleugelL', 'vleugelR']) bl.push(baas.getObjectByName(n));
   const kop = mech.pak.getObjectByName('hoofd'), kopReus = baas.getObjectByName('hoofd'), kaak = mech.pak.getObjectByName('kaak');
   // de witte krul van Stip, net als op het speelplein
-  const krul = maakKrul(); krul.position.set(0, KRUL.y, KRUL.z); krul.scale.setScalar(KRUL.s); krul.userData.rx = KRUL.rx; kop.add(krul);
+  const krul = maakKrul(); krul.position.set(0, KRUL.y, KRUL.z); krul.scale.setScalar(KRUL.s); krul.userData.rx = KRUL.rx; if (!held) kop.add(krul); else held.kleur = () => {};   // held = een dier van het plein, met zijn eigen vacht en halsband
 
   let kw = kwaliteit ?? klem(lees().beeld ?? 4, 0, 4), breed = false;
   const ratio = () => Math.min(devicePixelRatio, [1, 1.5, 1.5, 1.5, 2][kw]);
@@ -435,7 +435,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
   r.domElement.addEventListener('webglcontextlost', () => sluit(), { once: true });
 
   mech.kleur(spaar.lak); toonPak(); maat();
-  if (mech.pas) try { const st = JSON.parse(localStorage.getItem('stip:plein') || '{}').stijl; if (st && st.draak) mech.pas({ ...st.draak, huid: spaar.lak }, true); } catch (e) { /* geen kleedkamer gebruikt */ }
+  if (mech.pas && !held) try { const st = JSON.parse(localStorage.getItem('stip:plein') || '{}').stijl; if (st && st.draak) mech.pas({ ...st.draak, huid: spaar.lak }, true); } catch (e) { /* geen kleedkamer gebruikt */ }
   paneel('Stip Sprint', 'Veeg opzij, omhoog om te springen en omlaag om te duiken. Nog eens omhoog in de lucht is een salto.' + (spaar.record ? ` Record: ${spaar.record}.` : ''), 'Spelen'); if (race) raceKlaar();
   stap(.001); wereld.warm(); teken(); if (lus) { vorig = performance.now(); raf = requestAnimationFrame(beeld); }
   // zet: alleen voor testen, bijvoorbeeld meteen in een andere omgeving beginnen
