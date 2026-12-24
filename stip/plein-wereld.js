@@ -1,5 +1,6 @@
 // Speelplein, het beeld: een zwevend drakeneiland in het blauwe uur, met poorten, lantaarns, een vuurschaal, een tempel en een vulkaan.
 // Noord is -z. Alles wat stilstaat zit samengevoegd in een paar meshes, zodat de telefoon weinig tekenopdrachten krijgt.
+const { klaarzetten } = await import(new URL('./licht.js' + new URL(import.meta.url).search, import.meta.url));
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, zacht = (a, b, x) => { const k = klem((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const toeval = (i) => { const x = Math.sin(i * 127.1 + 11.3) * 43758.5; return x - Math.floor(x); };
 
@@ -272,8 +273,9 @@ export function maakWereld(THREE, { r, scene, cam, zon, poorten, grond, thema = 
   function teken(zwart = 0, delen = null) { if (!mooi) return beelden(null, delen); beelden(vol, delen); const hoeken = metHoeken && !delen;
     if (hoeken) { hoek.uniforms.pi.value.copy(cam.projectionMatrixInverse); hoek.uniforms.pf.value = cam.projectionMatrix.elements[5]; hoek.uniforms.ver.value = VM[1] / VM[0]; pas(hoek, vol, o1, 1.5, 1.5, vol.depthTexture); pas(glad, o1, o2, 1, 0); pas(glad, o2, o1, 0, 1); }
     pas(helder, vol, a1, 1, 1); pas(waas, a1, a2, 1, 0); pas(waas, a2, a1, 0, 1); pas(waas, a1, a2, 2, 0); pas(waas, a2, a1, 0, 2); pas(waas, a1, b1, 2, 0); pas(waas, b1, b2, 0, 1); pas(waas, b2, b1, 1.6, 0); pas(waas, b1, b2, 0, 1.6); const e = eind.uniforms; e.a.value = a1.texture; e.b.value = b2.texture; e.o.value = o1.texture; e.ao.value = hoeken ? 1 : 0; e.zwart.value = zwart; pas(eind, vol, null); }
-  // kwaliteit 3 = alles, 2 = minder scherp en zonder schaduw in hoeken, 1 = zonder gloed, 0 = ook zonder schaduw en gras
-  function kwaliteit(k) { mooi = k >= 2; const h = k >= 3 && type === THREE.HalfFloatType; if (h !== metHoeken) { metHoeken = h; vol.dispose(); vol = rt({ depthBuffer: true, samples: 4, ...(h ? { depthTexture: diep() } : {}) }); vol.setSize(...VM); } zon.castShadow = r.shadowMap.enabled = k >= 1; gras.visible = k >= 1; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
+  const warm = () => klaarzetten(scene, () => { r.setRenderTarget(mooi ? vol : null); r.render(scene, cam); r.setRenderTarget(null); });
+  // kwaliteit 3 = alles, 2 = minder scherp en zonder schaduw in hoeken, 1 = nog minder scherp, 0 = ook zonder gloed, schaduw en gras
+  function kwaliteit(k) { mooi = k >= 1; const schaduw = k >= 1, anders = r.shadowMap.enabled !== schaduw; const h = k >= 3 && type === THREE.HalfFloatType; if (h !== metHoeken) { metHoeken = h; vol.dispose(); vol = rt({ depthBuffer: true, samples: 4, ...(h ? { depthTexture: diep() } : {}) }); vol.setSize(...VM); } zon.castShadow = r.shadowMap.enabled = schaduw; gras.visible = k >= 1; if (anders) scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); }
   const opruimen = () => { if (vol.depthTexture) vol.depthTexture.dispose(); [vol, a1, a2, b1, b2, o1, o2, helder, waas, hoek, glad, eind, doek.geometry, ...weg, ...Object.values(G)].forEach((x) => x.dispose()); S.opruimen(); };
-  return { S, hoogte, stap, teken, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
+  return { S, hoogte, stap, teken, warm, zonOp, omgeving, licht: { hemel, zon, tegen, dom, wolken, ZONW }, maat, kwaliteit, opruimen, vonk, voet, ring, sleutels, botsers, kruinen: pluk, valDiep, kleed, tijd, TEMPEL };
 }

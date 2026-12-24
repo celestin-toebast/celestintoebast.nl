@@ -4,7 +4,7 @@
 // start() geeft { stap, teken, veeg, tik, staat, sluit } terug, zodat het spel ook zonder beeldlus te testen is.
 const V = new URL(import.meta.url).search;
 const { THREE, maakPodium, maakKrul } = await import(new URL('./stip3d.js' + V, import.meta.url));
-const { maakWereld, zoneOp, ZONES, BAAN, ZICHT, DAK } = await import(new URL('./spel-wereld.js' + V, import.meta.url)), { maakMech, LAK, KRUL } = await import(new URL('./spel-mech.js' + V, import.meta.url));
+const { maakWereld, zoneOp, ZONES, BAAN, ZICHT, DAK } = await import(new URL('./spel-wereld.js' + V, import.meta.url)), { maakMech, LAK, KRUL } = await import(new URL('./spel-mech.js' + V, import.meta.url)), { lichteSchaduw, maakMeter } = await import(new URL('./licht.js' + V, import.meta.url));
 
 const SLEUTEL = 'stip:spel', TAU = Math.PI * 2;
 const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -85,15 +85,16 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
   const cam = new THREE.PerspectiveCamera(60, 1, .1, 320), geluid = maakGeluid();
   const wereld = maakWereld(THREE, { r, scene, cam, zon, WINTER, uur: nu.getHours() });
   // om hem heen: 'houder' staat op straat, 'tol' draait om zijn midden (salto, vallen)
-  const houder = new THREE.Group(), tol = new THREE.Group(), MID = .95, mech = held || maakMech(THREE, wereld.voeg); tol.position.y = MID; mech.pak.position.y = -MID; mech.pak.scale.set(1.14, 1.06, 1.14); tol.add(mech.pak); houder.add(tol); scene.add(houder);
+  const houder = new THREE.Group(), tol = new THREE.Group(), MID = .95, mech = lichteSchaduw(THREE, held || maakMech(THREE, wereld.voeg)); tol.position.y = MID; mech.pak.position.y = -MID; mech.pak.scale.set(1.14, 1.06, 1.14); tol.add(mech.pak); houder.add(tol); scene.add(houder);
   // de reuzendraak: hetzelfde lijf, veel groter en in nachtkleur. Vliegt voor je uit en gooit blauwe vuurballen
-  const reus = maakMech(THREE, wereld.voeg), baas = new THREE.Group(), bl = [], punt = new THREE.Vector3(); reus.kleur('nacht'); reus.pak.scale.setScalar(5); baas.add(reus.pak); baas.visible = false; scene.add(baas); for (const n of ['vleugelL', 'vleugelR']) bl.push(baas.getObjectByName(n));
+  const reus = lichteSchaduw(THREE, maakMech(THREE, wereld.voeg)), baas = new THREE.Group(), bl = [], punt = new THREE.Vector3(); reus.kleur('nacht'); reus.pak.scale.setScalar(5); baas.add(reus.pak); baas.visible = false; scene.add(baas); for (const n of ['vleugelL', 'vleugelR']) bl.push(baas.getObjectByName(n));
   const kop = mech.pak.getObjectByName('hoofd'), kopReus = baas.getObjectByName('hoofd'), kaak = mech.pak.getObjectByName('kaak');
   // de witte krul van Stip, net als op het speelplein
   const krul = maakKrul(); krul.position.set(0, KRUL.y, KRUL.z); krul.scale.setScalar(KRUL.s); krul.userData.rx = KRUL.rx; if (!held) kop.add(krul); else held.kleur = () => {};   // held = een dier van het plein, met zijn eigen vacht en halsband
 
-  let kw = kwaliteit ?? klem(lees().beeld ?? 4, 0, 4), breed = false;
-  const ratio = () => Math.min(devicePixelRatio, [1, 1.5, 1.5, 1.5, 2][kw]);
+  const meter = maakMeter({ top: 4, begin: kwaliteit === undefined ? lees().meter : { kw: kwaliteit }, zet: (k) => { kw = k; wereld.kwaliteit(k); maat(); }, bewaar: (m) => bewaar({ meter: m }), klim: () => fase !== 'loop' });
+  let kw = meter.kw, breed = false;
+  const ratio = () => Math.min(devicePixelRatio, [1, 1.2, 1.4, 1.7, 2][kw]);
   function maat() { const b = el.clientWidth || 1, h = el.clientHeight || 1; breed = b > h; r.setPixelRatio(ratio()); r.setSize(b, h, false); wereld.maat(b, h, ratio()); cam.aspect = b / h; }
   if (kw < 4) wereld.kwaliteit(kw); else zon.castShadow = true;
 
@@ -333,8 +334,8 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
     const HOUD = ['wacht', 'ren', 'val', 'vlieg', 'duik', 'salto', 'sprong'], bij = (soort, doe) => uitKamer.push(race.kamer.op(soort, (b, a) => { const q = tegen.find((z) => z.id === a.id); if (!q) return; if (soort !== 'weg' && soort !== 'stopt') q.weg = false; doe(b, q); }));
     const figuren = import(new URL('./personages.js' + V, import.meta.url));
     tegen.forEach(async (q) => {
-      q.bord = document.createElement('div'); q.bord.className = 'spel-naam'; q.bord.hidden = true; q.bord.textContent = q.naam; $('.spel-race').before(q.bord); scene.add(q.g); q.g.visible = false; const a = q.a || {}, { PERSONAGES } = await figuren, f = await PERSONAGES[a.wie !== 'bolletje' && Object.hasOwn(PERSONAGES, a.wie) ? a.wie : 'draak'].laad(THREE); if (dicht) return f.opruimen(); f.pak.scale.set(1.14, 1.06, 1.14);
-      const lk = f.lak && (f.lak[a.lak] ? a.lak : 'stip'); if (f.lak) f.kleur(lk); if (f.pas) f.pas({ ...(a.stijl && typeof a.stijl === 'object' ? a.stijl : {}), ...(lk ? { huid: lk } : {}) }, true); if (f.krul) { const c = f.krul; q.krul = maakKrul(); q.krul.position.set(0, c.y, c.z); q.krul.scale.setScalar(c.s); q.krul.userData.rx = c.rx || 0; f.pak.getObjectByName('hoofd').add(q.krul); } q.g.add(f.pak); q.fig = f;
+      q.bord = document.createElement('div'); q.bord.className = 'spel-naam'; q.bord.hidden = true; q.bord.textContent = q.naam; $('.spel-race').before(q.bord); scene.add(q.g); q.g.visible = false; const a = q.a || {}, { PERSONAGES } = await figuren, f = lichteSchaduw(THREE, await PERSONAGES[a.wie !== 'bolletje' && Object.hasOwn(PERSONAGES, a.wie) ? a.wie : 'draak'].laad(THREE)); if (dicht) return f.opruimen(); f.pak.scale.set(1.14, 1.06, 1.14);
+      const lk = f.lak && (f.lak[a.lak] ? a.lak : 'stip'); if (f.lak) f.kleur(lk); if (f.pas) f.pas({ ...(a.stijl && typeof a.stijl === 'object' ? a.stijl : {}), ...(lk ? { huid: lk } : {}) }, true); if (f.krul) { const c = f.krul; q.krul = maakKrul(); q.krul.position.set(0, c.y, c.z); q.krul.scale.setScalar(c.s); q.krul.userData.rx = c.rx || 0; f.pak.getObjectByName('hoofd').add(q.krul); } q.g.add(f.pak); q.fig = f; if (fase !== 'loop') wereld.warm();
     });
     bij('klaar', (b, q) => { if (fase === 'loop') { if (leider() === ik) race.kamer.stuur('af', { zaad: race.zaad, al: performance.now() - ra.begonnen + 3400 }, q.id); return; } q.klaar = true; raceKijk(); });
     bij('af', (b) => { if (Number.isFinite(b.zaad) && fase !== 'loop' && ra.ik) raceStart(b.zaad, klem(zeker(b.al), 0, RACE * 1000)); });
@@ -403,11 +404,10 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
   }
 
   /* beeldlus. Haalt de telefoon het niet, dan stap voor stap minder mooi, en dat onthouden we */
-  let raf = 0, vorig = 0, traag = .016, beelden = 0;
+  let raf = 0, vorig = 0;
   function beeld(t) {
     raf = requestAnimationFrame(beeld); const dt = (t - vorig) / 1000; vorig = t; if (dt <= 0) return;
-    if (dt < .2 && ++beelden > 40) { traag = traag * .96 + dt * .04; if (traag > .0235 && kw > 0) { kw--; beelden = 0; traag = .016; wereld.kwaliteit(kw); maat(); bewaar({ beeld: kw }); } }
-    stap(dt); teken(Math.min(dt, .05));
+    meter.stap(dt); stap(dt); teken(Math.min(dt, .05));
   }
   const TOETS = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'op', ArrowDown: 'neer' };
   function toets(e) { if (e.key === 'Escape') return winkel ? (winkel = false, paneel()) : sluit(); if (fase !== 'loop') { if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); geluid.wek(); tik(); } return; } const k = TOETS[e.key] || (e.key === ' ' && 'op'); if (k) { e.preventDefault(); if (!e.repeat) veeg(k); } }
