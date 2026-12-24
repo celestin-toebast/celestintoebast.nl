@@ -746,7 +746,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Dertien spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div></div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 67 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Dertien spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div><div data-spel="kinder">${row({ ic: '🌼', t: 'Kinderwereld', s: 'Spelletjes voor kleine kinderen, met een slot erop' })}</div></div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 68 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -943,9 +943,10 @@
   // De spellen worden pas geladen als je erop tikt: stip/plein.js (speelplein) of stip/spel.js (Stip Sprint)
   let speelt = false;
   async function speel(wat) {
+    if (wat === 'kinder') return location.replace('kinder/?stip');   // eigen pagina: een kind komt daar niet bij je gegevens
     if (speelt) return; speelt = true; stip('pauze', true); toast('Stip laadt op…');
     const klaar = () => { speelt = false; stip('pauze', false); };
-    try { await (await import(`./stip/${wat}.js?v=67`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
+    try { await (await import(`./stip/${wat}.js?v=68`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
   }
 
   function bindView(v) {
