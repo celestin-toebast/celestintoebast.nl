@@ -14,6 +14,8 @@ export const BANEN = [
   { naam: 'Kristalpas', wat: 'Hoog, glad en vol sprongen', sfeer: 'sneeuw', weg: 'ijs', stoep: [0x1f6ad0, 0xf2f7ff], lamp: 0xffb45a, lamp2: 0xff7a2c, K: { lak: 0x1f5a9c, lakDonker: 0x12305c, dak: 0x4a7ab0, dakRand: 0xb8d4f0, goud: 0xd8dcec }, kleur: 0x8fb4ff, blad: 0x9fc4ff, blad2: 0xe4edfb, punten: [
     [-20, 4, 112, 's', 7], [30, 4, 112, 's', 7], [72, 5, 98, 's', 6.8], [92, 7, 60, 'b', 6.2], [80, 9, 20, 's', 6.8], [44, 11, 8, 's', 6.8], [34, 13, -26, 's', 6.8], [64, 15, -54, 's', 6.8], [50, 17, -92, 's', 6.8], [6, 18.6, -102, 's', 6.8], [-13, 18.4, -98, 'x', 6.8], [-29, 15.8, -92, 's', 7.2], [-54, 14, -66, 'g', 6.4], [-38, 13, -30, 'g', 6.4], [-20, 12, 2, 's', 6.8], [-46, 10.5, 30, 'o', 7], [-82, 9, 22, 's', 6.8], [-104, 8.6, -4, 's', 6.8], [-130, 8, 18, 's', 6.8], [-131, 7.6, 40, 'x', 6.8], [-126, 5, 56, 's', 7.2], [-104, 4, 92, 's', 6.8], [-64, 4, 110, 's', 7]] }
 ];
+// dezelfde banen met alle bochten andersom, voor de Spiegelbeker
+export const SPIEGEL = BANEN.map((q) => ({ ...q, bron: q, punten: q.punten.map(([x, ...r]) => [-x, ...r]) }));
 export const KLASSEN = [{ naam: 'Rustig', top: 22.5, wat: 'Om te leren' }, { naam: 'Snel', top: 26.5, wat: 'Zoals het hoort' }, { naam: 'Razend', top: 30.5, wat: 'Voor kenners' }];
 export const RONDEN = 3, AANTAL = 8, PUNTEN = [10, 8, 6, 5, 4, 3, 2, 1];
 // de computerspelers: voertuig (alleen voor het oog, ze rijden allemaal even goed), lak van de kart, huid, buik en broek van de draak

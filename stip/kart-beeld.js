@@ -1,7 +1,7 @@
 // Drakenkart in beeld: de voertuigen (vormen in kart-wagens.js) met hun rijders, wat er op de baan ligt en de camera's. Voor de telefoon (plein-kart.js) en de tv (tv-kart.js, tot vier beelden tegelijk).
 // De baan zelf komt uit plein-race.js (maakBaan, bouwBaan), de regels uit kart-regels.js.
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
-const [{ maakBaan, bouwBaan, draakVormen }, { BANEN, RIJDERS, AANTAL }, { RACEPLEK }, { maakDecor }, { WAGENS, bouwWagen }] = await Promise.all(['./plein-race.js', './kart-regels.js', './plein-wereld.js', './kart-decor.js', './kart-wagens.js'].map(haal));
+const [{ maakBaan, bouwBaan, draakVormen }, { BANEN, SPIEGEL, RIJDERS, AANTAL }, { RACEPLEK }, { maakDecor }, { WAGENS, bouwWagen }] = await Promise.all(['./plein-race.js', './kart-regels.js', './plein-wereld.js', './kart-decor.js', './kart-wagens.js'].map(haal));
 const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, na = (k, dt) => 1 - Math.exp(-dt * k), hoekjes = (a) => Math.atan2(Math.sin(a), Math.cos(a)), zacht = (a, b, x) => { const k = klem((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const DRIFTK = [0xffe0b0, 0x3fb0ff, 0xff9a20, 0xc860ff];
 
@@ -74,8 +74,9 @@ export function maakKartBeeld({ THREE, S, scene, wereld, rustig = false, kwalite
 
   /* ---------- baan en race wisselen ---------- */
   let baan = null, baanNr = -1, bouw = null, streepM = null, beelden = 1, race = null, tijd = 0, stoelen = [], oogT = 0;
+  // n = 0 tot 2, of 3 tot 5 voor dezelfde banen in spiegelbeeld
   function laadBaan(n) {
-    if (n === baanNr) return baan; if (bouw) { groep.remove(bouw.groep); bouw.uit(); } baanNr = n; baan = maakBaan(BANEN[n]); decor.mist(baan.spec); bouw = bouwBaan(THREE, S, baan, scene, uT); groep.add(bouw.groep); decor.zet(baan, bouw);
+    if (n === baanNr) return baan; if (bouw) { groep.remove(bouw.groep); bouw.uit(); } baanNr = n; baan = maakBaan(n > 2 ? SPIEGEL[n - 3] : BANEN[n]); decor.mist(baan.spec); bouw = bouwBaan(THREE, S, baan, scene, uT); groep.add(bouw.groep); decor.zet(baan, bouw);
     let a = 0; for (let i = 0; i < baan.N && a < 60; i++) { const k = baan.kr[i]; if (Math.abs(k) < .034 || i % 6 || 'xg'.includes(baan.soort[i])) continue; const z = -Math.sign(k), p = bouw.plek(i, z * (baan.w[i] + 1.15), .95); o3.position.set(...p); o3.rotation.set(0, baan.hoek[i] + Math.PI - z * .5, 0); o3.scale.set(-z, 1, 1); o3.updateMatrix(); pijlI.setMatrixAt(a, o3.matrix); o3.position.y -= .75; o3.scale.setScalar(1); o3.updateMatrix(); o3.translateZ(-.09); o3.updateMatrix(); paalI.setMatrixAt(a++, o3.matrix); } pijlI.count = paalI.count = a; pijlI.instanceMatrix.needsUpdate = paalI.instanceMatrix.needsUpdate = true; return baan;
   }
   function stroken() { if (streepM) { groep.remove(streepM); streepM.geometry.dispose(); } const p = [], u = [], id = []; for (const k of race.strepen) { const b = p.length / 3, n = Math.ceil(k.l); for (let i = 0; i <= n; i++) for (const z of [-1, 1]) { const q = baan.plek(k.s + i, k.d + z * 1.9, .045); p.push(q.px, q.py, q.pz); u.push((z + 1) / 2, i / n); } for (let i = 0; i < n; i++) { const A = b + i * 2; id.push(A, A + 1, A + 2, A + 1, A + 3, A + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); streepM = new THREE.Mesh(g, streepMat); streepM.renderOrder = 1; groep.add(streepM); }
