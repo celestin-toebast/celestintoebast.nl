@@ -1,18 +1,19 @@
 // Alle personages voor het speelplein en de spelletjes. Een nieuw personage is één regel in PERSONAGES.
 // laad(THREE) geeft een figuur terug: { pak, stap(dt, houding, snelheid, turbo), opruimen } met voeten op y = 0 en het gezicht naar +z.
+// Elk personage draagt de witte krul van Stip: geef hem een bot dat 'hoofd' heet en krul: { y, z, s, rx } (plek en maat in dat bot), het plein doet de rest.
 // Mag, hoeft niet: kleur(id) met LAK, onderdelen + draag(groep, id), en een bot dat 'hoofd' heet (dan kan er iets op zijn hoofd).
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
 
 // het pluizige bolletje van het beginscherm, met dezelfde aansluiting als de draak
 async function bolletje(THREE) {
   const { maakStip } = await haal('./stip3d.js'), s = maakStip({ lagen: 11 }), pak = new THREE.Group(), kantel = new THREE.Group(); s.groep.scale.setScalar(.62); kantel.add(s.groep); pak.add(kantel);
-  const DOE = { wacht: 'rustig', lopen: 'hardlopen', ren: 'hardlopen', sprong: 'verrast', vlieg: 'hardlopen', duw: 'verrast', juich: 'blij', sip: 'oeps', val: 'verrast' }; let was = '', hoek = 0;
+  const DOE = { hallo: 'hallo', wacht: 'rustig', lopen: 'hardlopen', ren: 'hardlopen', sprong: 'verrast', vlieg: 'hardlopen', duw: 'verrast', juich: 'blij', sip: 'oeps', val: 'verrast' }; let was = '', hoek = 0;
   s.zet('rustig', true);
   return { pak, stap(dt, houding = 'wacht') { const e = DOE[houding] || 'rustig'; if (e !== was) { was = e; s.zet(e); } hoek += ((houding === 'vlieg' ? 1.05 : houding === 'duw' ? .4 : 0) - hoek) * (1 - Math.exp(-dt * 9)); kantel.rotation.x = hoek; kantel.position.y = hoek * .55; s.stap(dt); }, opruimen() { const w = new Set(); s.groep.traverse((o) => { if (o.geometry) w.add(o.geometry); [].concat(o.material || []).forEach((m) => w.add(m)); }); w.forEach((x) => x.dispose()); } };
 }
 
 export const PERSONAGES = {
-  draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; return f; } },
+  draak: { naam: 'Draken-Stip', wat: 'Sterk, met vleugels', async laad(THREE) { const m = await haal('./spel-mech.js'), f = m.maakMech(THREE); f.lak = m.LAK; f.hoed = { y: .235, z: .0, s: 1 }; f.krul = m.KRUL; return f; } },
   bolletje: { naam: 'Bolletje', wat: 'Het pluizige origineel', laad: bolletje }
 };
 

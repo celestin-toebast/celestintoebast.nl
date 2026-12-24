@@ -13,6 +13,8 @@ export const ONDERDELEN = {
   bouw: { naam: 'Bouw', keuzes: { vechter: ['Vechter', 0, 1.08], slank: ['Slank', 0, .9], beest: ['Beest', 500, 1.24] } }
 };
 export const LAK = { stip: ['Stip', 0, 0xa80a12, 0xd9b98a, 0x1d2029, 0xff7a1c, 0xa80f1c, 0xff1410], nacht: ['Nacht', 450, 0x1c2030, 0x7d8698, 0x0e0f14, 0x37c8ff, 0x2b3f86, 0xff1410], goud: ['Goud', 900, 0xd08a1c, 0xfbe7b8, 0x2a1713, 0xffd060, 0x9c3a12, 0xff1410], ijs: ['IJs', 250, 0x5fb4e6, 0xeaf6ff, 0x1a2740, 0xa6f0ff, 0x2c78c8, 0xff1410], bos: ['Bos', 120, 0x2f8f3c, 0xe9dfa0, 0x2a2018, 0xffb030, 0x7a2c1a, 0xff1410] };
+// de witte krul van Stip, tussen zijn hoorns: plek en maat in het hoofdbot
+export const KRUL = { y: .215, z: .045, s: .29, rx: .12 };
 const OUDER = { buik: 'heup', borst: 'buik', hoofd: 'borst', kaak: 'hoofd', hoorn: 'hoofd', staart1: 'heup', staart2: 'staart1', staart3: 'staart2', staart4: 'staart3', vleugel: 'borst', kap: 'borst', arm: 'borst', elle: 'arm', hand: 'elle', dij: 'heup', knie: 'dij', voet: 'knie' }, DUBBEL = ['hoorn', 'vleugel', 'kap', 'arm', 'elle', 'hand', 'dij', 'knie', 'voet'];
 // upgrade -> onderdelen per niveau
 const STUK = { koffie: 'k', magneet: 'm', dubbel: 'd', helm: 'h', geluk: 'g' };
