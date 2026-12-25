@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>The Lost Islands</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="The Lost Islands is a colourful 3D open-world cartoon adventure game that runs in the browser, built with Godot. One or two players explore Jungle Island: run, double jump, dash, climb, swim, collect coins and crystal stars, play challenges and beat a root giant boss. Dutch text, split screen, touch controls on phones. Other names: 3D platformer, jungle island game, collect-a-thon.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d5261;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:14px;padding:6vh 6vw;box-sizing:border-box;background:#0d5261 url(poster.jpg) center/cover;color:#fff;font:600 18px/1.4 "Baloo 2",ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-shadow:0 2px 6px #0b2c3c,0 0 2px #0b2c3c;transition:opacity .5s}
+#start h1{margin:0 0 auto;font:800 clamp(40px,8vw,84px)/1 "Baloo 2",ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#fff}
+#start button{all:unset;box-sizing:border-box;cursor:pointer;background:#ff6b57;color:#fff;font-size:26px;font-weight:800;padding:12px 40px;border-radius:18px;border-bottom:6px solid #c0432f;min-height:56px;text-shadow:none}
+#start button:focus-visible{outline:4px solid #ffc83a}
+#start button:active{border-bottom-width:2px;transform:translateY(4px)}
+#balk{width:min(420px,88vw);height:16px;border-radius:9px;background:#0b2c3c;overflow:hidden}
+#balk i{display:block;height:100%;width:0;background:#ffc83a;border-radius:9px}
+#wat{margin:0;max-width:22em}
+#draai{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:18px;text-align:center;padding:24px;background:#0d5261f0;color:#fff;font:700 22px/1.4 ui-rounded,system-ui,sans-serif}
+#draai button{all:unset;padding:12px 22px;border-radius:14px;background:#14b8b0;font-size:18px}
+#rij{display:flex;flex-wrap:wrap;gap:22px;align-items:center}#stip{color:#fff;font-size:20px;padding:12px 4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="start">
+  <h1>The Lost Islands</h1>
+  <p id="wat">De eerste keer duurt laden even; gebruik liefst wifi.</p>
+  <div id="balk" hidden><i></i></div>
+  <div id="rij"><button id="ga" type="button">Spelen</button><a id="stip" href="/" hidden>Terug naar Stip</a></div>
+</div>
+<div id="draai"><div>Draai je telefoon een kwartslag.<br>Het spel is gemaakt voor een breed beeld.</div><button type="button" id="toch">Toch zo spelen</button></div>
+<script src="index.js?v=b54de01e"></script>
+<script>
+{
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 28312340, "index.wasm": 39514754}, TOTAAL = 67827094, PAK = "index.pck?v=b44ff640";
+if (true) { $('stip').hidden = false; window.naarStip = () => { location.href = '/'; }; }   // alleen op celestintoebast.nl
+const echt = window.fetch.bind(window);
+let binnen = 0;
+const stap = n => { binnen += n; $('balk').firstElementChild.style.width = Math.min(100, binnen / TOTAAL * 100) + '%'; $('wat').textContent = `Laden… ${Math.round(binnen / 1048576)} van ${Math.round(TOTAAL / 1048576)} MB`; };
+// Het programma is in stukken geknipt (een los bestand mag hier niet te groot zijn); plak ze tijdens het laden weer aan elkaar.
+async function haal(namen, soort) {
+  const antw = await Promise.all(namen.map(n => echt(n)));
+  for (const a of antw) if (!a.ok) throw new Error('Een deel van het spel kon niet geladen worden (' + a.status + ').');
+  const uit = new ReadableStream({ async start(c) { try { for (const a of antw) { const l = a.body.getReader(); for (;;) { const { done, value } = await l.read(); if (done) break; stap(value.length); c.enqueue(value); } } c.close(); } catch (e) { c.error(e); } } });
+  return new Response(uit, { headers: { 'Content-Type': soort } });
+}
+window.fetch = (u, o) => { const s = String(u && u.url || u); if (s.endsWith('index.wasm')) return haal(DELEN, 'application/wasm'); if (s.endsWith('index.pck')) return haal([PAK], 'application/octet-stream'); return echt(u, o); };
+const mis = t => { $('wat').textContent = t; $('balk').hidden = true; $('ga').hidden = false; $('ga').textContent = 'Opnieuw proberen'; $('ga').onclick = () => location.reload(); };
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, fileSizes: MATEN, focusCanvas: true, gdextensionLibs: [], serviceWorker: '' });
+$('ga').onclick = async () => {
+  $('ga').hidden = true; $('balk').hidden = false; stap(0);
+  const missen = Engine.getMissingFeatures({ threads: false });
+  if (missen.length) return mis('Deze browser kan het spel niet draaien: ' + missen.join(', '));
+  try {
+    await engine.startGame({ canvas: $('canvas'), onProgress() {}, onExit() { location.reload(); } });
+    $('wat').textContent = 'Klaar!'; $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 500); $('canvas').focus(); window.gestart = true;
+  } catch (e) { console.error(e); mis('Het laden is niet gelukt. ' + (e && e.message || e)); }
+};
+let toch = false; const kijk = () => { $('draai').style.display = !toch && matchMedia('(pointer: coarse)').matches && innerHeight > innerWidth ? 'grid' : 'none'; };
+$('toch').onclick = () => { toch = true; kijk(); }; addEventListener('resize', kijk); kijk();
+for (const e of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(e, x => x.preventDefault());
+}
+</script>
+</body>
+</html>
