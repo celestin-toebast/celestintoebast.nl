@@ -24,7 +24,7 @@ export const POORTEN = [
   met(spel('schat', 'Schattenjacht', 'Vind de schat voor de tijd op is', 0xffd23a, 'schattenjacht', punten('schat')), { stand: (q) => q.punten, tekst: (n) => `${n} punten` }),
   met(spel('sneeuw', 'Sneeuwballen', 'Gooi raak en word zelf niet geraakt', 0xbfe8ff, 'sneeuwballen', punten('sneeuw')), { stand: (q) => q.punten, tekst: (n) => `${n} punten` }),
   met(spel('race', 'Drakenrace', 'Vlieg als eerste over de finish', 0xc44bff, 'drakenrace', (s) => s.race ? `Gewonnen: ${s.race}` : ''), { eigen: true }),
-  { ...spel('hobbel', 'Holderdebolder', 'Hindernisbaan met een badkuip, springbed of reuzeneend', 0xff6fa8, 'holderdebolder', (s) => s.hobbel ? `Sterren: ${s.hobbel} van 15` : ''), samen: true },
+  { ...spel('hobbel', 'Holderdebolder', 'Hindernisbaan met een badkuip, reuzeneend of rolschaats', 0xff6fa8, 'holderdebolder', (s) => s.hobbel ? `Sterren: ${s.hobbel} van 21` : ''), samen: true },
   { ...spel('kart', 'Drakenkart', 'Race met een auto of motor, met sprongen en vuurballen', 0xff8a2a, 'drakenkart', (s) => s.kart ? `Gewonnen: ${s.kart}` : ''), samen: true },
   { ...spel('slag', 'Vliegles', 'Sla de pinguïn zo ver mogelijk weg', 0x58d8ff, 'vliegles', punten('slag', ' m')), samen: true },
   met(spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', 0xff7ad0, 'tekenraden', punten('teken', ' goed')), { eigen: true }),
