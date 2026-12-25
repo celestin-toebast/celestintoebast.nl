@@ -29,9 +29,9 @@ function bouwer() {
     // naast de weg, voor een grote munt: plek ten opzichte van het laatste eiland (vooruit = plus)
     zij(dx, dy, dz, w, d, o = {}) { zet(C.x + dx, C.y + dy, C.z - dz, w, d, { ...o, zij: true, stof: 0 }); return L; },
     // molen: n bakjes die samen ronddraaien. plat = als een draaimolen, anders rechtop als een windmolen (je stapt onder in en boven uit)
-    molen(gat, dx, dy, R, n, duur, { plat = false, w = 2.4, munt = null } = {}) {
+    molen(gat, dx, dy, R, n, duur, { plat = false, w = plat ? 2.4 : 2.8, munt = null } = {}) {
       const rz = plat ? R : 0, cz = C.z - C.b - gat - w / 2 - rz, cx = C.x + dx, cy = C.y + dy + (plat ? 0 : R); let eerst = -1; for (let i = 0; i < n; i++) { const q = zet(cx, cy, cz, w, w, { rond: true, dik: .5, baan: { R, plat, f: i / n, duur }, munt: munt && i === 0 ? munt : null, soort: 'bak' }); if (i) q.zij = true; else eerst = q.i; }
-      L.molens.push({ x: cx, y: cy, z: cz, R, n, duur, plat, w }); vorig = eerst; Object.assign(C, { x: cx, y: plat ? cy : cy + R, z: cz, b: rz + w / 2 }); return L; }, molens: [],
+      L.molens.push({ x: cx, y: cy, z: cz, R, n, duur, plat, w }); vorig = eerst; Object.assign(C, { x: cx, y: plat ? cy : cy + R - .7, z: cz, b: rz + w / 2 }); return L; }, molens: [],
     waai(dx, dy, dz, a, h, b, wx, wy, wz, aan = 0, uit = 0, fase = 0) { wind.push({ i: wind.length, x: C.x + dx, y: C.y + dy, z: C.z - dz, a, h, b, wx, wy, wz: -wz, aan, uit, fase }); return L; },
     // vliegend wezentje: van platform los, plek ten opzichte van het laatste eiland. Je kunt erop stuiteren, hij komt terug
     vlieg(dx, dy, dz, as = 'y', ver = .5, duur = 3, fase = 0) { wezens.push({ i: wezens.length, soort: 'vlieg', p: -1, as, ver, duur, fase, dx: C.x + dx, dy: C.y + dy, dz: C.z - dz }); return L; },
@@ -96,7 +96,7 @@ export const LEVELS = [
     .p(1.4, 0, -.2, 3.4, 3.4, { rond: true, d: 'kolom' }).waai(0, 3.4, 0, 1.8, 3.8, 1.8, 0, 7, 0).p(1.8, 0, 5, 7, 7, { tp: true, d: 'lantaarn', munt: [2.6, .9, 0] }).waai(0, 1.6, 7, 1.7, 4.4, 2, 0, 6.5, 0).rij(0, 1.6, 6, 3, 0, .7, .8).p(7, 0, 1.6, 6, 6, { bol: 1.8, d: 'boom', tp: true })
     .p(2.6, 0, .2, 3.4, 3.4, { rond: true }).waai(0, 2, 0, 5, 4, 8, 3.4, 0, 0, 2, 2).p(2.8, 1, .2, 3.4, 3.4, { rond: true }).p(2.8, 1, .2, 3.4, 3.4, { rond: true }).zij(5, 0, 1, 2.8, 2.8, { rond: true, munt: [0, .9, 0] }).p(2.6, -2, .4, 7, 7, { tp: true, d: 'lantaarn' })
     .waai(0, 1.4, 9, 2.6, 3, 4.6, 0, 1.4, 4.5).rij(0, 2.2, 5.4, 5, 0, .15, 1.6).p(9.4, 0, .2, 6, 6, { d: 'boom', prik: 1.6 }).p(2, 0, .2, 4, 3.6, wo()).waai(0, 2, 2, 6, 4, 4, -3.4, 0, 0, 2, 1.8, .4).p(2, -1, .5, 4, 3.6, wo({ munt: [0, 2.9, 0] })).p(2, 1, .5, 6, 6, { tp: true, d: 'lantaarn' })
-    .p(1.6, 0, -.2, 3.2, 3.2, { rond: true, d: 'kolom' }).waai(0, 4.2, 0, 1.8, 4.6, 1.8, 0, 7.4, 0).munt(0, 9.6, 0).p(1.8, 2, 6.2, 5, 5, { bol: 1.4, tp: true }).p(2.6, -2, .3, 3.2, 3.2, { as: 'x', ver: 1.8, duur: 5 }).waai(0, 2, 2, 6, 4, 5, 3.2, 0, 0, 1.8, 2.2).p(2.4, 0, .3, 3.2, 3.2, { as: 'x', ver: 1.8, duur: 5, fase: .5 }).p(2.2, 0, .3, 5, 5, { munt: [-3.4, 1.4, 0], d: 'boom' }).waai(0, 1.4, 8, 2.6, 3, 4.6, 0, 2.2, 4).eind(9, 0, 1.6) },
+    .p(1.6, 0, -.2, 3.2, 3.2, { rond: true, d: 'kolom' }).waai(0, 4.2, 0, 1.8, 4.6, 1.8, 0, 7.4, 0).munt(0, 9.6, 0).p(1.8, 2, 6.2, 5, 5, { bol: 1.4, tp: true }).p(2.6, -2, .3, 3.2, 3.2, { as: 'x', ver: 1.8, duur: 5 }).waai(0, 2, 2, 6, 4, 5, 3.2, 0, 0, 1.8, 2.2).p(2.4, 0, .3, 3.2, 3.2, { as: 'x', ver: 1.8, duur: 5, fase: .5 }).p(2.2, 0, .3, 5, 5, { munt: [-3.4, 1.4, 0], d: 'boom' }).waai(0, 1.4, 7.4, 2.8, 3.4, 5.2, 0, 4.6, 4).rij(0, 2.6, 4, 4, 0, .3, 1.6).eind(8, 0, 1.2) },
 
   { naam: 'Rood en blauw', wereld: 1, tijd: 90, zin: 'Stap op de grote knop: rood en blauw wisselen.', maak: (L) => L
     .p(0, 0, 0, 8, 8, { d: 'start', schakel: [0, 1.6] }).p(1.6, 0, .2, 4.4, 4.4, { kleur: 1 }).p(1.6, 0, .2, 4.4, 4.4, { kleur: 1 }).p(1.6, 0, .2, 6, 6, { d: 'lantaarn', schakel: [0, 0] }).p(1.6, 1.5, .4, 4, 4, { kleur: 0 }).p(1.6, -1.5, .4, 4, 4, { kleur: 0 }).p(1.6, 0, .4, 7, 7, { tp: true, d: 'boom', bol: 2 })
@@ -128,7 +128,7 @@ export function maakSprong(nr, meld = () => {}) {
   // S = alles wat verandert. X Y Z = plek nu, Z0 = eigen teller per platform (zakken, breken, vliegen), Q = stand per platform, V = kun je erop staan
   const S = { t: 0, X: F(N), Y: F(N), Z: F(N), dX: F(N), dY: F(N), dZ: F(N), Z0: F(N), Q: F(N), V: F(N), mX: F(wezens.length), mY: F(wezens.length), mZ: F(wezens.length), mR: F(wezens.length), mD: F(wezens.length).fill(-1), pak: F(munten.length), st: F(stof.length), kleur: 0, kN: 0, kT: 0, opK: -1, tp: 0, tpK: 0, stofN: 0, wissels: 0 };
   const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, mx: 0, mz: 0, wx: 0, wz: 0, op: 0, yaw: Math.PI, coyote: 0, buffer: 0, fl: 1, flT: 0, vast: false, hart: M.hart, onk: 0, bel: 0, bx: 0, by: 0, bz: 0, naar: 0, klaar: 0, lucht: 0, zweef: 0, stuit: 0, tijd: 0, vallen: 0, geraakt: 0, raak: 0 };
-  const ander = { hier: false, op: -1, x: 0, y: 0, z: 0, bel: 0 };
+  const ander = { hier: false, op: -1, x: 0, y: 0, z: 0, bel: 0, klaar: 0 };
   const sinus = (q) => klem(Math.sin((S.t / q.duur + q.fase) * TAU) * 1.18, -1, 1), glad = (k) => k * k * (3 - 2 * k), G = { tijd: 0 };
 
   function platforms(eerst) {
@@ -158,7 +158,7 @@ export function maakSprong(nr, meld = () => {}) {
   const mx = (m) => m.dx + (m.p >= 0 ? S.X[m.p] : 0), my = (m) => m.dy + (m.p >= 0 ? S.Y[m.p] : 0), mz = (m) => m.dz + (m.p >= 0 ? S.Z[m.p] : 0);
   function wissel(terug = 0) { S.kleur = 1 - S.kleur; S.kN++; S.kT = terug; meld('wissel', { terug: false }); }
   function thuis() { const q = P[S.tp]; return [S.X[S.tp], S.Y[S.tp], S.Z[S.tp] + Math.min(1.6, q.b * .45)]; }
-  function naarBel(waarom) { p.vallen++; p.bel = DT; p.bx = p.x; p.by = p.y; p.bz = p.z; p.op = -1; p.vx = p.vy = p.vz = p.mx = p.mz = p.wx = p.wz = 0; p.naar = ander.hier && !ander.bel ? 1 : 0; meld('bel', { waarom }); }
+  function naarBel(waarom) { p.vallen++; p.bel = DT; p.bx = p.x; p.by = p.y; p.bz = p.z; p.op = -1; p.vx = p.vy = p.vz = p.mx = p.mz = p.wx = p.wz = 0; p.naar = ander.hier && !ander.bel && ander.z < S.Z[S.tp] + 2 ? 1 : 0; meld('bel', { waarom }); }
   function geraakt(x, z, erg = true) { if (p.onk > 0 || p.klaar) return; const dx = p.x - x, dz = p.z - z, a = Math.hypot(dx, dz) || 1; p.vx = dx / a * 5.5; p.vz = dz / a * 5.5; p.vy = 6.2; p.op = -1; p.coyote = 0; p.fl = 1; p.onk = M.onk; p.geraakt = .32; p.stuit = 0; if (erg) p.hart--; meld('au', { hart: p.hart }); if (p.hart <= 0) naarBel('hart'); }
   function spring(v, soort) { p.vy = v; p.op = -1; p.coyote = 0; p.buffer = 0; p.fl = 1; p.flT = 0; p.lucht = 0; p.stuit = soort === 'sprong' ? 0 : 1; meld(soort, { x: p.x, y: p.y, z: p.z }); }
 
@@ -204,14 +204,14 @@ export function maakSprong(nr, meld = () => {}) {
       if (w.soort !== 'prik' && p.vy < .5 && dy > .22 && p.op < 0 && a < .98) { S.mD[i] = 0; meld('stomp', { i, x: S.mX[i], y: S.mY[i], z: S.mZ[i] }); p.y = Math.max(p.y, S.mY[i] + .7); spring(p.vast ? M.stuitHoog : M.stuit, 'stuit'); } else if (a < (w.soort === 'prik' ? .74 : .68) && dy < .75 && dy > -1.1) geraakt(S.mX[i], S.mZ[i]); }
     // munten en sterrenstof
     for (let i = 0; i < munten.length; i++) if (!S.pak[i]) { const m = munten[i], dx = p.x - mx(m), dy = p.y + .7 - my(m), dz = p.z - mz(m); if (dx * dx + dz * dz < 1.1 && Math.abs(dy) < 1.35) pak(i, 0); }
-    for (let i = 0; i < stof.length; i++) if (!S.st[i]) { const m = stof[i], dz = p.z - m.z; if (dz > 1 || dz < -1) continue; const dx = p.x - m.x, dy = p.y + .7 - m.y; if (dx * dx + dz * dz < .95 && Math.abs(dy) < 1.25) { S.st[i] = 1; S.stofN++; meld('stof', { i, n: S.stofN, x: m.x, y: m.y, z: m.z }); } }
-    if (ster && p.op >= 0 && Math.hypot(p.x - ster.x, p.z - ster.z) < 1.9 && Math.abs(p.y - ster.y) < 1.5) { p.klaar = DT; p.vx = p.vz = 0; meld('ster', {}); }
+    for (let i = 0; i < stof.length; i++) if (!S.st[i]) { const m = stof[i], dz = p.z - m.z; if (dz > 1 || dz < -1) continue; const dx = p.x - m.x, dy = p.y + .7 - m.y; if (dx * dx + dz * dz < .95 && Math.abs(dy) < 1.25) { S.st[i] = 1; S.stofN++; if (S.stofN % 20 === 0 && p.hart < M.hart) { p.hart++; meld('hart', {}); } meld('stof', { i, n: S.stofN, x: m.x, y: m.y, z: m.z }); } }
+    if (ster && !p.klaar && p.op >= 0 && Math.hypot(p.x - ster.x, p.z - ster.z) < 1.9 && Math.abs(p.y - ster.y) < 1.5) { p.klaar = DT; p.vx = p.vz = 0; meld('ster', {}); }
     if (p.y < bodem() - 7) naarBel('val');
   }
   // laagste eiland in de buurt: daar ruim onder ben je gevallen
   function bodem() { let h = 1e9; for (let i = 0; i < N; i++) if (Math.abs(S.Z[i] - p.z) < P[i].b + 7) h = Math.min(h, P[i].y - (P[i].as === 'y' ? P[i].ver : 0)); return h > 1e8 ? P[S.tp].y : h; }
 
-  const g = { nr, plan: L, S, p, ander, G, munten, waait, vloer, mx, my, mz, pak, wissel,
+  const g = { nr, wereld: LEVELS[nr].wereld, plan: L, S, p, ander, G, munten, waait, vloer, mx, my, mz, pak, wissel,
     stap(inv = {}) { S.t += DT; if (!p.klaar) G.tijd += DT; platforms(false); speler(inv); },
     zetOp(i) { S.tp = P[i].tp || !i ? i : S.tp; const q = P[i]; Object.assign(p, { x: S.X[i], y: S.Y[i], z: S.Z[i] + (i ? 0 : q.b * .4), vx: 0, vy: 0, vz: 0, op: i, bel: 0 }); },
     foto() { const f = { G: { ...G }, p: { ...p }, S: {} }; for (const k in S) f.S[k] = typeof S[k] === 'number' ? S[k] : S[k].slice(); return f; },
