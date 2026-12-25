@@ -1,6 +1,6 @@
 // De uitstraling van je personage: met elk niveau komt er iets bij. Alles in de kleur van het personage (gloed in personages.js), vanaf niveau 15 met goud erdoor.
 // Zo licht mogelijk: de gloed op de huid zit in het materiaal van het figuur zelf (geen extra figuur), de rest is samen hooguit tien eenvoudige vormen die de telefoon zelf laat bewegen.
-// maakAura(THREE, { kleur }) geeft { groep, huid(fig), zet(niveau), stap(dt, aan, x, y, z, yaw, vaart), opruimen }. De groep hangt aan de voeten van het figuur.
+// maakAura(THREE, { kleur }) geeft { groep, huid(fig), zet(niveau), kleur(k), stap(dt, aan, x, y, z, yaw, vaart), opruimen }. De groep hangt aan de voeten van het figuur.
 export const STAPPEN = [[1, 'Gewoon', 'Nog zonder uitstraling'], [2, 'Gloeiende huid', 'Een rand van licht'], [3, 'Lichtring', 'Een ring onder je voeten'], [4, 'Vonken', 'Ze draaien om je heen'], [5, 'Krachtlijnen', 'Licht loopt over je lijf'], [6, 'Staart van licht', 'Zie je als je rent'], [7, 'Kristallen', 'Ze zweven om je heen'], [8, 'Vlammen', 'Je staat in vuur en vlam'], [9, 'Lichtkroon', 'Zweeft boven je hoofd'], [10, 'Lichtvleugels', 'Groot en stralend'], [12, 'Bliksem', 'Het knettert om je heen'], [15, 'Goud', 'Alles met goud erdoor'], [20, 'Legende', 'Een zuil van licht tot in de lucht']];
 export const stapVan = (n) => STAPPEN.filter(([k]) => k <= n).at(-1);
 
@@ -8,6 +8,7 @@ const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const RUIS = 'float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); } float ruis(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }';
 
 export function maakAura(THREE, { kleur = 0xffb040 } = {}) {
+  let bont = kleur === 'bont'; if (bont) kleur = 0xff5a5a;   // 'bont' = de kleur loopt langzaam door de regenboog
   const U = { tijd: { value: 0 }, sterk: { value: 0 }, rand: { value: 0 }, lijn: { value: 0 }, niv: { value: 1 }, k1: { value: new THREE.Color(kleur) }, k2: { value: new THREE.Color(kleur).lerp(new THREE.Color(0xffffff), .3) } }, basis = U.k2.value.clone(), GOUD = new THREE.Color(0xffc545);
   const groep = new THREE.Group(), weg = [], vast = (x) => { weg.push(x); return x; }; let niveau = 1, zicht = 0, draai = 0;
   const stof = (vertexShader, fragmentShader, meer = {}) => vast(new THREE.ShaderMaterial({ uniforms: { ...U, ...meer }, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -69,9 +70,9 @@ export function maakAura(THREE, { kleur = 0xffb040 } = {}) {
 
   function zet(n) { niveau = n; U.niv.value = n; const g = klem((n - 14) / 3); U.k2.value.copy(basis).lerp(GOUD, g * .85); groep.children.forEach((m) => { m.visible = n >= m.userData.vanaf; }); kristal.count = n >= 7 ? Math.min(6, 3 + Math.floor((n - 7) / 2)) : 0; kristal.material.emissive.set(kleur).lerp(GOUD, g * .5); }
   return {
-    groep, huid, zet, get niveau() { return niveau; },
+    groep, huid, zet, kleur(k) { bont = k === 'bont'; kleur = bont ? 0xff5a5a : k; U.k1.value.set(kleur); basis.set(kleur).lerp(new THREE.Color(0xffffff), .3); kristal.material.color.set(kleur); zet(niveau); }, get niveau() { return niveau; },
     stap(dt, aan, x = 0, y = 0, z = 0, yaw = 0, vaart = 0, beeld = 0, kracht = 1) {
-      U.tijd.value += dt; zicht += ((aan ? 1 : 0) - zicht) * (1 - Math.exp(-dt * 5)); if (zicht < .004 && !aan) zicht = 0; groep.visible = zicht > 0 && niveau > 1; U.sterk.value = zicht * kracht;
+      U.tijd.value += dt; if (bont) { const h = U.tijd.value * .11 % 1; U.k1.value.setHSL(h, 1, .55); U.k2.value.setHSL((h + .16) % 1, 1, .68); kristal.material.color.copy(U.k1.value); kristal.material.emissive.copy(U.k1.value); } zicht += ((aan ? 1 : 0) - zicht) * (1 - Math.exp(-dt * 5)); if (zicht < .004 && !aan) zicht = 0; groep.visible = zicht > 0 && niveau > 1; U.sterk.value = zicht * kracht;
       U.rand.value = niveau < 2 ? 0 : Math.min(1.9, .75 + .09 * (niveau - 2)); U.lijn.value = niveau < 5 ? 0 : Math.min(1.5, .55 + .07 * (niveau - 5)); if (!groep.visible) { padBegin = false; return; }
       const t = U.tijd.value; if (beeld) vonken.material.uniforms.maat.value = beeld; draai += dt * (.8 + .12 * Math.min(vaart, 8));
       if (kristal.count) { for (let i = 0; i < kristal.count; i++) { const h = draai + i / kristal.count * TAU, a = 1.02 + .06 * Math.sin(t * 1.7 + i); o3.position.set(Math.cos(h) * a, 1.25 + .16 * Math.sin(t * 1.9 + i * 2.1), Math.sin(h) * a); o3.rotation.set(.25 * Math.sin(t + i), t * 1.2 + i, .2); o3.scale.set(.075, .19, .075).multiplyScalar(zicht * (1 + .3 * klem((niveau - 7) / 10))); o3.updateMatrix(); kristal.setMatrixAt(i, o3.matrix); } kristal.instanceMatrix.needsUpdate = true; }
