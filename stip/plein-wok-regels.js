@@ -19,10 +19,10 @@ export const KEUKENS = [
   K('De lopende band', 'Vis en wortels komen langs op de band. Grijp ze!', 'Je kunt zelf ook dingen op de band zetten.', ['##UUU##', 'P..X..A', '#..^..V', 'W.1^2.S', 'W..^..S', '#..^..#', '#..^..#', '#.....#', '##kn###'], { band: 'wv', ster: [90, 240, 400], kaart: [['sla', 0], ['nest', 10], ['zee', 45]] }),
   K('Over het water', 'Ieder een eigen kant. Gooi het eten naar elkaar toe!', 'Kijk naar de overkant en druk op Gooi.', ['###~UU#', 'S..~..P', 'S..~..V', '#..~#.A', '#1.~.2X', 'k..~#.W', 'w..~..W', 'p..~#.#', '###~#n#'], { gooi: true, ster: [90, 240, 380], kaart: [['sla', 0], ['nest', 12], ['prik', 40]] }),
   K('De vlotbrug', 'De brug vaart heen en weer. Stap op, of gooi eroverheen.', 'Neem in één keer mee wat je nodig hebt.', ['##UUU##', 'V.....A', 'P..#..#', 'W..1..W', '=======', '#.....#', 'S..2..S', 'k.....X', '#vpwn##'], { gooi: true, brug: true, tijd: 160, ster: [110, 300, 500], kaart: [['vuur', 0], ['sla', 12], ['nest', 40]] }),
-  K('Gladde poten', 'De vloer is bevroren. Rem op tijd!', 'Op de matten glijd je niet.', ['#VUUUP#', '#**.**A', 'W.***.#', 'W.*#*.S', '#**#**S', '#.*#*.#', 'k*****n', 'v*1*2*p', '##wX###'], { ijs: true, geduld: 74, ster: [70, 210, 380], kaart: [['nest', 0], ['vuur', 10], ['regen', 45]] }),
+  K('Gladde poten', 'De vloer is bevroren. Rem op tijd!', 'Op de matten glijd je niet.', ['#VUUUP#', '#**.**A', 'W.***.#', 'W.*#*.S', '#**#**S', '#.*#*.#', 'k*****n', 'v*1*2*p', '##wX###'], { ijs: true, geduld: 74, ster: [50, 210, 380], kaart: [['nest', 0], ['vuur', 10], ['regen', 45]] }),
   K('Stroom weg!', 'Valt de stroom uit? Ren naar de schakelaar!', 'Zonder stroom wordt niets warm, snijden kan wel.', ['#PUUU##', '#.....V', 'S..#..A', 'S.1#2.#', '#..#..W', 'W..#..W', '#.....H', 'k.....v', '#npXw##'], { stroom: [24, 27], ster: [90, 260, 450], kaart: [['nest', 0], ['vuur', 8], ['knisper', 35], ['zee', 60]] }),
   K('De goochelkeuken', 'De kratten zijn betoverd en wisselen van plek!', 'Beginnen ze te trillen? Dan ruilen ze zo.', ['##UUU##', 'V.....A', 'P.....#', 'S.1.2.W', 'S.###.W', '#.....#', 'k.....v', 'w.....p', '##nX###'], { wissel: 17, ster: [100, 280, 480], kaart: [['prik', 0], ['sla', 8], ['zee', 35], ['regen', 60]] }),
-  K('Het grote drakenfeest', 'De band, het ijs en de stroom, alles tegelijk. Veel plezier!', 'Rustig blijven. Eén gerecht tegelijk.', ['#UUUU##', 'A..X..P', 'S.*^*.W', 'S.*^*.W', 'S.1^2.W', 'V**^**#', 'k.*^*.H', 'n.....X', '##p#w##'], { ijs: true, geduld: 74, band: 'vwp', stroom: [38, 40], tijd: 180, tempo: 13, ster: [80, 230, 400], kaart: [['nest', 0], ['vuur', 0], ['feest', 30], ['regen', 60], ['knisper', 60]] })
+  K('Het grote drakenfeest', 'De band, het ijs en de stroom, alles tegelijk. Veel plezier!', 'Rustig blijven. Eén gerecht tegelijk.', ['#UUUU##', 'A..X..P', 'S.*^*.W', 'S.*^*.W', 'S.1^2.W', 'V**^**#', 'k.*^*.H', 'n.....X', '##p#w##'], { ijs: true, geduld: 74, band: 'vwp', stroom: [38, 40], tijd: 180, tempo: 13, ster: [60, 230, 400], kaart: [['nest', 0], ['vuur', 0], ['feest', 30], ['regen', 60], ['knisper', 60]] })
 ];
 export const SNIJ = 1.9, WAS = 1.7, SCHROB = 1.6, STROOM = .9, TERUG = 6;
 export const wokTijd = (n) => n ? 4.5 + 2 * (n - 1) : 0;
@@ -31,8 +31,9 @@ export const wokStand = (t) => { const n = stuks(t.i).length; if (!n) return '';
 export const WERK = { pak: 'Pak', leg: 'Leg neer', snij: 'Snij', wok: 'In de wok', schep: 'Schep op', bord: 'Op bord', serveer: 'Serveer', was: 'Was af', weg: 'Gooi weg', schrob: 'Schrob', stroom: 'Zet aan', gooi: 'Gooi' };
 
 // meld(soort, x, z, wie, meer): alles wat je hoort of ziet gebeuren. gast = deze telefoon rekent alleen mee, de bestellingen en punten komen van de ander
-export function maakKeuken(nr, { meld = () => {}, toeval = Math.random, gast = false } = {}) {
-  const k = KEUKENS[nr], B = 7, H = k.plan.length, T = [], koks = [], hier = (x, z) => x < 0 || z < 0 || x >= B || z >= H ? null : T[z * B + x];
+export function maakKeuken(nr, { meld = () => {}, toeval = Math.random, gast = false, alleen = false } = {}) {
+  // alleen = één speler die wisselt: gasten komen rustiger, wachten langer, de wok brandt minder snel aan en je hebt minder punten nodig
+  const k0 = KEUKENS[nr], k = alleen ? { ...k0, tempo: k0.tempo * 1.5, geduld: k0.geduld * 1.7, ster: k0.ster.map((s) => Math.round(s * .055) * 10) } : k0, B = 7, H = k.plan.length, T = [], koks = [], hier = (x, z) => x < 0 || z < 0 || x >= B || z >= H ? null : T[z * B + x];
   const g = { nr, k, B, H, T, koks, hier, gast, gerecht: GERECHT, klok: 0, over: k.tijd, punten: 0, reeks: 0, klaar: 0, gemist: 0, orders: [], los: [], lucht: [], terug: [], donker: false, uitT: k.stroom ? k.stroom[0] : 1e9, ruilT: k.wissel || 1e9, bandT: 1.2, orderT: 1.2, af: false, nummer: 1 };
   k.plan.forEach((r, z) => [...r].forEach((s, x) => { if (s === '1' || s === '2') { koks[s - 1] = { i: s - 1, x: x + .5, z: z + .5, vx: 0, vz: 0, kijk: 0, h: '', job: -1, jx: 0, jz: 0, ver: false }; s = k.ijs ? '*' : '.'; } T.push({ nr: z * B + x, x, z, s, i: '', t: 0, n: s === 'P' ? k.borden : 0 }); }));
   const vloer = (t) => t.s === '.' || t.s === '*', bandT = T.filter((t) => t.s === '^').sort((a, b) => b.z - a.z), kratten = T.filter((t) => ETEN[t.s]); g.kratten = kratten; g.vloer = vloer;
@@ -121,9 +122,10 @@ export function maakKeuken(nr, { meld = () => {}, toeval = Math.random, gast = f
   }
 
   /* ---------- bestellingen ---------- */
+  function wieKomt() { const l = [0, 1, 2, 3, 4, 5].filter((n) => !g.orders.some((o) => o.wie === n)); return l[Math.floor(toeval() * l.length)]; }   // nooit twee keer dezelfde gast
   function bestel() {
     const plek = [1, 2, 0, 3].filter((p) => p < k.gasten && !g.orders.some((o) => o.plek === p))[0]; if (plek === undefined) return; const kan = k.kaart.filter((q) => q[1] <= g.klok), nieuw = kan.find((q) => !g.gehad.has(q[0])), l = kan.filter((q) => !g.orders.some((o) => o.g === q[0])), uit = l.length ? l : kan, ge = (nieuw || uit[Math.floor(toeval() * uit.length)])[0], vol = k.geduld + (inhoud('B' + GERECHT[ge][1]).length - 2) * 9; g.gehad.add(ge);
-    g.orders.push({ nr: g.nummer++, g: ge, t: vol, vol, plek, wie: Math.floor(toeval() * 6), weg: '', wegT: 0 }); meld('bel', 0, 0, -1, plek);
+    g.orders.push({ nr: g.nummer++, g: ge, t: vol, vol, plek, wie: wieKomt(), weg: '', wegT: 0 }); meld('bel', 0, 0, -1, plek);
   }
   g.gehad = new Set();
   function gastenStap(dt) {
@@ -143,7 +145,7 @@ export function maakKeuken(nr, { meld = () => {}, toeval = Math.random, gast = f
       else if (t.s === 'A') { if (!t.n) { c.job = -1; continue; } t.t += dt / WAS; if (t.t >= 1) { t.t = 0; t.n--; const p = T.find((q) => q.s === 'P'); p.n++; meld('schoon', x, z, c.i, p.nr); if (!t.n) c.job = -1; } }
       else if (t.s === 'W') { t.n -= dt; if (t.n <= 0) { t.n = 0; t.i = ''; t.t = 0; c.job = -1; meld('schoon', x, z, c.i, -1); } }
       else if (t.s === 'H') { if (!g.donker) { c.job = -1; t.t = 0; continue; } t.t += dt / STROOM; if (t.t >= 1) { t.t = 0; g.donker = false; g.uitT = k.stroom[1]; c.job = -1; meld('licht', x, z, c.i); } } }
-    for (const t of T) if (t.s === 'W' && t.i && !g.donker) { const was = wokStand(t); t.t += dt; const nu = wokStand(t); if (nu !== was && nu !== 'kook') meld(nu, t.x + .5, t.z + .5, -2); }
+    for (const t of T) if (t.s === 'W' && t.i && !g.donker) { const was = wokStand(t); t.t += dt * (alleen && was !== 'kook' ? .6 : 1); const nu = wokStand(t); if (nu !== was && nu !== 'kook') meld(nu, t.x + .5, t.z + .5, -2); }
     if (!g.donker && bandT.length) for (let n = bandT.length - 1; n >= 0; n--) { const t = bandT[n]; if (!t.i) continue; const v = bandT[n + 1]; t.t += dt * .62; if (t.t < 1) continue; if (!v) { t.i = ''; t.t = 0; } else if (!v.i) { v.i = t.i; v.t = t.t - 1; t.i = ''; t.t = 0; } else t.t = 1; }
     for (const l of [...g.lucht]) { l.t += dt; if (l.naar >= 100) { const c = koks[l.naar - 100]; l.x1 += (c.x - l.x1) * .2; l.z1 += (c.z - l.z1) * .2; } if (l.t >= l.d) { g.lucht.splice(g.lucht.indexOf(l), 1); valt(l); } }
     gastenStap(dt); if (gast) return;
@@ -174,7 +176,7 @@ export function maakKeuken(nr, { meld = () => {}, toeval = Math.random, gast = f
 
 /* ---------- het hulpje: een kok die zelf nadenkt. Ook de ander als die even wegvalt, en de robots in de test ----------
    vlug 0 tot 1 = hoe snel hij bedenkt wat hij gaat doen, fout = kans dat hij even staat te dromen */
-export function maakHulp(g, wie, { vlug = .6, fout = 0, toeval = Math.random } = {}) {
+export function maakHulp(g, wie, { vlug = .6, fout = 0, toeval = Math.random, anders = false } = {}) {
   const { T, B, H, koks, k } = g, ik = koks[wie], maat = koks[1 - wie], mid = (t) => [t.x + (t.vloer ? 0 : .5), t.z + (t.vloer ? 0 : .5)], loopbaar = (t) => t && (g.vloer(t) || t.s === '=');
   let doel = null, wacht = .6, pad = null, padT = 0, vastT = 0, lx = ik.x, lz = ik.z, zijT = 0, zij = 1; const uit = { x: 0, z: 0 };
   // afstanden vanaf waar hij staat. Water waar de brug vaart telt zwaarder: daar moet je wachten
@@ -231,6 +233,7 @@ export function maakHulp(g, wie, { vlug = .6, fout = 0, toeval = Math.random } =
     const nodigW = new Set([...P.wok.values()].flatMap((q) => q.wil)), nodigB = new Set([...P.bord.values()].flatMap((q) => q.wil)), kanB = [...P.bord.values()].some((q) => q.deel ? q.deel.t && kan(q.deel.t) : P.leeg.some((d) => d.t && kan(d.t)) || (T.find((t) => t.s === 'P').n && kan(T.find((t) => t.s === 'P')))), alW = [...P.wok.keys()].some(kan), hoeft = (i, t) => (wokKlaar(i) && nodigW.has(i[0]) && (alW || k.gooi)) || (bordKlaar(i) && nodigB.has(i) && (kanB || (k.gooi && !T.filter((q) => q.s === 'P').some(kan)))) || (teSnijden(i) && t.s !== '^' && (nodigW.has(i[0]) || nodigB.has(i[0] + '1')) && zoek('S', (q) => !q.i && kan(q)).length);
     const l1 = dichtst([...T.filter((t) => (t.s === '#' || t.s === 'S') && isEten(t.i) && hoeft(t.i, t)), ...g.los.filter((q) => hoeft(q.i, q))]); if (l1) return { t: l1 };
     const A = T.find((t) => t.s === 'A'), V = T.find((t) => t.s === 'V'), PP = T.find((t) => t.s === 'P'), krap = PP.n + P.leeg.length < 2; if (krap && A.n && kan(A) && !bezet(A)) return { t: A }; if (krap && V.n && kan(V) && !bezet(V)) return { t: V };
+    if (anders) P.mist.reverse();   // samen: niet allebei naar hetzelfde krat gewezen worden
     for (const c of P.mist) { if (maat.haalt === c && maat.h === '') continue; const vol = !!ETEN[c][1] && !zoek('S', (t) => !t.i && kan(t)).length && !(k.gooi && zoek('S', (t) => !t.i).length); if (vol) continue; const t = dichtst([...T.filter((q) => q.s === c), ...T.filter((q) => q.s === '^' && q.i === c + '0')]); if (t) return { t, haalt: c }; }
     const vies = dichtst(zoek('S', (t) => t.i && !teSnijden(t.i))); if (A.n && kan(A) && !bezet(A)) return { t: A }; if (V.n && kan(V) && !bezet(V)) return { t: V }; if (vies && !zoek('S', (t) => !t.i && kan(t)).length) return { t: vies };
     const rommel = !P.mist.length && zoek('#', (t) => !t.i && kan(t)).length < 2 && dichtst(P.vrij.filter((d) => d.t && d.t.s === '#').map((d) => d.t)); return rommel ? { t: rommel } : null;
