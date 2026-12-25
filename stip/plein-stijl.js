@@ -33,7 +33,7 @@ export function maakStijl(THREE) {
     sneeuw: () => { const a = ruis(14, 3, 3, 4), b = ruis(15, 48, 48, 2); return maakKaart(mapf(a, (q, i) => q * .8 + b[i] * .12), mapf(a, (q, i) => .52 + (q - .5) * .25 + (b[i] - .5) * .1), mapf(b, (q) => .5 + (q - .5) * 1.4), 4); }
   }, kaart = (k) => KAART[k] || (KAART[k] = MAAK[k]());
   // soort: [plaatje, ruwheid, metaal, herhaling per meter, reliëf, sterkte van de tint]
-  const SOORT = { steen: ['steen', .82, 0, .42, .9, .8], tegel: ['steen', .5, 0, .5, .6, .7], rots: ['rots', .9, 0, .2, 1.3, 1.1], hout: ['hout', .72, 0, .55, .9, 1], lak: ['lak', .36, 0, .5, .5, .6], dak: ['lak', .42, .15, .8, .6, .6], goud: ['metaal', .3, .9, .9, .5, .5], ijzer: ['metaal', .45, .8, .9, .6, .6], gras: ['gras', .95, 0, .3, .9, 1], stof: ['stof', .85, 0, 1.3, .5, .6], sneeuw: ['sneeuw', .7, 0, .35, .8, .7], glad: ['lak', .45, 0, .6, .2, .25] };
+  const SOORT = { steen: ['steen', .82, 0, .42, .9, .8], tegel: ['steen', .5, 0, .5, .6, .7], rots: ['rots', .9, 0, .2, 1.3, 1.1], hout: ['hout', .72, 0, .55, .9, 1], lak: ['lak', .36, 0, .5, .5, .6], dak: ['lak', .42, .15, .8, .6, .6], goud: ['metaal', .3, .9, .9, .5, .5], ijzer: ['metaal', .45, .8, .9, .6, .6], gras: ['gras', .95, 0, .3, .9, 1], stof: ['stof', .85, 0, 1.3, .5, .6], sneeuw: ['sneeuw', .7, 0, .35, .8, .7], glad: ['lak', .45, 0, .6, .2, .25], huid: ['lak', .62, 0, .6, 0, 0] };   // huid = zonder reliëf, voor kleine dingen die bewegen
   
   const uRand = { value: new THREE.Color(0xffc27a).multiplyScalar(.30) }, uMist = { value: new THREE.Vector4(.42, .56, .90, .8) }; 
   // lichtkaart: het licht van alle lampen op het eiland, vooraf uitgerekend (64 x 64 m rond het midden). Leeg tot de wereld hem vult
