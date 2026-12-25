@@ -1,4 +1,4 @@
-// Leven op het eiland: wensballonnen aan de hemel, vuurwerk als er iets te vieren is, en rond kerst een boom met cadeaus en wat sneeuw.
+// Leven op het eiland: bonte ballonnen aan de hemel, vuurwerk als er iets te vieren is, en rond kerst een boom met cadeaus en wat sneeuw.
 // Alles in een paar tekenopdrachten, zodat een iPhone 13 het niet merkt.
 const TAU = Math.PI * 2, toeval = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5; return x - Math.floor(x); }, KLEUR = [0xff5a3a, 0xffc040, 0x4ad0ff, 0x6df09a, 0xff70c8, 0xb48aff];
 // kerst van 18 december tot en met 5 januari, vuurwerk op oudejaarsavond en nieuwjaarsnacht
@@ -8,12 +8,12 @@ export const BOOM = { x: -7.2, z: 3.6, r: 1.55 };
 export function maakSfeer(THREE, wereld, scene, grond, { kerst = false, oudNieuw = false, nacht = true } = {}) {
   const S = wereld.S, weg = [], vast = (x) => { weg.push(x); return x; }, tijd = { value: 0 }, groep = new THREE.Group(), o3 = new THREE.Object3D(), kl = new THREE.Color(); scene.add(groep); wereld.thuis.push(groep); let ballonnen = null;
 
-  /* wensballonnen: papieren lantaarns die langzaam opstijgen, van onderen verlicht. De beweging zit in de shader */
+  /* bonte ballonnen die langzaam opstijgen, elk met een eigen kleur en strepen. De beweging zit in de shader */
   if (nacht) {
-    const N = 72, g = vast(new THREE.LatheGeometry([[.3, -.5], [.44, -.2], [.5, .15], [.4, .42], [.16, .54], [0, .56]].map((q) => new THREE.Vector2(...q)), 9)), m = vast(new THREE.ShaderMaterial({ uniforms: { t: tijd }, fog: false,
-      vertexShader: 'attribute vec4 w; uniform float t; varying float h, a; void main(){ h = position.y; float f = fract(w.w + t * .0065 * (.7 + .6 * fract(w.w * 7.))); a = smoothstep(0., .08, f) * (1. - smoothstep(.82, 1., f)); vec3 p = position * w.z * (.4 + .6 * a); p += vec3(w.x + sin(t * .13 + w.w * 40.) * 2.5 + f * 9., -14. + f * 66., w.y + cos(t * .1 + w.w * 23.) * 2.5); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
-      fragmentShader: 'varying float h, a; uniform float t; void main(){ float k = smoothstep(.6, -.5, h); gl_FragColor = vec4(mix(vec3(.75, .16, .05), vec3(2.6, 1.25, .38), k) * (.35 + .65 * a), 1.); }' }));
-    const l = new THREE.InstancedMesh(g, m, N), w = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const h = toeval(i) * TAU, r = 44 + toeval(i + 50) * 62; w.set([Math.cos(h) * r, Math.sin(h) * r, 1.1 + toeval(i + 90) * 1.1, toeval(i + 130)], i * 4); l.setMatrixAt(i, o3.matrix); } g.setAttribute('w', new THREE.InstancedBufferAttribute(w, 4)); l.frustumCulled = false; ballonnen = l; groep.add(l); weg.push(l);
+    const N = 40, g = vast(new THREE.LatheGeometry([[.12, -.78], [.13, -.62], [.05, -.6], [.2, -.45], [.42, -.12], [.5, .16], [.4, .42], [.18, .55], [0, .58]].map((q) => new THREE.Vector2(...q)), 12)), m = vast(new THREE.ShaderMaterial({ uniforms: { t: tijd }, fog: false,
+      vertexShader: 'attribute vec4 w; uniform float t; varying float h, a, li, st; varying vec3 kl; void main(){ h = position.y; st = step(.5, fract(uv.x * 6.)); li = dot(normalize(normal), normalize(vec3(-.5, .75, .45))) * .5 + .5; float kn = floor(w.w * 97.); kl = .55 + .45 * cos(6.2832 * (kn * .23 + vec3(0., .36, .66))); float f = fract(w.w + t * .0065 * (.7 + .6 * fract(w.w * 7.))); a = smoothstep(0., .08, f) * (1. - smoothstep(.82, 1., f)); vec3 p = position * w.z * (.4 + .6 * a); p += vec3(w.x + sin(t * .13 + w.w * 40.) * 2.5 + f * 9., -14. + f * 66., w.y + cos(t * .1 + w.w * 23.) * 2.5); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+      fragmentShader: 'varying float h, a, li, st; varying vec3 kl; void main(){ vec3 c = mix(kl, vec3(1., .95, .86), st * .85); if (h < -.59) c = vec3(.45, .24, .10); gl_FragColor = vec4(c * mix(vec3(.42, .46, .72), vec3(1.12, 1., .84), li) * (.6 + .4 * a), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' }));
+    const l = new THREE.InstancedMesh(g, m, N), w = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const h = toeval(i) * TAU, r = 44 + toeval(i + 50) * 62; w.set([Math.cos(h) * r, Math.sin(h) * r, 2 + toeval(i + 90) * 1.8, toeval(i + 130)], i * 4); l.setMatrixAt(i, o3.matrix); } g.setAttribute('w', new THREE.InstancedBufferAttribute(w, 4)); l.frustumCulled = false; ballonnen = l; groep.add(l); weg.push(l);
   }
 
   /* kerst: een boom met lichtjes, slingers en cadeaus op het plein */
