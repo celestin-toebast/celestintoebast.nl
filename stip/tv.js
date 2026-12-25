@@ -89,7 +89,7 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
   }
   // zolang er niemand is, staat het bolletje te zwaaien
   function gastvrij() { const wil = !figuren.size; if (wil && !gastheer) { const g = gastheer = { hou: new THREE.Group(), b: null, t: 0 }; toneel.add(g.hou); maakBolletje(THREE).then((b) => { if (gastheer !== g) return b.opruimen(); g.b = b; b.pak.scale.setScalar(1.5); g.hou.add(b.pak); }); } else if (!wil && gastheer) { gastheer.hou.removeFromParent(); if (gastheer.b) gastheer.b.opruimen(); gastheer = null; } }
-  function menu() { const b = baas(), l = zaal.aan(); t.allen((sp) => sp === b ? { s: 'menu', kop: 'Kies een spel', gebaar: 1, spellen: SPELLEN.map((q) => ({ id: q.id, naam: q.naam, wat: l.length < q.min ? `Vanaf ${q.min} spelers` : q.wat, kan: l.length >= q.min })) } : { s: 'wacht', kop: 'Je doet mee!', tekst: `${b.naam} kiest het spel. Laat je draak alvast iets doen.` }); }
+  function menu() { const b = baas(), l = zaal.aan(); t.allen((sp) => sp === b ? { s: 'menu', kop: 'Kies een spel', gebaar: 1, spellen: SPELLEN.map((q) => ({ id: q.id, naam: q.naam, wat: l.length < q.min ? `Vanaf ${q.min} spelers` : q.wat, kan: l.length >= q.min })).sort((x, y) => y.kan - x.kan) } : { s: 'wacht', kop: 'Je doet mee!', tekst: `${b.naam} kiest het spel. Laat je draak alvast iets doen.` }); }
   async function speel(id) {
     const q = SPELLEN.find((x) => x.id === id); if (!q || laadt || zaal.aan().length < q.min) return; laadt = true; schermSpel = q; eindWeg(); zaal.spelers.filter((sp) => !sp.aan).forEach((sp) => zaal.haalWeg(sp)); zaal.spelers.forEach((sp) => { sp.punten = sp.vorig = 0; }); zetKroon(null); t.vrij(); t.merkWeg(); t.allen(() => ({ s: 'wacht', kop: q.naam, tekst: 'Kijk op de tv.', laad: id }));
     t.vlak(`<div class="tv-kaart tv-kies"><h1>${esc(q.naam)}</h1><p>${esc(q.wat)}</p></div>`);
@@ -110,7 +110,7 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
 
   /* ---------- het podium. rij = [{ sp, plaats, tekst }] met de winnaar vooraan, plek = { x, y, z, h } als het niet op het eiland is ---------- */
   function erepodium({ rij: l, kop: titel, plek: p, af }) {
-    if (ere) ere.weg(); standT = null; t.vrij(); l = l.map((q) => ({ ...q, f: figuren.get(q.sp) })).filter((q) => q.f); if (!l.length) return af && af();
+    if (ere) ere.weg(); standT = null; t.vrij(); el.querySelectorAll('.tv-wolk').forEach((w) => { w.hidden = true; }); l = l.map((q) => ({ ...q, f: figuren.get(q.sp) })).filter((q) => q.f); if (!l.length) return af && af();
     if (p) { toneel.rotation.y = p.h; toneel.position.set(p.x - Math.sin(p.h) * Z, p.y, p.z - Math.cos(p.h) * Z); } else { toneel.position.set(0, 0, 0); toneel.rotation.y = 0; } toneel.updateMatrixWorld(); zetKroon(null); t.merkWeg();
     l.forEach((q, i) => { q.f.naar = podiumPlek(i, l.length); q.kleur = EDITIE.spelers[q.sp.nr].kleur; q.f.merk = ' '; }); figuren.forEach((f) => { if (!l.some((q) => q.f === f)) f.naar = 9; }); namen();
     t.vlak(`<div class="tv-uit"><h1>${l.length > 1 ? 'En de winnaar is…' : 'Klaar!'}</h1></div>`, 'eind');
@@ -146,12 +146,12 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
   // de camera schuift rustig naar het beeld dat nu past: links de code en rechts de ploeg, een spel, of het podium
   const oog = [0, 2, 7.6, 2.34, 0], nuO = [...oog]; let vorigT = 0, lookT = 0, schuif = 0;   // laatste getal = zoveel van het beeld schuift alles naar rechts
   function kader() {
-    const doel = ere ? [0, 2.2, ere.klaar ? 8.2 : 9.4, 2.5, 0] : !schermSpel ? [0, 1.95, 7.7, 2.2, .183] : oog, dt = klem(tijd - vorigT, 0, .1), k = tijd - vorigT > .8 || !vorigT ? 1 : na(3, dt); vorigT = tijd; for (let i = 0; i < 5; i++) nuO[i] += (doel[i] - nuO[i]) * k; lookT = kalm ? 0 : Math.sin(tijd * .13);
+    const doel = ere ? [0, 2.2, ere.klaar ? 7.9 : 7.7, 2.5, 0] : !schermSpel ? [0, 1.95, 7.7, 2.2, .183] : oog, dt = klem(tijd - vorigT, 0, .1), k = tijd - vorigT > .8 || !vorigT ? 1 : na(3, dt); vorigT = tijd; for (let i = 0; i < 5; i++) nuO[i] += (doel[i] - nuO[i]) * k; lookT = kalm ? 0 : Math.sin(tijd * .13);
     cam.position.set(nuO[0] + lookT * .4, nuO[1], Z + nuO[2]).applyMatrix4(toneel.matrixWorld); v.set(lookT * .1, nuO[3], Z).applyMatrix4(toneel.matrixWorld); cam.lookAt(v); cam.fov = 46; const b = el.clientWidth || 1, h = el.clientHeight || 1; if (Math.abs(nuO[4] - schuif) > .0004 || nuO[4] < .001 && schuif) { schuif = nuO[4] < .001 ? 0 : nuO[4]; if (schuif) cam.setViewOffset(b, h, -schuif * b, 0, b, h); else cam.clearViewOffset(); } cam.updateMatrixWorld(); wereld.teken(0);
   }
   function teken() {
     if (dicht || spelNu && spelNu.teken && spelNu.teken()) return; kader();
-    const b = el.clientWidth, h = el.clientHeight, bordY = ere ? -.38 : -.12; figuren.forEach((f) => { if (!f.bord) return; v.set(f.x, bordY, Z).applyMatrix4(toneel.matrixWorld).project(cam); f.bord.style.transform = `translate(-50%,0) translate(${(v.x * .5 + .5) * b}px,${(.5 - v.y * .5) * h}px)`; });
+    const b = el.clientWidth, h = el.clientHeight, bordY = ere ? -.38 : -.12; figuren.forEach((f) => { if (!f.bord) return; v.set(f.x, bordY, Z).applyMatrix4(toneel.matrixWorld).project(cam); f.bord.style.transform = `translate(-50%,0) translate(${(v.x * .5 + .5) * b}px,${Math.min((.5 - v.y * .5) * h, h * .885)}px)`; });
   }
   function beeld(nu) { if (dicht) return; raf = requestAnimationFrame(beeld); const dt = (nu - vorig) / 1000; vorig = nu; if (dt <= 0) return; if (dt < .2 && ++beelden > 60) { traag = traag * .96 + dt * .04; if (traag > .0245 && kw > 0) { kw--; beelden = 0; traag = .016; wereld.kwaliteit(kw); maat(); } } stap(dt); teken(); }
   addEventListener('resize', maat); maat(); stap(.001); teken(); $('.tv-laad').classList.add('weg'); if (lus) raf = requestAnimationFrame((n) => { vorig = n; beeld(n + .01); });

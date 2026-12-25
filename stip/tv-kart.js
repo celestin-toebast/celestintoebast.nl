@@ -53,7 +53,9 @@ export function kart(t) {
   }
   // na de laatste race: eerst even de lijst, dan het podium naast de baan. Alleen de mensen staan erop, met hun plek van alle acht erbij
   function podium() {
-    podiumT = 0; const l = [...plekNu].sort((a, b) => a[1] - b[1]).filter(([sp]) => rij.some((r) => r.sp === sp)); if (!l.length) return; leeg(); huldig = t.toneel.visible = true; const p = kb.baan.plek(26, 0, 0, {});
+    podiumT = 0; const l = [...plekNu].sort((a, b) => a[1] - b[1]).filter(([sp]) => rij.some((r) => r.sp === sp)); if (!l.length) return;
+    // een plek kort na de streep waar geen kart staat, ook niet tussen de camera en het podium
+    let waar = 26, ruim = -1; for (let s = 26; s < 63; s += 4) { const m = Math.min(12, ...race.renners.flatMap((q) => [0, 6].map((n) => { const b = kb.baan.plek(s + n, 0, 0, {}); return Math.hypot(b.px - q.wx, b.pz - q.wz); }))); if (m > ruim + .5) { ruim = m; waar = s; } } leeg(); huldig = t.toneel.visible = true; const p = kb.baan.plek(waar, 0, 0, {});
     t.erepodium({ rij: l.map(([sp, n], i) => ({ sp, plaats: i + 1, tekst: `${n}e van 8` })), kop: l.length > 1 ? `${l[0][0].naam} wint!` : l[0][1] === 1 ? 'Gewonnen!' : `${l[0][1]}e plaats!`, plek: { x: kb.R0.x + p.px, y: kb.R0.y + p.py, z: kb.R0.z + p.pz, h: p.hoek } }); om.set(kb.R0.x + p.px, kb.R0.y + p.py + 1, kb.R0.z + p.pz); P.el.classList.remove('racet');
   }
   const vanPodium = () => { podiumT = 0; if (!huldig) return; huldig = t.toneel.visible = false; t.podiumWeg(); P.el.classList.add('racet'); };
