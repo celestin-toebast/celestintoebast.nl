@@ -111,6 +111,14 @@ function afrekenen(t) {
   for (const p of t.sp) p.totaal = p.inzet = 0; return uit;
 }
 
+/* ---------- samen op twee telefoons ---------- */
+// wat speler w mag zien. Alles is gedraaid zodat hij zelf plek 0 is; van de anderen gaan alleen kaarten mee die open op tafel liggen, en de stapel nooit
+export function zicht(t, ev, w) {
+  const n = N_(t), d = (i) => i < 0 ? i : (i - w + n) % n, rij = (l) => l.map((_, j) => l[(j + w) % n]), open = new Set(ev.filter((e) => e.wie).flatMap((e) => e.wie));
+  const uit = ev.map((e) => { const q = { ...e }; if (e.i !== undefined) q.i = d(e.i); if (e.dealer !== undefined) q.dealer = d(e.dealer); if (e.wat === 'kaart' && e.i !== w) delete q.k; if (e.wie) { q.wie = e.wie.map(d); q.k = e.wie.map((i) => [...t.sp[i].k]); } if (e.krijgt) q.krijgt = rij(e.krijgt); if (e.winnaars) q.winnaars = e.winnaars.map(d); if (e.sc) q.sc = rij(e.sc); if (e.potten) q.potten = e.potten.map((p) => ({ n: p.n, wie: p.wie.map(d), winnaars: p.winnaars.map(d) })); return q; });
+  return { ev: uit, foto: { sp: rij(t.sp).map((p, j) => ({ ...p, k: j === 0 || open.has((j + w) % n) ? [...p.k] : [] })), bord: [...t.bord], stapel: [], dealer: d(t.dealer), hand: t.hand, fase: t.fase, aan: d(t.aan), hoogste: t.hoogste, stap: t.stap, klein: t.klein, groot: t.groot, verhoogd: t.verhoogd } };
+}
+
 /* ---------- de bots ---------- */
 // los = gaat makkelijk mee, fel = verhoogt graag, bluf = doet alsof, slim = rekent goed (0 tot 1)
 export const BOTS = [
