@@ -180,8 +180,8 @@ export function maakPotje({ zaad = 1, per = 2 } = {}) {
     const buur = draken.find((p) => !p.uit && p.team !== q.team && afst(p.x - q.x, p.y - q.y) < 2.3); if (buur) { const k = buur.x < q.x ? -1 : 1, rand = k < 0 ? q.x : B - q.x, s = 24 + (rand < 13 ? 45 : 0); if (s > best.s) { best.s = s; best.z = { w: 'staart', vx: k * 9, vy: 9 }; } }
     // Missen als een mens: de eerste worp vanaf een plek zit er flink naast, vooral in kracht en met veel wind. Daarna stuurt hij bij, vaak net iets te ver de andere kant op
     if (best.z && best.z.h !== undefined) {
-      const z = best.z, g = gevoel[q.nr], zelfde = g && afst(g.x - q.x, g.y - q.y) < 1.6, keer = zelfde ? g.keer + 1 : 0, kant = zelfde ? (R2() < .7 ? -g.kant : g.kant) : R2() < .5 ? -1 : 1, scherp = [.62, .5, .4][slim], over = Math.max(Math.pow(scherp, keer), .22) * (1 + Math.abs(P.wind) * .09), hoeveel = () => .45 + R2() * .75;
-      let fk = kant * hoeveel() * [.15, .075, .034][slim] * over, fh = (R2() < .5 ? -1 : 1) * hoeveel() * [.085, .036, .013][slim] * over, w = z; gevoel[q.nr] = { x: q.x, y: q.y, keer, kant };
+      const z = best.z, g = gevoel[q.nr], zelfde = g && afst(g.x - q.x, g.y - q.y) < 1.6, keer = zelfde ? g.keer + 1 : 0, kant = zelfde ? (R2() < .7 ? -g.kant : g.kant) : R2() < .5 ? -1 : 1, scherp = [.6, .42, .32][slim], over = Math.max(1.7 * Math.pow(scherp, keer), .22) * (1 + Math.abs(P.wind) * .09), hoeveel = () => .45 + R2() * .75;
+      let fk = kant * hoeveel() * [.2, .14, .085][slim] * over, fh = (R2() < .5 ? -1 : 1) * hoeveel() * [.11, .07, .038][slim] * over, w = z; gevoel[q.nr] = { x: q.x, y: q.y, keer, kant };
       for (let i = 0; i < 4; i++) { w = maak(z.w, z.h + fh, klem(z.k * (1 + fk), .15, 1)); let zelf = 0; for (const [x, y] of inslag(w, q)) for (const p of draken) if (!p.uit && p.team === q.team) zelf += P.schade(p, x, y, telt(z.w)); if (zelf < 12) break; fk *= -.5; fh *= -.5; } best.z = w;   // hij schiet niet op zichzelf
     }
     return best;
