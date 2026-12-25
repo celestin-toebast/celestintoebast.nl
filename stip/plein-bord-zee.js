@@ -68,7 +68,7 @@ export function maak(B) {
   const bal = new THREE.Mesh(V.bol, vast(S.gloei(0xff7a1c, 3))), licht = new THREE.PointLight(0xff8a3a, 0, 9, 1.6), warm = new THREE.PointLight(0xffb878, 22, 16, 1.6); bal.visible = false; bal.scale.setScalar(.24); groep.add(bal, licht, warm);
 
   /* ---------- verloop ---------- */
-  let fase = 'rust', eerste = 0, vloot = [null, null], zee = [], zicht = 0, wie = 0, mik = null, vlucht = null, klok = 0, plan = -1, antw = null, klaarV = [false, false], sleep = null, schotN = [0, 0]; const rest = (b) => VLOOT.filter((_, i) => !gezonken[b][i]); let gezonken = [[], []];
+  let fase = 'rust', eerste = 0, vloot = [null, null], zee = [0, 1].map(() => Array(N * N).fill(0)), zicht = 0, wie = 0, mik = null, vlucht = null, klok = 0, plan = -1, antw = null, klaarV = [false, false], sleep = null, schotN = [0, 0]; const rest = (b) => VLOOT.filter((_, i) => !gezonken[b][i]); let gezonken = [[], []];
   const stil = (s, b) => ({ ...s, x: OX(b) + (s.om ? X(s.k) : X(s.k) + (s.l - 1) / 2), z: s.om ? X(s.r) + (s.l - 1) / 2 : X(s.r), h: s.om ? -Math.PI / 2 : 0, y: 0, zonk: 0, b }), zetNeer = (s) => { const t = stil(s, s.b); s.tx = t.x; s.tz = t.z; s.th = t.h; };
   const nieuw = (b) => { vloot[b] = maakVloot().map((s) => { const q = stil(s, b); zetNeer(q); q.y = 1 + Math.random(); return q; }); };
   const plekken = () => { const t = zicht; sp.forEach((q, i) => { if (i > 1) return; if (i === t) B.zet0(q, OX(t), .2, -5.5, 0); else B.zet0(q, OX(t), .21, 5.5, Math.PI); }); }, ga = (b) => { zicht = b; plekken(); };
