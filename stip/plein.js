@@ -37,6 +37,7 @@ export const POORTEN = [
   // het huisje en de schatkist staan op het plein, zonder poort (los). plein-thuis.js bouwt ze
   poort('huis', 'Mijn huisje', 'Richt het in en ontvang bezoek', 0xffb45a, { laad: async () => (await haal('./plein-huis.js')).huisje, samen: true, los: true, pad: true, x: 9.1, y: 0, z: 0, draai: -Math.PI / 2 }),
   poort('kist', 'Schatkist van vandaag', '', 0xb06aff, { soort: 'kist', los: true, x: 4.1, y: 0, z: 6.6, draai: -.35 }),
+  { ...spel('spring', 'Sterrensprong', 'Spring van eilandje naar eilandje, alleen of samen', 0xffd84a, 'sterrensprong', (s) => { const n = ((s.spring || {}).ster || []).reduce((a, b) => a + (b || 0), 0); return n ? `Sterren: ${n} van 30` : ''; }), samen: true },
   { ...spel('golf', 'Eilandgolf', 'Minigolf met gekke banen', 0x58e08a, 'eilandgolf', (s) => s.golf ? `Beste ronde: ${s.golf}` : ''), samen: true },
   { ...spel('dans', 'Drakendans', 'Dans op de maat, alleen of tegen elkaar', 0xff6fd0, 'drakendans', punten('dans', ' punten')), samen: true },
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', 0x9a6aff, { soort: 'duel' }),
@@ -44,7 +45,7 @@ export const POORTEN = [
 ];
 // welk spel op welk eilandje staat (W.EILANDJES), in de volgorde van links naar rechts. Samen spelen en de kleedkamer staan op het plein zelf.
 // Een spel erbij = de id hier in een rijtje zetten; de poorten verdelen zich vanzelf. Er passen er zeven op een eilandje
-export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel'], vechten: ['sumo', 'vuur', 'baas', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag', 'golf'], quiz: ['trivia', 'teken', 'bord', 'casino', 'wok', 'dans'] };
+export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel', 'spring'], vechten: ['sumo', 'vuur', 'baas', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag', 'golf'], quiz: ['trivia', 'teken', 'bord', 'casino', 'wok', 'dans'] };
 for (const e of W.EILANDJES) { const l = WIJKEN[e.id].map((id) => POORTEN.find((p) => p.id === id)); l.forEach((p, i) => { const h = e.h + (i - (l.length - 1) / 2) * (l.length > 5 ? .72 : .79); Object.assign(p, { wijk: e.id, y: e.y, x: e.x + Math.sin(h) * W.EILAND_POORT, z: e.z - Math.cos(h) * W.EILAND_POORT, draai: -h }); }); }
 for (const [id, z] of [['duel', -1], ['kleed', 1]]) Object.assign(POORTEN.find((p) => p.id === id), { y: 0, x: 0, z: z * W.POORT_AF, draai: z > 0 ? -Math.PI : 0 });
 const wijkVan = (p) => W.EILANDJES.find((e) => e.id === p.wijk);
@@ -189,7 +190,7 @@ export async function start({ ouder = document.body, klaar, lus = true, intro = 
   /* ---------- een spel in, en weer terug ---------- */
   const door = (doe) => new Promise((ok) => { zwartNaar = 1; const w = async () => { if (dicht) return; try { await doe(); } finally { zwartNaar = 0; ok(); } }; if (lus) setTimeout(w, 260); else { zwart = 1; w(); } });
   function naarSprint(race) { return door(async () => { const { start: sprint } = await haal('./spel.js'), terugNaar = () => start({ ouder, klaar, gast, vanaf: race ? 'duel' : 'sprint' }).catch(() => klaar && klaar()); const held = wie !== 'draak' ? await PERSONAGES[wie].laad(THREE) : null; if (held) { if (held.pas) held.pas(stijlVan(wie), true); if (held.naam) held.naam(dierNaam(wie)); } bewaar({ sprintVan: sleutels, sprintOm: Date.now() }); vergeetNiet('sprint'); sluit(true); try { sprint({ ouder, race, held, klaar: terugNaar }); } catch (e) { terugNaar(); } }); }
-  const ZONDER = ['bord', 'toren', 'teken', 'casino', 'trivia', 'baas', 'huis', 'golf'];   // vanuit deze spellen zie je het plein niet of nauwelijks, dus dan hoeft de telefoon het ook niet te tekenen
+  const ZONDER = ['bord', 'toren', 'teken', 'casino', 'trivia', 'baas', 'huis', 'golf', 'spring'];   // vanuit deze spellen zie je het plein niet of nauwelijks, dus dan hoeft de telefoon het ook niet te tekenen
   let duel = null, metNu = null;   // de wedstrijd om het spel heen, en met wie (alleen bij samen spelen)
   async function speel(id, metMaat = null) {
     if (modus === 'wissel') return; const p = POORTEN.find((q) => q.id === id); if (!p || p.dicht) return; if (p.soort === 'kleed') return kleedkamer(); if (p.soort === 'duel') return samenVenster(); if (p.soort === 'kist') return kistVenster(); modus = 'wissel'; $('.pl-groot').hidden = true; toonKaart(null); geluid.poort();
