@@ -9,10 +9,10 @@ html,body{height:100%;margin:0;background:#0f1338;color:#fff;overflow:hidden;fon
 .begin button{height:62px;padding:0 44px;border:0;border-radius:18px;background:linear-gradient(#ffdc8c,#f0ac3c);color:#2a1600;font:700 21px/1 inherit;font-family:inherit;cursor:pointer}.begin button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style></head>
 <body><!-- Tv-scherm: open dit op een laptop en zet het op de tv. Zonder inloggen, hier staat niets uit Stip zelf. -->
-<main class="begin"><img src="../icons/stip.png?v=89" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button></main>
-<script src="../config.js?v=89"></script>
+<main class="begin"><img src="../icons/stip.png?v=90" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button></main>
+<script src="../config.js?v=90"></script>
 <script type="module">
-const V = '?v=89', b = document.getElementById('b'), t = document.getElementById('t'); let slot = null;
+const V = '?v=90', b = document.getElementById('b'), t = document.getElementById('t'); let slot = null;
 const wakker = async () => { try { if (document.visibilityState === 'visible') slot = await navigator.wakeLock.request('screen'); } catch (e) { /* mag niet altijd */ } };
 b.onclick = async () => {
   b.disabled = true; b.textContent = 'Laden…'; if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); wakker(); document.addEventListener('visibilitychange', wakker);
