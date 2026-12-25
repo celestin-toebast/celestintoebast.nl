@@ -47,8 +47,9 @@ export function maakLevel(nr, aantal = 1, meld = () => {}, { samen = false } = {
     if (f.staat === 1) { if ((f.st -= DT) > 0) return; if (lampionMag && w.fig.some((q) => q !== f && levend(q))) { f.staat = 2; f.st = 0; meld('lampion', f); return; } const vlag = !(race || puzzel); zetNeer(f, vlag ? vlagPlek(f) : f.veilig); if (vlag) f.terug++; meld('terug', f); return; }
     // lampion: zweeft naar de dichtstbijzijnde speler en komt los als die hem aanraakt
     f.st += DT; let m = null, af = 1e9; for (const q of w.fig) if (q !== f && levend(q)) { const a = Math.hypot(q.x - f.x, q.y - f.y); if (a < af) { af = a; m = q; } } if (!m) { zetNeer(f, vlagPlek(f)); f.terug++; meld('terug', f); return; }
-    const wx = m.x - m.kijk * .9 + (f.i - 1.5) * .4, wy = m.y + 2.5 + .25 * Math.sin(w.t * 3 + f.i), d = Math.hypot(wx - f.x, wy - f.y), v = Math.min(d * 3, 5 + d * .5); if (d > .02) { f.x += (wx - f.x) / d * v * DT; f.y += (wy - f.y) / d * v * DT; } f.vx = f.vy = 0; f.kijk = m.kijk;
-    if (f.st > .7 && Math.abs(m.x - f.x) < .95 && Math.abs(m.y - f.y) < 1.35 && !m.grond) { zetNeer(f, [m.x, m.y]); if (!vrij(f, f.y)) f.y = m.y; f.vy = 6; meld('vrij', f); }
+    if (m.grond || f.hang === undefined || Math.abs(m.y - f.hang) > 4) f.hang = m.y;   // blijft hangen als de ander springt, anders vlucht hij weg
+    const wx = m.x - m.kijk * .5 + (f.i - 1.5) * .25, wy = f.hang + 2.3 + .2 * Math.sin(w.t * 3 + f.i), d = Math.hypot(wx - f.x, wy - f.y), v = Math.min(d * 3, 5 + d * .5); if (d > .02) { f.x += (wx - f.x) / d * v * DT; f.y += (wy - f.y) / d * v * DT; } f.vx = f.vy = 0; f.kijk = m.kijk;
+    if (f.st > .7 && Math.abs(m.x - f.x) < 1.1 && Math.abs(m.y - f.y) < 1.35 && !m.grond) { zetNeer(f, [m.x, m.y]); if (!vrij(f, f.y)) f.y = m.y; f.vy = 6; meld('vrij', f); }
   }
   // zelf een lampion worden, als je de anderen niet bijhoudt
   function word(f) { if (lampionMag && levend(f) && w.fig.some((q) => q !== f && levend(q))) { f.staat = 2; f.st = 0; f.lift = f.op = -1; meld('lampion', f); return true; } return false; }
