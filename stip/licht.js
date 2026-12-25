@@ -5,8 +5,8 @@
 let allesGrof = false;
 export function lichteSchaduw(THREE, f) {
   const oog = new THREE.Vector3(), hier = new THREE.Vector3(), maat = new THREE.Vector4();
-  // punten binnen een vakje van M meter vallen samen
-  const vakjes = (g, M) => { const P = g.attributes.position, vak = new Map(), wie = new Uint32Array(P.count); for (let i = 0; i < P.count; i++) { const k = (Math.round(P.getX(i) / M) + 512) * 4194304 + (Math.round(P.getY(i) / M) + 512) * 2048 + Math.round(P.getZ(i) / M) + 512; if (!vak.has(k)) vak.set(k, i); wie[i] = vak.get(k); } return wie; };
+  // punten binnen een vakje van M meter vallen samen, maar alleen aan hetzelfde bot: anders plakt een hand die in rust langs de jas hangt eraan vast
+  const vakjes = (g, M) => { const P = g.attributes.position, B = g.attributes.skinIndex, W = g.attributes.skinWeight, vak = new Map(), wie = new Uint32Array(P.count); for (let i = 0; i < P.count; i++) { const k = (B ? (W.getY(i) > W.getX(i) ? B.getY(i) : B.getX(i)) * 8589934592 : 0) + (Math.round(P.getX(i) / M) + 512) * 4194304 + (Math.round(P.getY(i) / M) + 512) * 2048 + Math.round(P.getZ(i) / M) + 512; if (!vak.has(k)) vak.set(k, i); wie[i] = vak.get(k); } return wie; };
   // tussenversie voor een figuur verder weg: de punten schuiven naar één plek per vakje, maar houden hun eigen kleur en richting. Zo ontstaan er geen gaten. De nieuwe punten komen achter de oude
   const tussen = (g, I, n, M) => {
     const wie = vakjes(g, M), nieuw = new Map(), bron = [], uit = [], al = g.attributes.position.count, pak = (i) => { let k = nieuw.get(i); if (k === undefined) { nieuw.set(i, k = al + bron.length); bron.push(i); } return k; };
