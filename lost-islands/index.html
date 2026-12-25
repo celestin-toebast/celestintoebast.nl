@@ -7,17 +7,24 @@
 <meta name="theme-color" content="#4a3a7c">
 <meta name="claude:search" content="The Lost Islands is a colourful 3D open-world cartoon adventure game that runs in the browser, built with Godot. One or two players explore Jungle Island: run, double jump, dash, climb, swim, collect coins and crystal stars, play challenges and beat a root giant boss. Dutch text, split screen, touch controls on phones. Other names: 3D platformer, jungle island game, collect-a-thon.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="lost.webmanifest">
+<link rel="icon" type="image/png" href="icoon-192.png">
+<link rel="apple-touch-icon" href="icoon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lost Islands">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 @font-face{font-family:Lilita;src:url(lilita.woff2) format("woff2");font-display:block}
 html,body{margin:0;height:100%;overflow:hidden;background:#3a2f66;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none}
 /* Het laadscherm: lagen die elk hun eigen kant op bewegen. Alleen transform en opacity, dan blijft het soepel terwijl het spel laadt. */
-#start{position:fixed;inset:0;overflow:hidden;background:#3a2f66;color:#fff;font:400 20px/1.3 Lilita,ui-rounded,system-ui,sans-serif;transition:opacity .45s;--h:min(100vh,50vw)}
+#start{position:fixed;inset:0;overflow:hidden;background:#3a2f66;color:#fff;font:400 20px/1.3 Lilita,ui-rounded,system-ui,sans-serif;transition:opacity .45s;--h:min(100vh,50vw);--h:min(100dvh,50vw)}
 #start>*{position:absolute}
 #achter{inset:-5%;background:url(achter.webp) 50% 40%/cover;animation:vaar 26s ease-in-out infinite alternate}
 #stralen{left:50%;top:34%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(#ffe9a800 0 7deg,#ffe2a04d 10deg,#ffe9a800 14deg 20deg);-webkit-mask:radial-gradient(#000,#0000 55%);mask:radial-gradient(#000,#0000 55%);animation:draai 70s linear infinite}
 #schaduw{inset:0;background:radial-gradient(120% 90% at 50% 38%,#0000 45%,#1a1038b0),linear-gradient(#0000 60%,#160e34d0)}
-#helden{right:max(1vw,calc(50vw - 88vh));bottom:-3vh;height:calc(var(--h)*.86);animation:op .9s .15s cubic-bezier(.2,1.5,.4,1) both}
+#helden{right:max(2.5vw,env(safe-area-inset-right),calc(50vw - 88vh));bottom:4%;height:calc(var(--h)*.82);animation:op .9s .15s cubic-bezier(.2,1.5,.4,1) both}
 #helden img{height:100%;display:block;animation:zweef 3.4s ease-in-out infinite;filter:drop-shadow(0 .02em 1.2em #1a103890)}
 #links{left:max(5vw,env(safe-area-inset-left));top:0;bottom:0;width:min(43vw,88vh);display:flex;flex-direction:column;justify-content:center;gap:4vh}
 #logo{position:relative;animation:val .8s .3s cubic-bezier(.25,1.7,.45,1) both}
@@ -36,7 +43,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 #vonken b{position:absolute;bottom:-20px;width:12px;height:12px;border-radius:50%;background:radial-gradient(#fff,#ffe58a 35%,#ffd24a00 70%);animation:stijg 9s linear infinite}
 #vonken{inset:0;pointer-events:none}
 /* rechtop: logo boven, figuren eronder */
-@media (max-aspect-ratio:1/1){#links{left:6vw;right:6vw;width:auto;justify-content:space-between;padding:max(7vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom))}#helden{right:50%;height:auto;width:108vw;transform:none;margin-right:-54vw;bottom:19vh}#helden img{width:100%;height:auto}#tik{text-align:center;transform-origin:50% 50%}#wat{text-align:center}}
+@media (max-aspect-ratio:1/1){#links{left:6vw;right:6vw;width:auto;justify-content:space-between;padding:max(7vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom))}#helden{right:50%;height:auto;width:92vw;margin-right:-46vw;bottom:24%}#helden img{width:100%;height:auto}#tik{text-align:center;font-size:min(9vw,46px);transform-origin:50% 50%}#wat{text-align:center}}
 #draai{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;text-align:center;padding:24px;background:#2a2054e6;color:#fff;font:400 26px/1.35 Lilita,ui-rounded,system-ui,sans-serif}
 #draai button{all:unset;padding:12px 22px;border-radius:14px;background:#14b8b0;font-size:19px}
 #draai svg{width:110px;height:110px;animation:kantel 2.4s ease-in-out infinite}
@@ -74,7 +81,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 <script src="index.js?v=b54de01e"></script>
 <script>
 {
-const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 28961844, "index.wasm": 39514754}, TOTAAL = 68476598, PAK = "index.pck?v=c54908bf";
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 29096228, "index.wasm": 39514754}, TOTAAL = 68610982, PAK = "index.pck?v=33130eef";
 if (true) { $('stip').hidden = false; window.naarStip = () => { location.href = '/'; }; }   // alleen op celestintoebast.nl
 for (let i = 0; i < 16; i++) { const b = document.createElement('b'), g = 6 + i * 7 % 12; b.style.cssText = `left:${(i * 37 + 5) % 100}%;width:${g}px;height:${g}px;animation-delay:${-i * 1.37 % 9}s;animation-duration:${7 + i % 5 * 1.4}s`; $('vonken').append(b); }
 const echt = window.fetch.bind(window), raak = matchMedia('(pointer: coarse)').matches;
