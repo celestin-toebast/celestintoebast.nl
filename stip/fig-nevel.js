@@ -51,7 +51,7 @@ export const maak = (THREE) => {
       if (mi == 6) { K = uB[4]; mr.x = .5; licht += .08; }
       if (mi == 9) { licht += .08; } diffuseColor.a = clamp(dek, 0., 1.);`,
     oog: [.099, 1.795, .178], benen: [.36, .40], wijd: -.20, kopMaat: 1, handMaat: 1.52, vouw: 0,
-    krul: { y: .600, z: -.055, s: .36, rx: 0 }, hoed: { y: .43, z: -.03, s: 2.05 }, duikY: .42,
+    krul: { y: .600, z: -.055, s: .36, rx: 0 }, hoed: { y: .43, z: -.03, s: 2.15, diep: .6 }, duikY: .42,
     // sliert per houding (kantelen naar achteren)
     staart: { wacht: [.04, .06, .10, .06, 0], ren: [.10, .12, .16, .14, .10], struikel: [.10, .12, .16, .14, .10], juich: [.10, .10, .10, .08, .05], lopen: [.10, .10, .12, .10, .05], duik: [-.10, -.06, -.02, .06, .10], vlieg: [-.10, -.06, -.02, .06, .10], sip: [-.04, .02, .06, .08, .06], sprong: [.20, .20, .15, .10, .05], salto: [-.5, -.45, -.4, -.35, -.3], hallo: [.04, .06, .10, .06, 0] },
     // de armen staan in de vorm al .38 rad van het lijf af, dat gaat er hier weer af
