@@ -116,7 +116,7 @@ export async function bordspellen(ctx) {
   async function verder() { const p = await recht(potje()); if (dood) return; laatst = { o: p.o, stand: p.stand || [0, 0, 0], t: 0 }; await begin(p.o, p.beurt, p.zaad, p); }
   // twee telefoons: alleen verder als allebei hetzelfde potje nog hebben
   const kanVerder = () => { const p = potje(); return p && (!lijn || ik === 0 && heb && heb.zaad === p.zaad && heb.ik === 1 - p.ik) ? p : null; };
-  function opening() { const p = kanVerder(); if (!p) return menu(); vraag(`Verder met ${SPEL[p.o.spel].naam}?`, lijn ? `Jullie potje staat er nog precies zo.` : 'Je potje staat er nog precies zo.', ['Nieuw spel', menu], ['Verder', verder]); }
+  function opening() { const p = kanVerder(); if (!p) return menu(); vraag(`Verder met ${SPEL[p.o.spel].kort}?`, lijn ? `Jullie potje staat er nog precies zo.` : 'Je potje staat er nog precies zo.', ['Nieuw spel', menu], ['Verder', verder]); }
   function stand() { const e = $('.bo-stand'); if (!opzet || !bezig) { e.innerHTML = ''; return; } e.innerHTML = sp.slice(0, opzet.aantal).map((q, i) => `<span style="--w:${HEX[i]}" class="${i === beurt ? 'nu' : ''}"><b>${veilig(q.naam)}</b>${q.punten !== '' ? `<i>${q.punten}</i>` : ''}</span>`).join(''); }
 
   /* ---------- twee telefoons: genummerde berichten, opnieuw sturen tot ze bevestigd zijn ---------- */
