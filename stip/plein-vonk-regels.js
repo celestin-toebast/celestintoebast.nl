@@ -335,5 +335,5 @@ export function maakLevel(nr, meld = () => {}) {
     fig.forEach((f, i) => { f.blaas = Math.max(0, f.blaas - DT); if (!f.ver) loop(f, inv[i] || {}); });
     samen = fig.every((f) => !f.dood && f.grond && Math.abs(f.x - lantaarn.x) < 1.7 && Math.abs(f.y - lantaarn.y) < .5) ? samen + DT : 0;
   }
-  return { lv, nr, duur, get peil() { return peil(); }, B, H, T, dingen, poorten, liften, sterren, lantaarn, fig, start, stap, blaas, doel, raak, sein, vrij, get samen() { return samen; }, get tijd() { return tijd; }, get klaar() { return klaar; }, eind() { if (!klaar) { klaar = true; meld('klaar'); } } };
+  return { lv, nr, duur, midden, get peil() { return lv.bad === undefined ? null : peil(); }, diep: (f) => diep(f.x, f.y), B, H, T, dingen, poorten, liften, sterren, lantaarn, fig, start, stap, blaas, doel, raak, sein, vrij, get samen() { return samen; }, get tijd() { return tijd; }, get klaar() { return klaar; }, eind() { if (!klaar) { klaar = true; meld('klaar'); } } };
 }
