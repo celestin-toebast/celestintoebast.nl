@@ -102,7 +102,7 @@ export function start({ ouder = document.body, klaar, lus = true, kwaliteit, rac
   const reus = lichteSchaduw(THREE, maakMech(THREE, wereld.voeg)), baas = new THREE.Group(), bl = [], punt = new THREE.Vector3(); reus.kleur('nacht'); reus.pak.scale.setScalar(5); baas.add(reus.pak); baas.visible = false; scene.add(baas); for (const n of ['vleugelL', 'vleugelR']) bl.push(baas.getObjectByName(n));
   const kop = mech.pak.getObjectByName('hoofd'), kopReus = baas.getObjectByName('hoofd'), kaak = mech.pak.getObjectByName('kaak');
   // de witte krul van Stip, net als op het speelplein
-  const krul = maakKrul(); krul.position.set(0, KRUL.y, KRUL.z); krul.scale.setScalar(KRUL.s); krul.userData.rx = KRUL.rx; if (!held) kop.add(krul); else held.kleur = () => {};   // held = een dier van het plein, met zijn eigen vacht en halsband
+  const krul = maakKrul(), KR = (held && held.krul) || KRUL; krul.position.set(0, KR.y, KR.z); krul.scale.setScalar(KR.s); krul.userData.rx = KR.rx || 0; if (!held || held.krul) kop.add(krul); if (held) held.kleur = () => {};   // held = je personage van het plein, in zijn eigen kleuren; een dier heeft een halsband in plaats van de krul
 
   const meter = maakMeter({ top: 4, begin: kwaliteit === undefined ? lees().meter : { kw: kwaliteit }, zet: (k) => { kw = k; wereld.kwaliteit(k); maat(); }, bewaar: (m) => bewaar({ meter: m }), klim: () => fase !== 'loop' });
   // tijdens het rennen zie je hem van achteren en in beweging: de fijne tussenversie is dan genoeg (scheelt de helft van zijn driehoeken)
