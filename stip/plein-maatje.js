@@ -32,7 +32,7 @@ export function maakMaatje(THREE, S0, id) {
   }
   function naar(dt, x, z, snel, af) { const dx = x - p.x, dz = z - p.z, a = Math.hypot(dx, dz), wil = a > af ? Math.min(snel, (a - af) * 3.2) : 0; v += (wil - v) * na(7, dt); if (a > .05 && v > .05) { p.x += dx / a * v * dt; p.z += dz / a * v * dt; yaw += hoekjes(Math.atan2(dx, dz) - yaw) * na(9, dt); } return a; }
   return {
-    id, groep, get plek() { return p; }, blij() { blij = .9; },
+    id, groep, get plek() { return p; }, blij() { blij = .9; }, weer() { begin = true; },
     // achter een speler aan, iets naast hem. hoogte(x, z) = de grond, of -99 als er niets is: dan zweeft hij er even overheen
     stap(dt, wie, hoogte) { const s = Math.sin(wie.yaw), c = Math.cos(wie.yaw), x = wie.x - s * .75 - c * .95, z = wie.z - c * .75 + s * .95; if (begin || Math.hypot(wie.x - p.x, wie.z - p.z) > 9) { begin = false; p.set(x, wie.y, z); yaw = wie.yaw; y0 = wie.y; } const a = naar(dt, x, z, 11, .22); if (a < .5) yaw += hoekjes(wie.yaw - yaw) * na(3, dt); const h = hoogte ? hoogte(p.x, p.z) : wie.y; y0 += ((h > -90 ? h : Math.max(wie.y, p.y)) - y0) * na(12, dt); p.y = y0; beweeg(dt); },
     // zelf rondscharrelen: vrij(x, z) zegt of hij daar mag staan
