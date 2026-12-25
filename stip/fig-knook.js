@@ -44,7 +44,7 @@ export const maak = (THREE) => {
       if (mi == 6) { float r = vn(vO * 12.); K *= .94 + .10 * r; }
       if (mi == 9 && vO.y < .06) K *= .55; if (mi == 11 && length(p.xz - vec2(.118, -.004)) < .088 && vO.y > .29) K *= .25;`,
     oog: [.103, 1.812, .072], pupil: [1, .17, .60, 1.5], lid: .060, benen: [.351, .349], wijd: .04, beenWijd: .05, wiegel: 1.9, pas: 1.05, handMaat: 1.42, kopMaat: 1.27, grond: [['voet', 0, -.104, -.08], ['voet', 0, -.104, .25], ['knie', 0, -.03, .06]],
-    krul: { y: .540, z: .0, s: .34, rx: 0 }, hoed: { y: .38, z: -.03, s: 1.72 }, duikY: .36,
+    krul: { y: .540, z: .0, s: .34, rx: 0 }, hoed: { y: .38, z: -.03, s: 1.78, diep: .3 }, duikY: .36,
     // de armen staan in de vorm al .13 rad van het lijf af, dat gaat er hier weer af
     houdingen: strak(.13, {
       // heup opzij, hand in de zij, kop scheef: hij staat te swingen
