@@ -105,7 +105,7 @@ export function maakLevel(nr, aantal = 1, meld = () => {}, { samen = false } = {
   // inv = per figuur { x, tik, vast }. Een figuur met ver = true wordt door een andere telefoon gestuurd
   function stap(inv, { jacht = true } = {}) {
     if (w.klaar) return; stapWereld(); if (jacht) stapJacht(); w.fig.forEach((f, i) => { if (f.ver) return; inv0 = inv[i] || {}; loop(f, inv0); });
-    const mee = w.fig.filter((f) => !f.weg); if (!race) { const er = (f) => levend(f) && f.grond && Math.abs(f.x - doel.x) < 2.2 && Math.abs(f.y - doel.y) < 1.2; samenT = mee.some(er) && mee.every((f) => er(f) || lampionMag && f.staat === 2) ? samenT + DT : 0; }
+    const mee = w.fig.filter((f) => !f.weg); if (!race) { const er = (f) => doel && levend(f) && f.grond && Math.abs(f.x - doel.x) < 2.2 && Math.abs(f.y - doel.y) < 1.2; samenT = mee.some(er) && mee.every((f) => er(f) || lampionMag && f.staat === 2) ? samenT + DT : 0; }
   }
   return { lv, nr, B, H, T, race, puzzel, start, doel, dingen, lichtjes, sterren, vlaggen, monsters, liften, poorten, brokken, stralen, kleurB, wissels, veren, turbos, vast, vrij, sein, spuit, monsterPlek, levend, stap, word, geraakt, meld, plank, get w() { return w; }, set w(q) { w = q; terugWas = w.fig.reduce((a, f) => a + f.terug, 0); }, get samen() { return samenT; }, eind() { w.klaar = true; } };
 }
