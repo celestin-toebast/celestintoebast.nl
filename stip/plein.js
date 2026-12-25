@@ -37,12 +37,13 @@ export const POORTEN = [
   // het huisje en de schatkist staan op het plein, zonder poort (los). plein-thuis.js bouwt ze
   poort('huis', 'Mijn huisje', 'Richt het in en ontvang bezoek', 0xffb45a, { laad: async () => (await haal('./plein-huis.js')).huisje, samen: true, los: true, pad: true, x: 9.1, y: 0, z: 0, draai: -Math.PI / 2 }),
   poort('kist', 'Schatkist van vandaag', '', 0xb06aff, { soort: 'kist', los: true, x: 4.1, y: 0, z: 6.6, draai: -.35 }),
+  { ...spel('golf', 'Eilandgolf', 'Minigolf met gekke banen', 0x58e08a, 'eilandgolf', (s) => s.golf ? `Beste ronde: ${s.golf}` : ''), samen: true },
   poort('duel', 'Samen spelen', 'Met zijn tweeën tot vieren, ieder op een eigen telefoon', 0x9a6aff, { soort: 'duel' }),
   poort('kleed', 'Kleedkamer', 'Kies en verander je personage', 0x9fd0ff, { soort: 'kleed' })
 ];
 // welk spel op welk eilandje staat (W.EILANDJES), in de volgorde van links naar rechts. Samen spelen en de kleedkamer staan op het plein zelf.
 // Een spel erbij = de id hier in een rijtje zetten; de poorten verdelen zich vanzelf. Er passen er zeven op een eilandje
-export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel'], vechten: ['sumo', 'vuur', 'baas', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag'], quiz: ['trivia', 'teken', 'bord', 'casino', 'wok'] };
+export const WIJKEN = { racen: ['sprint', 'race', 'kart', 'ringen', 'hobbel'], vechten: ['sumo', 'vuur', 'baas', 'sneeuw', 'knal'], bouwen: ['toren', 'schat', 'vonk', 'slag', 'golf'], quiz: ['trivia', 'teken', 'bord', 'casino', 'wok'] };
 for (const e of W.EILANDJES) { const l = WIJKEN[e.id].map((id) => POORTEN.find((p) => p.id === id)); l.forEach((p, i) => { const h = e.h + (i - (l.length - 1) / 2) * (l.length > 5 ? .72 : .79); Object.assign(p, { wijk: e.id, y: e.y, x: e.x + Math.sin(h) * W.EILAND_POORT, z: e.z - Math.cos(h) * W.EILAND_POORT, draai: -h }); }); }
 for (const [id, z] of [['duel', -1], ['kleed', 1]]) Object.assign(POORTEN.find((p) => p.id === id), { y: 0, x: 0, z: z * W.POORT_AF, draai: z > 0 ? -Math.PI : 0 });
 const wijkVan = (p) => W.EILANDJES.find((e) => e.id === p.wijk);
