@@ -615,8 +615,45 @@
     const her = byKind('herinnering').filter((x) => !x.data.gedaan && x.data.wanneer && ymd(x.data.wanneer) === t);
     her.forEach((x) => tips.push(`🔔 ${new Date(x.data.wanneer).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} ${esc(x.data.titel)}`));
     const agTxt = (settings().agendas || []).length ? (ag.length ? ag.slice(0, 4).map((e) => `<div class="ag">${e.allDay ? 'hele dag' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${esc(e.t)}</div>`).join('') + (ag.length > 4 ? `<div class="muted small">+${ag.length - 4} meer</div>` : '') : '<div class="muted small">Niets in je agenda vandaag.</div>') : `<div class="muted small" data-sheet="settings">📅 Koppel je agenda bij Meer → Instellingen.</div>`;
-    return `<div class="card pad brief">${wx}${agTxt}${tips.length ? '<div class="tips">' + tips.map((x) => `<div>${x}</div>`).join('') + '</div>' : ''}</div>`;
+    return `<div class="card pad brief">${wx}${agTxt}${tips.length ? '<div class="tips">' + tips.map((x) => `<div>${x}</div>`).join('') + '</div>' : ''}${voorleesBlok()}</div>`;
   }
+  /* ---------- voorlezen (stip/voorlezen.js maakt de zinnen en spreekt ze uit) ---------- */
+  let voorleest = null;   // de zin die Stip nu zegt, null = hij leest niet voor
+  const voorleesBlok = () => voorleest === null
+    ? `<button type="button" class="btn full${new Date().getHours() < 12 ? ' primary' : ''}" data-voorlees="aan">${new Date().getHours() < 12 ? 'Lees mijn ochtend voor' : 'Lees mijn dag voor'}</button>`
+    : `<div class="voorleest" id="voorleest">${esc(voorleest)}</div><button type="button" class="btn full" data-voorlees="uit">Stop met voorlezen</button>`;
+  function dagGegevens() {
+    const nu = new Date(), t = today(), s = settings(), R = ext.run, w = R && (ext.runAll || []).find((x) => x.date === t), B = w ? besteLoopUur(t) : null;
+    const open = (k) => byKind(k).filter((x) => !x.data.gedaan).map((x) => x.data);
+    return {
+      nu, weer: ext.weer, agenda: (s.agendas || []).length ? (ext.agenda ? todayAgenda() : null) : undefined, agendaFout: !!ext.agendaErr,
+      run: R ? { vandaag: w, gedaan: R.doneToday, uur: B && B.uur } : ext.runErr ? null : undefined,
+      herinneringen: open('herinnering').filter((x) => x.wanneer && ymd(x.wanneer) === t).map((x) => ({ d: new Date(x.wanneer), t: x.titel })).sort((a, b) => a.d - b.d),
+      klussen: open('klus').filter((x) => x.datum && x.datum <= t).map((x) => x.titel),
+      deadlines: byKind('optie').filter((o) => o.data.deadline === t && ['overwegen', 'aangevraagd'].includes(o.data.status)).map((o) => o.data.titel),
+      sport: (ext.sport || []).filter((e) => ymd(e.d) === t),
+    };
+  }
+  // De app kan van gisteren nog openstaan: eerst alles vers ophalen, hooguit 8 seconden
+  async function versVoorDag() {
+    const haal = async () => { await refresh(); ext.runErr = ''; await Promise.all([loadAll().catch(() => {}), loadRun(), loadWeather(), loadSport(), loadAgenda()]); };
+    await Promise.race([haal().catch(() => {}), new Promise((k) => setTimeout(k, 8000))]);
+  }
+  async function leesVoor() {
+    const VL = window.StipVoorlezen; if (!VL || voorleest !== null) return;
+    const groet = VL.groet(new Date(), C.name || 'Célestin'), rest = versVoorDag().then(() => VL.dag(dagGegevens()));
+    let slot = null; voorleest = ''; stip('sta', 'vertelt');
+    // scherm aan laten zolang hij praat, anders kapt de iPhone hem af
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then((x) => { if (voorleest === null) x.release(); else slot = x; }).catch(() => {});
+    const bezig = VL.lees(groet, rest, (z) => { voorleest = z; const el = $('#voorleest'); if (el) el.textContent = z; });
+    render();
+    let uit = 'stil', tekst = [];
+    try { uit = await bezig; if (uit === 'stil') tekst = groet.concat(await rest); } catch (e) { console.warn('Voorlezen lukt niet:', e); }
+    voorleest = null; if (slot) slot.release().catch(() => {});
+    stip('vertelKlaar'); if (view === 'vandaag') render();
+    if (uit === 'stil') openSheet(`<h3>Voorlezen lukt niet</h3><p class="note">Er komt geen geluid uit de stem van je toestel. Dit wilde ik zeggen:</p>${tekst.map((z) => `<p>${esc(z)}</p>`).join('')}`);
+  }
+  const stopVoorlezen = () => { if (voorleest !== null) window.StipVoorlezen.stop(); };
   function askClaude(q) {
     const R = ext.run, ag = todayAgenda(), W = ext.weer;
     const ctx = [`Datum: ${new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`];
@@ -746,7 +783,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Allerlei spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div><div data-spel="kinder">${row({ ic: '🌼', t: 'Kinderwereld', s: 'Spelletjes voor kleine kinderen, met een slot erop' })}</div></div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 83 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Allerlei spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div><div data-spel="kinder">${row({ ic: '🌼', t: 'Kinderwereld', s: 'Spelletjes voor kleine kinderen, met een slot erop' })}</div></div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 85 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -943,10 +980,11 @@
   // De spellen worden pas geladen als je erop tikt: stip/plein.js (speelplein) of stip/spel.js (Stip Sprint)
   let speelt = false;
   async function speel(wat) {
+    stopVoorlezen();
     if (wat === 'kinder') return location.replace('kinder/?stip');   // eigen pagina: een kind komt daar niet bij je gegevens
     if (speelt) return; speelt = true; stip('pauze', true); toast('Stip laadt op…');
     const klaar = () => { speelt = false; stip('pauze', false); };
-    try { await (await import(`./stip/${wat}.js?v=83`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
+    try { await (await import(`./stip/${wat}.js?v=85`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
   }
 
   function bindView(v) {
@@ -954,6 +992,7 @@
     const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) { stip('doe', 'denkt', 8000); askClaude(q); } };
     const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') stip('luisterKlaar'); }, 150); }
     stip('plaats', $('#stipRij', v));
+    $$('[data-voorlees]', v).forEach((b) => b.onclick = () => b.dataset.voorlees === 'aan' ? leesVoor() : stopVoorlezen());
     $$('[data-spel]', v).forEach((b) => b.onclick = () => speel(b.dataset.spel));
     $$('[data-room]', v).forEach((b) => b.onclick = () => { sub.room = b.dataset.room; render(); });
     $$('[data-go]', v).forEach((b) => b.onclick = (e) => { e.preventDefault(); if (THUIS && b.dataset.go === 'huis') sub.huis = 'nu'; go(b.dataset.go); });
@@ -1010,6 +1049,8 @@
     else if (['herinnering', 'klus', 'notitie'].includes(l[2])) editItem(l[2]);
   }
   addEventListener('hashchange', widgetLink);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') stopVoorlezen(); });
+  addEventListener('pagehide', stopVoorlezen);
 
   function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
   async function start() {
