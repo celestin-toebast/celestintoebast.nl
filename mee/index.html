@@ -21,6 +21,8 @@ try { if (!$('n').value) $('n').value = (localStorage.getItem('stip:gast') || ''
 if (!code) { $('k').textContent = 'Deze link klopt niet'; $('t').textContent = 'Scan de QR-code op de tv nog een keer.'; for (const i of ['n', 'l', 'b']) $(i).hidden = true; }
 $('b').disabled = false; $('b').textContent = 'Meedoen';   // pas nu, anders ververst de pagina en is de code weg
 addEventListener('hashchange', () => location.reload());
-$('f').onsubmit = async (e) => { e.preventDefault(); if (!code || $('b').disabled) return; $('b').disabled = true; const naam = $('n').value.trim().slice(0, 12); try { localStorage.setItem('stip:gast', naam); } catch (f) { /* niet bewaren */ }
-  try { const { start } = await import('../stip/tv-mee.js' + V); $('f').remove(); start({ code, naam: naam || 'Speler' }); } catch (f) { console.warn(f); $('b').disabled = false; $('t').textContent = 'Dat lukte niet. Probeer het nog eens.'; } };
+const mee = async () => { if (!code || $('b').disabled) return; $('b').disabled = true; const naam = $('n').value.trim().slice(0, 12); try { localStorage.setItem('stip:gast', naam); } catch (f) { /* niet bewaren */ }
+  try { const { start } = await import('../stip/tv-mee.js' + V); $('f').remove(); start({ code, naam: naam || 'Speler' }); try { sessionStorage.setItem('stip:meecode', code); } catch (f) { /* niet bewaren */ } } catch (f) { console.warn(f); $('b').disabled = false; $('t').textContent = 'Dat lukte niet. Probeer het nog eens.'; } };
+$('f').onsubmit = (e) => { e.preventDefault(); mee(); };
+try { if (code && sessionStorage.getItem('stip:meecode') === code) mee(); } catch (e) { /* privémodus */ }   // je deed al mee en de pagina is ververst: meteen terug
 </script></body></html>
