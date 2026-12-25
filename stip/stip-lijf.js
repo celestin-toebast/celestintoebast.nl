@@ -132,7 +132,7 @@ export function maakLijf(THREE) {
   let p = null, van = null, meng = 1, was = '', hoog = .9, hoogVan = .9; const stijl = { trui: 'creme', broek: 'spijker', schoenen: 'blauw', riem: 'aan' }, skel = new THREE.Skeleton(botten); wortel.updateMatrixWorld(true); botten.forEach((b) => b.updateMatrixWorld(true)); skel.calculateInverses(); skelet.forEach((m) => { m.updateMatrixWorld(true); m.bind(skel, m.matrixWorld); });
 
   const api = {
-    pak, romp: bij.borst, raketten: [], houdingen: Object.keys(HOUD), hoed: { y: .61, z: .0, s: 2.05 }, krul: KRUL, onderdelen: ONDERDELEN, draag(groep, id) { return api.pas({ [groep]: id }); },
+    pak, romp: bij.borst, raketten: [], houdingen: Object.keys(HOUD), hoed: { y: .60, z: -.03, s: 2.15 }, krul: KRUL, onderdelen: ONDERDELEN, draag(groep, id) { return api.pas({ [groep]: id }); },
     pas(o = {}) { for (const k in o) if (ONDERDELEN[k] && ONDERDELEN[k].keuzes[o[k]]) stijl[k] = o[k]; const w = (k) => ONDERDELEN[k].keuzes[stijl[k]][2]; for (const n of ['trui', 'mouw', 'stuk']) M[n].color.set(w('trui')); M.broek.color.set(w('broek')); M.schoen.color.set(w('schoenen')); riem.visible = !!w('riem'); logo(['creme', 'geel'].includes(stijl.trui) ? '#20242f' : '#ffffff'); return { ...stijl }; },
     kleur() {}, upgrades() {}, kijkNaar: s.kijkNaar,
     stap(dt, modus = 'wacht', tempo = 0) {

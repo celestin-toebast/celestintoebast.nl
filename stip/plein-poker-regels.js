@@ -101,13 +101,22 @@ function verder(t) {
 }
 // de potten: hoofdpot en bijpotten, met wie erom speelt
 export function potten(t) { const uit = []; let vorig = 0; for (const g of [...new Set(t.sp.filter((p) => !p.uit).map((p) => p.totaal))].sort((a, b) => a - b)) { const n = t.sp.reduce((a, p) => a + Math.max(0, Math.min(p.totaal, g) - vorig), 0), wie = t.sp.flatMap((p, i) => !p.uit && p.totaal >= g ? [i] : []); if (n) uit.push({ n, wie }); vorig = g; } const rest = t.sp.reduce((a, p) => a + Math.max(0, p.totaal - vorig), 0); if (rest && uit.length) uit[uit.length - 1].n += rest; return uit; }
+const naKnop = (t, i) => (i - t.dealer - 1 + N_(t)) % N_(t);
 function afrekenen(t) {
   const uit = [], over = t.sp.flatMap((p, i) => p.uit ? [] : [i]), krijgt = t.sp.map(() => 0); t.open = false; t.aan = -1; t.fase = 'klaar';
   if (over.length === 1) { const n = potVan(t); t.sp[over[0]].fiches += n; krijgt[over[0]] = n; uit.push({ wat: 'einde', gepast: true, krijgt, winnaars: over, pot: n }); }
   else { const sc = t.sp.map((p) => p.uit ? -1 : score([...p.k, ...t.bord])), ps = potten(t), totaal = potVan(t); uit.push({ wat: 'toon', wie: over });
-    for (const q of ps) { const top = Math.max(...q.wie.map((i) => sc[i])), w = q.wie.filter((i) => sc[i] === top); q.winnaars = w; let rest = q.n; w.forEach((i, j) => { const n = j === w.length - 1 ? rest : Math.floor(q.n / w.length / EENHEID) * EENHEID; rest -= n; krijgt[i] += n; }); }
+    for (const q of ps) { const top = Math.max(...q.wie.map((i) => sc[i])), w = q.wie.filter((i) => sc[i] === top); q.winnaars = w; const n = Math.floor(q.n / w.length / EENHEID) * EENHEID; let rest = q.n - n * w.length; for (const i of [...w].sort((a, b) => naKnop(t, a) - naKnop(t, b))) { const r = Math.min(rest, EENHEID); rest -= r; krijgt[i] += n + r; } }   // wat niet eerlijk te delen is, gaat per tientje naar wie het eerst na de knop zit
     krijgt.forEach((n, i) => { t.sp[i].fiches += n; }); const best = Math.max(...sc); uit.push({ wat: 'einde', gepast: false, krijgt, winnaars: over.filter((i) => sc[i] === best), potten: ps, pot: totaal, sc }); }
   for (const p of t.sp) p.totaal = p.inzet = 0; return uit;
+}
+
+/* ---------- samen op twee telefoons ---------- */
+// wat speler w mag zien. Alles is gedraaid zodat hij zelf plek 0 is; van de anderen gaan alleen kaarten mee die open op tafel liggen, en de stapel nooit
+export function zicht(t, ev, w) {
+  const n = N_(t), d = (i) => i < 0 ? i : (i - w + n) % n, rij = (l) => l.map((_, j) => l[(j + w) % n]), open = new Set(ev.filter((e) => e.wie).flatMap((e) => e.wie));
+  const uit = ev.map((e) => { const q = { ...e }; if (e.i !== undefined) q.i = d(e.i); if (e.dealer !== undefined) q.dealer = d(e.dealer); if (e.wat === 'kaart' && e.i !== w) delete q.k; if (e.wie) { q.wie = e.wie.map(d); q.k = e.wie.map((i) => [...t.sp[i].k]); } if (e.krijgt) q.krijgt = rij(e.krijgt); if (e.winnaars) q.winnaars = e.winnaars.map(d); if (e.sc) q.sc = rij(e.sc); if (e.potten) q.potten = e.potten.map((p) => ({ n: p.n, wie: p.wie.map(d), winnaars: p.winnaars.map(d) })); return q; });
+  return { ev: uit, foto: { sp: rij(t.sp).map((p, j) => ({ ...p, k: j === 0 || open.has((j + w) % n) ? [...p.k] : [] })), bord: [...t.bord], stapel: [], dealer: d(t.dealer), hand: t.hand, fase: t.fase, aan: d(t.aan), hoogste: t.hoogste, stap: t.stap, klein: t.klein, groot: t.groot, verhoogd: t.verhoogd } };
 }
 
 /* ---------- de bots ---------- */

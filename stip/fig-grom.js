@@ -34,7 +34,7 @@ export const maak = (THREE) => maakFiguur(THREE, LIJF, { id: 'grom', LAK, ONDERD
   ouder: { baard: 'kaak', baard2: 'baard' }, benen: [.226, .216], wijd: .07, beenWijd: .06, wiegel: 1.9, pas: .8, duikY: .42, grond: [['voet', 0, -.118, -.15], ['voet', 0, -.118, .31], ['knie', 0, -.05, .09]],
   stof: { 0: { k: [0x3f86dc, 0x7cbcf6, 0x2456ac], ruw: .5, lak: .15 }, 1: { soort: 'vacht', k: [0x3f9ae4, 0xffffff], ruw: .82, maat: .45, sterk: .38 }, 2: { soort: 'ijs', k: [0x6cc8f4], ruw: .14, lak: .5, sterk: .7 }, 3: { k: [0xf8efd2, 0xffffff], ruw: .3, lak: .5 }, 4: { k: [0x05060c], ruw: .4 },
     5: { soort: 'oog', k: [0x35c8ff, 0xf2f6fa], ruw: .08, lak: 1 }, 6: { k: [0xa84a78], ruw: .4, lak: .4 }, 7: { soort: 'leer', k: [0x3c1e10, 0x8a5428], ruw: .6 }, 8: { soort: 'metaal', k: [0xb8c4d0], ruw: .28, metaal: .95 }, 9: { k: [0x0c1424], ruw: .3, lak: .7 }, 10: { soort: 'ijs', k: [0x6cc8f4], ruw: .08, lak: .5, gloed: .25, sterk: .9 }, 11: { soort: 'vacht', k: [0x2456ac, 0x3468c4], ruw: .8, maat: .5, sterk: .35 } },
-  oog: [.090, 1.728, .212], pupil: [1, .40, .68, .18], lid: .060, kopMaat: 1.40, handMaat: 1.34, krul: { y: .362, z: .02, s: .28, rx: 0 }, hoed: { y: .34, z: 0, s: 1.35 },
+  oog: [.090, 1.728, .212], pupil: [1, .40, .68, .18], lid: .060, kopMaat: 1.40, handMaat: 1.34, krul: { y: .362, z: .02, s: .28, rx: 0 }, hoed: { y: .34, z: 0, s: 1.35, diep: .3 },
   los({ bij, t, krul, zij, waai, S, sin }) {
     bij.baard.rotation.set(krul * .5 + .03 * sin(t * 1.5), 0, zij * .5 + .02 * sin(t * 1.1)); bij.baard2.rotation.set(krul * .8 - waai * .35 + .05 * sin(t * 1.5 - .8), 0, zij * .7);
     if (S === 'lopen') { bij.borst.rotation.x += .16; bij.hoofd.rotation.x -= .14; bij.armL.rotation.z += .10; bij.armR.rotation.z -= .10; }

@@ -285,3 +285,4 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .spel-stip{display:flex;gap:4px;margin-top:6px}.spel-stip u{width:18px;height:5px;border-radius:3px;background:var(--line)}.spel-stip u.vol{background:#ffc93c}
 @media (prefers-reduced-motion:reduce){.spel-roep.aan,.spel-vak{animation:none}.spel-roep.aan{opacity:1}}
 @media (max-height:480px){.spel-vak{left:auto;right:max(16px,env(safe-area-inset-right));bottom:12px;width:360px;max-height:calc(100% - 80px);padding:14px 18px}.spel-vak p{margin:4px 0 10px}.spel-roep{top:18%}}
+.voorleest{border-top:1px solid var(--line);padding-top:10px;font-size:18px;font-weight:600;line-height:1.35;min-height:2.7em}

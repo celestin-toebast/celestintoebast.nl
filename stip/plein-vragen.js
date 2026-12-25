@@ -64,7 +64,21 @@ export const SOORTEN = {
 3|Op welk eiland leven ringstaartmaki’s in het wild?|Madagaskar|Borneo|Sri Lanka|Tasmanië
 3|In welk land leven komodovaranen in het wild?|Indonesië|Australië|India|Madagaskar
 3|Wat voor dier is een axolotl?|Salamander|Vis|Slang|Kreeft
-3|Welk dier heeft vingerafdrukken zoals een mens?|Koala|Egel|Panda|Zeehond`)],
+3|Welk dier heeft vingerafdrukken zoals een mens?|Koala|Egel|Panda|Zeehond
+1|Welk dier maakt honing?|Bij|Mier|Vlinder|Kever
+1|Hoe heet het jong van een hond?|Pup|Kitten|Kalf|Lam
+1|Hoe heet het jong van een schaap?|Lam|Kalf|Big|Veulen
+1|Welk dier rolt zich op tot een bal met stekels?|Egel|Mol|Hamster|Otter
+2|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Teef
+2|Hoe heet een vrouwtjeshond?|Teef|Zeug|Merrie|Ooi
+2|Waar leven ijsberen in het wild?|Rond de Noordpool|Op de Zuidpool|In de Himalaya|In Schotland
+2|Hoeveel armen heeft een octopus?|Acht|Zes|Tien|Twaalf
+2|Wat eet een miereneter vooral?|Mieren en termieten|Bladeren|Vissen|Vruchten
+2|Welk dier hangt aan takken en beweegt heel langzaam?|Luiaard|Gibbon|Eekhoorn|Wasbeer
+3|Hoe heet het nest van een roofvogel?|Horst|Burcht|Leger|Korf
+3|Hoe heet een mannetjesduif?|Doffer|Woerd|Gent|Ram
+3|Bij welke groep hoort een schorpioen?|Spinachtigen|Insecten|Kreeftachtigen|Reptielen
+3|Wat is de grootste levende hagedis?|Komodovaraan|Groene leguaan|Kameleon|Gekko`)],
 
   nederland: ['Nederland', vr(`
 1|Hoeveel provincies heeft Nederland?|Twaalf|Tien|Elf|Dertien
@@ -128,7 +142,23 @@ export const SOORTEN = {
 3|In welke stad hangt Meisje met de parel?|Den Haag|Amsterdam|Delft|Rotterdam
 3|Welke vogel is de nationale vogel van Nederland?|Grutto|Kievit|Ooievaar|Merel
 3|Waar starten de schaatsers van de Elfstedentocht?|Leeuwarden|Dokkum|Sneek|Franeker
-3|In welke stad staat de toren De Peperbus?|Zwolle|Kampen|Arnhem|Amersfoort`)],
+3|In welke stad staat de toren De Peperbus?|Zwolle|Kampen|Arnhem|Amersfoort
+1|Welke stad heeft de grootste haven van Nederland?|Rotterdam|Amsterdam|Vlissingen|Den Helder
+1|Op welke datum is het pakjesavond?|5 december|25 december|11 november|31 oktober
+1|Voor welke bloem komen de meeste mensen naar de Keukenhof?|Tulp|Zonnebloem|Klaproos|Lelie
+1|Wat doen we op 4 mei om acht uur ’s avonds?|Twee minuten stil zijn|Vuurwerk afsteken|Pakjes uitpakken|Oranje taart eten
+2|Wat is de hoofdstad van Zuid-Holland?|Den Haag|Rotterdam|Leiden|Delft
+2|In welke provincie ligt Eindhoven?|Noord-Brabant|Limburg|Gelderland|Zeeland
+2|In welke provincie ligt Enschede?|Overijssel|Gelderland|Drenthe|Groningen
+2|Welke stad heeft de oudste universiteit van Nederland?|Leiden|Utrecht|Groningen|Delft
+2|Hoe heet het grote gebied met bos en hei in Gelderland?|De Veluwe|De Biesbosch|De Weerribben|De Peel
+2|Welk Waddeneiland hoort bij Noord-Holland?|Texel|Vlieland|Terschelling|Ameland
+2|Waarvan is Delfts blauw gemaakt?|Aardewerk|Glas|Hout|Zilver
+3|In welk jaar begon de Tachtigjarige Oorlog?|1568|1648|1600|1492
+3|Welke admiraal voer in 1667 naar Chatham?|Michiel de Ruyter|Piet Hein|Abel Tasman|Willem Barentsz
+3|Wie veroverde in 1628 de Zilvervloot?|Piet Hein|Michiel de Ruyter|Maarten Tromp|Abel Tasman
+3|Waar overwinterde Willem Barentsz?|Nova Zembla|Spitsbergen|IJsland|Groenland
+3|Wie schreef Max Havelaar?|Multatuli|Louis Couperus|Harry Mulisch|Willem Elsschot`)],
 
   wereld: ['Wereld', vr(`
 1|Wat is de hoofdstad van Frankrijk?|Parijs|Lyon|Marseille|Nice
@@ -190,7 +220,23 @@ export const SOORTEN = {
 3|In welke trog ligt het diepste punt van de zee?|Marianentrog|Tongatrog|Javatrog|Kermadectrog
 3|In welk land ligt Transsylvanië?|Roemenië|Hongarije|Bulgarije|Polen
 3|Welk land ligt helemaal binnen Zuid-Afrika?|Lesotho|Botswana|Zimbabwe|Namibië
-3|In welk land ligt de Kilimanjaro?|Tanzania|Kenia|Oeganda|Ethiopië`)],
+3|In welk land ligt de Kilimanjaro?|Tanzania|Kenia|Oeganda|Ethiopië
+1|In welke stad staat de Eiffeltoren?|Parijs|Lyon|Brussel|Nice
+1|Wat is de hoofdstad van Italië?|Rome|Milaan|Napels|Venetië
+1|Welk land ligt ten oosten van Nederland?|Duitsland|België|Engeland|Frankrijk
+1|In welk werelddeel ligt China?|Azië|Afrika|Europa|Zuid-Amerika
+2|Wat is de hoofdstad van Finland?|Helsinki|Tampere|Turku|Tallinn
+2|Wat is de hoofdstad van Hongarije?|Boedapest|Boekarest|Belgrado|Debrecen
+2|Wat is de hoofdstad van Tsjechië?|Praag|Brno|Bratislava|Boedapest
+2|Wat is de hoofdstad van Kroatië?|Zagreb|Split|Dubrovnik|Ljubljana
+2|Welke rivier stroomt door Wenen en Boedapest?|Donau|Rijn|Elbe|Po
+2|In welk land staat het beeld Christus de Verlosser?|Brazilië|Portugal|Argentinië|Mexico
+2|Welke zeestraat ligt tussen Spanje en Marokko?|Straat van Gibraltar|Bosporus|Het Kanaal|Beringstraat
+3|Wat is de hoofdstad van Colombia?|Bogota|Medellín|Lima|Quito
+3|Wat is de hoofdstad van Kenia?|Nairobi|Mombasa|Kampala|Addis Abeba
+3|Welke rivier stroomt door de Grand Canyon?|Colorado|Mississippi|Rio Grande|Missouri
+3|In welk land ligt de hoogste waterval ter wereld?|Venezuela|Brazilië|Canada|Zambia
+3|Aan welke zee ligt de stad Odessa?|Zwarte Zee|Kaspische Zee|Oostzee|Middellandse Zee`)],
 
   eten: ['Eten en drinken', vr(`
 1|Waarvan wordt friet gemaakt?|Aardappelen|Maïs|Rijst|Meel
@@ -251,7 +297,23 @@ export const SOORTEN = {
 3|Hoe snijd je groente à la julienne?|In dunne reepjes|In blokjes|In ringen|In dikke plakken
 3|Wat is blancheren?|Heel kort koken|Lang bakken|Invriezen|Drogen
 3|Wat is ceviche?|Rauwe vis in citrus|Gerookte ham|Gebakken banaan|Zoete taart
-3|Welke groente geeft borsjt zijn kleur?|Rode biet|Tomaat|Paprika|Rode kool`)],
+3|Welke groente geeft borsjt zijn kleur?|Rode biet|Tomaat|Paprika|Rode kool
+1|Waarvan wordt boter gemaakt?|Room|Meel|Eieren|Suiker
+1|Welke groente is oranje en groeit onder de grond?|Wortel|Paprika|Pompoen|Tomaat
+1|Welke kaas hoort op een pizza margherita?|Mozzarella|Brie|Feta|Emmentaler
+1|Van welk dier komt spek?|Varken|Kip|Schaap|Geit
+2|Uit welk land komt de croque-monsieur?|Frankrijk|Engeland|Spanje|Zwitserland
+2|Uit welk land komt smørrebrød?|Denemarken|Finland|Polen|Hongarije
+2|Waarvan wordt miso meestal gemaakt?|Sojabonen|Vis|Zeewier|Kokosnoot
+2|Waarvan is couscous gemaakt?|Tarwe|Maïs|Rijst|Linzen
+2|Wat is de basis van risotto?|Rijst|Pasta|Aardappel|Bonen
+2|Wat is sashimi?|Rauwe vis zonder rijst|Gebakken rijst|Noedelsoep|Gestoomd broodje
+2|Waarvan wordt cider gemaakt?|Appels|Druiven|Gerst|Rijst
+2|Wat laat een cake rijzen?|Bakpoeder|Vanille|Zout|Cacao
+3|Welk graan gebruik je het meest voor bier?|Gerst|Rijst|Haver|Maïs
+3|Hoe noemen we korianderzaad ook wel?|Ketoembar|Djinten|Laos|Trassi
+3|Wat is djinten?|Komijn|Kurkuma|Gember|Kaneel
+3|Wat doe je bij au bain-marie?|Verwarmen boven heet water|Bakken in veel olie|Drogen in de oven|Laten trekken in wijn`)],
 
   sport: ['Sport', vr(`
 1|Hoeveel spelers van één voetbalteam staan op het veld?|Elf|Tien|Negen|Twaalf
@@ -311,7 +373,24 @@ export const SOORTEN = {
 3|Hoeveel punten is de zwarte bal bij snooker?|Zeven|Vijf|Zes|Tien
 3|Met hoeveel rode ballen begint snooker?|Vijftien|Tien|Twaalf|Eenentwintig
 3|Hoeveel velden heeft een internationaal dambord?|100|64|81|144
-3|Hoe heet het pak dat je draagt bij judo?|Judogi|Obi|Tatami|Hakama`)],
+3|Hoe heet het pak dat je draagt bij judo?|Judogi|Obi|Tatami|Hakama
+1|Waarmee sla je de bal bij tennis?|Racket|Knuppel|Stick|Keu
+1|Waar land je in bij verspringen?|Zand|Water|Gras|Hooi
+1|Van hoeveel meter neem je bij voetbal een strafschop?|11|9|13|16
+1|Hoeveel kegels staan er bij bowlen?|Tien|Negen|Twaalf|Acht
+2|Hoe heet het als je bij bowlen alles in één worp omgooit?|Strike|Spare|Split|Turkey
+2|Hoeveel spelers van een veldhockeyteam staan op het veld?|Elf|Negen|Zeven|Tien
+2|Hoeveel spelers heeft een ijshockeyteam op het ijs, met keeper?|Zes|Vijf|Zeven|Elf
+2|Uit welk land komt karate?|Japan|China|Korea|Thailand
+2|Met hoeveel mensen roei je in een skiff?|Eén|Twee|Vier|Acht
+2|Bij welke sport gebruik je een degen of een floret?|Schermen|Kendo|Judo|Boogschieten
+2|Vanaf welk getal tellen darters op tv meestal terug?|501|180|301|1001
+2|Welke trui is in de Tour de France voor de beste sprinter?|Groen|Geel|Wit|Rood
+3|Hoeveel horden staan er bij de 100 meter horden?|Tien|Acht|Twaalf|Negen
+3|Wat is het eerste onderdeel van de zevenkamp?|100 meter horden|Hoogspringen|Kogelstoten|800 meter
+3|Uit welk land komt capoeira?|Brazilië|Spanje|Cuba|Mexico
+3|Hoe heet de schaakzet met koning en toren tegelijk?|Rokade|Promotie|En passant|Gambiet
+3|Wat is de uitslag bij pat in schaken?|Gelijkspel|Wit wint|Zwart wint|Wie pat zet, wint`)],
 
   film: ['Film en muziek', vr(`
 1|Hoe heet de tovenaarsschool van Harry Potter?|Zweinstein|Klammfels|Beauxbatons|Zweinsveld
@@ -372,7 +451,24 @@ export const SOORTEN = {
 3|Welke Nederlandse band maakte Venus?|Shocking Blue|Golden Earring|Focus|Earth and Fire
 3|Hoe heet de filmserie over Dominic Toretto?|Fast & Furious|Mad Max|Need for Speed|Transporter
 3|Welke band maakte Is dit alles?|Doe Maar|Het Goede Doel|Toontje Lager|Klein Orkest
-3|Wat betekent piano als aanwijzing bij muziek?|Zacht|Hard|Snel|Plechtig`)],
+3|Wat betekent piano als aanwijzing bij muziek?|Zacht|Hard|Snel|Plechtig
+1|Wat voor dier is Dumbo?|Olifant|Muis|Ezel|Beer
+1|Hoe heet de beste vriend van SpongeBob?|Patrick|Octo|Meneer Krabs|Plankton
+1|Hoe heten de gele helpers van Gru?|Minions|Smurfen|Gremlins|Ewoks
+1|Wie is de vriendin van Mickey Mouse?|Minnie|Katrien|Belle|Jasmine
+1|Welk instrument speel je met een strijkstok?|Cello|Harp|Klarinet|Hoorn
+2|Wie schreef Pippi Langkous?|Astrid Lindgren|Roald Dahl|Annie M.G. Schmidt|Tonke Dragt
+2|Wie schreef De brief voor de koning?|Tonke Dragt|Thea Beckman|Jan Terlouw|Paul Biegel
+2|Wie zong Space Oddity?|David Bowie|Elton John|John Lennon|Prince
+2|Van welke band was Freddie Mercury de zanger?|Queen|Genesis|The Police|Toto
+2|Welke robot van Pixar ruimt de aarde op?|WALL-E|R2-D2|Baymax|Bender
+2|Hoeveel snaren heeft een gewone basgitaar?|Vier|Zes|Drie|Acht
+2|Hoe heet de leeuw in de boeken over Narnia?|Aslan|Simba|Alex|Mufasa
+3|Wie schreef Kruistocht in spijkerbroek?|Thea Beckman|Tonke Dragt|Jan Terlouw|Evert Hartman
+3|Wie maakte van Respect een wereldhit?|Aretha Franklin|Tina Turner|Diana Ross|Whitney Houston
+3|Wie schreef de muziek van de musical Cats?|Andrew Lloyd Webber|Elton John|Hans Zimmer|Leonard Bernstein
+3|Wie schreef de opera Carmen?|Bizet|Verdi|Puccini|Rossini
+3|Wie schreef de opera Aida?|Verdi|Puccini|Bizet|Mozart`)],
 
   weten: ['Wetenschap', vr(`
 1|Hoeveel planeten heeft ons zonnestelsel?|Acht|Zeven|Tien|Twaalf
@@ -388,7 +484,7 @@ export const SOORTEN = {
 1|Hoe heet ons eigen sterrenstelsel?|De Melkweg|Andromeda|Orion|De Grote Beer
 1|Wie zette als eerste mens een voet op de maan?|Neil Armstrong|Buzz Aldrin|Joeri Gagarin|Michael Collins
 1|Wie bedacht de relativiteitstheorie?|Albert Einstein|Isaac Newton|Marie Curie|Galileo Galilei
-1|Hoeveel is pi, afgerond op twee cijfers?|3,14|3,41|3,12|2,72
+1|Hoeveel is pi, met twee cijfers achter de komma?|3,14|3,41|3,12|2,72
 1|Wat is het hardste natuurlijke materiaal?|Diamant|Kwarts|Graniet|Goud
 1|Hoeveel is de wortel van 144?|12|14|11|16
 1|Wat gebeurt er met water als het gas wordt?|Het verdampt|Het smelt|Het stolt|Het bevriest
@@ -435,7 +531,23 @@ export const SOORTEN = {
 3|Welke pH-waarde is neutraal?|7|0|1|14
 3|Wat is het absolute nulpunt, afgerond?|−273 °C|−173 °C|−373 °C|−100 °C
 3|Welke bloedgroep mag je in nood aan bijna iedereen geven?|O negatief|AB positief|A positief|B negatief
-3|Wat is het scheikundige teken van zilver?|Ag|Zi|Si|Au`)],
+3|Wat is het scheikundige teken van zilver?|Ag|Zi|Si|Au
+1|Wat draait er om de aarde?|De maan|De zon|Mars|Venus
+1|Hoe lang doet de aarde over één rondje om de zon?|Een jaar|Een maand|Een dag|Een week
+2|Wat is het scheikundige teken van zuurstof?|O|Zu|Ox|Z
+2|Wat is de formule van keukenzout?|NaCl|H₂O|CO₂|HCl
+2|Hoe heet het binnenste van de aarde?|De kern|De mantel|De korst|De schil
+2|Welke planeet staat het verst van de zon?|Neptunus|Uranus|Saturnus|Jupiter
+2|Hoeveel holtes heeft je hart, boezems en kamers samen?|Vier|Twee|Drie|Zes
+2|Welke organen halen afval uit je bloed en maken plas?|De nieren|De longen|De darmen|De milt
+2|Wat is de eenheid van elektrische spanning?|Volt|Ampère|Ohm|Watt
+2|Hoe heet iemand die sterren en planeten onderzoekt?|Astronoom|Astroloog|Geoloog|Bioloog
+2|Wat is de eenheid van energie?|Joule|Newton|Pascal|Hertz
+3|Wat meet je in hertz?|Trillingen per seconde|Kracht|Druk|Gewicht
+3|Hoeveel is 2 tot de macht 10?|1024|1000|512|2048
+3|Waar zit bijna al het DNA van een menselijke cel?|In de celkern|In het celvlies|Buiten de cel|In de ribosomen
+3|Wat is het scheikundige teken van kalium?|K|Ka|Ca|Kr
+3|Wie bedacht de drie wetten van de beweging?|Isaac Newton|Albert Einstein|Galileo Galilei|Niels Bohr`)],
 
   allerlei: ['Allerlei', vr(`
 1|Welke kleur krijg je als je blauwe en gele verf mengt?|Groen|Paars|Oranje|Rood
@@ -496,7 +608,24 @@ export const SOORTEN = {
 3|Welk volk woonde in de stad Tenochtitlan?|Azteken|Maya’s|Inca’s|Vikingen
 3|In welk jaar begon de Franse Revolutie?|1789|1689|1815|1848
 3|Hoeveel punten is de Q in Nederlands Scrabble?|10|8|5|4
-3|Welk zintuig werkt niet bij anosmie?|Reuk|Gehoor|Zicht|Tast`)]
+3|Welk zintuig werkt niet bij anosmie?|Reuk|Gehoor|Zicht|Tast
+1|Welke kleur krijg je als je rode en blauwe verf mengt?|Paars|Groen|Oranje|Geel
+1|Welk seizoen begint in Nederland in maart?|Lente|Zomer|Herfst|Winter
+1|Wie verloor een glazen muiltje op het bal?|Assepoester|Sneeuwwitje|Doornroosje|Roodkapje
+1|Hoeveel dwergen wonen er bij Sneeuwwitje?|Zeven|Zes|Vijf|Acht
+2|Hoe noemden de Romeinen de god Zeus?|Jupiter|Mars|Neptunus|Pluto
+2|Welke Romeinse letter staat voor 100?|C|L|D|M
+2|Hoeveel jaar duurt een millennium?|1000|100|500|10.000
+2|Wat is de eerste letter van het Griekse alfabet?|Alfa|Bèta|Gamma|Omega
+2|Welke edelsteen is meestal blauw?|Saffier|Robijn|Smaragd|Amethist
+2|Van welk land was Cleopatra koningin?|Egypte|Griekenland|Perzië|Marokko
+2|Waar ben je bang voor als je claustrofobie hebt?|Kleine ruimtes|Hoogtes|Spinnen|Water
+2|In welk jaar begon de Tweede Wereldoorlog?|1939|1940|1914|1945
+3|Waar ben je bang voor als je arachnofobie hebt?|Spinnen|Slangen|Muizen|Onweer
+3|Welke stad heette vroeger Constantinopel?|Istanbul|Athene|Caïro|Jeruzalem
+3|Wat verzamelt een filatelist?|Postzegels|Munten|Boeken|Schelpen
+3|In welk land werd papier uitgevonden?|China|Egypte|Griekenland|India
+3|Hoeveel hoeken heeft een heptagon?|Zeven|Zes|Acht|Vijf`)]
 };
 
 export const WAAR = lees(`
@@ -620,7 +749,27 @@ export const WAAR = lees(`
 1|Een gorilla eet vooral planten.
 0|Mensen en de Tyrannosaurus leefden in dezelfde tijd.
 1|Een bliksemflits is heter dan het oppervlak van de zon.
-0|De bliksem slaat nooit twee keer op dezelfde plek in.`).map(([w, t]) => [w === '1', t]);
+0|De bliksem slaat nooit twee keer op dezelfde plek in.
+1|Een octopus kan van kleur veranderen.
+0|Een walvis is een vis.
+1|Een kikker begint zijn leven als kikkervisje.
+0|Een spin heeft zes poten.
+1|Een zeepaardje is een vis.
+1|IJzer roest door water en zuurstof.
+0|De maan is groter dan de aarde.
+1|Jupiter is groter dan de aarde.
+0|Water kookt bovenop een hoge berg pas bij 120 graden.
+0|Australië ligt op het noordelijk halfrond.
+1|Portugal grenst alleen aan Spanje.
+0|Noorwegen ligt aan de Middellandse Zee.
+1|Van rode druiven kun je witte wijn maken.
+0|Honing wordt gemaakt door wespen in een korf.
+1|Een honkbalteam heeft negen spelers in het veld.
+0|Een klarinet is een snaarinstrument.
+1|Almere ligt in Flevoland.
+0|De Erasmusbrug staat in Amsterdam.
+1|Een ruit heeft vier gelijke zijden.
+0|Een halve minuut duurt vijftig seconden.`).map(([w, t]) => [w === '1', t]);
 
 export const SCHAT = lees(`
 In welk jaar liep de eerste mens op de maan?|1969|1900|2000|1|jaar
