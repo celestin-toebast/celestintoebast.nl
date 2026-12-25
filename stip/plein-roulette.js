@@ -32,7 +32,7 @@ export function roulette(H) {
     const b = S.bouwer(); for (let i = 0; i < 37; i++) { const h = (i + .5) * VK; b.leg('goud', S.vormen.staaf, K.goud, [Math.sin(h) * .505, HOOG + .02, -Math.cos(h) * .505], [.007, .25, .02], [Math.PI / 2, 0, h]); }
     b.leg('hout', S.draai([[.375, 0], [.34, .035], [.18, .1], [.1, .14], [0, .15]], 48), 0x8a4a2c, [0, HOOG, 0], 1, null, 1.2, 0x5e2f1c); b.leg('goud', S.vormen.ring, K.goud, [0, HOOG + .01, 0], [.375, .375, .4], [Math.PI / 2, 0, 0]); b.leg('goud', S.draai([[0, 0], [.1, 0], [.06, .05], [.035, .12], [.05, .17], [.03, .21], [0, .23]], 20), K.goud, [0, HOOG + .13, 0]); for (let i = 0; i < 4; i++) { const h = i / 4 * TAU; b.leg('goud', S.vormen.staaf, K.goud, [Math.cos(h) * .11, HOOG + .24, Math.sin(h) * .11], [.015, .2, .015], [0, -h, Math.PI / 2]); b.leg('goud', S.vormen.kraal, K.goud, [Math.cos(h) * .22, HOOG + .24, Math.sin(h) * .22], .032); }
     const g = b.klaar(false); g.traverse((x) => { if (x.isMesh) kit.weg.push(x.geometry); }); rotor.add(g); }
-  const bal = new THREE.Mesh(BOL, S.mat('glad', { color: 0xffffff, roughness: .25, emissive: 0xffffff, emissiveIntensity: .55 })); bal.scale.setScalar(.052); bal.castShadow = true; bal.visible = false; kit.groep.add(bal);
+  const bal = new THREE.Mesh(BOL, kit.vast(S.mat('glad', { color: 0xffffff, roughness: .25, emissive: 0xffffff, emissiveIntensity: .55 }))); bal.scale.setScalar(.052); bal.castShadow = true; bal.visible = false; kit.groep.add(bal);
   let wielH = 0, wielV = .35, rol = null, nummer = null; const BAAN = 1.215, VAK = .54;
   // u loopt van 0 naar 1. De hoek is gemeten vanaf het vak waar de bal straks in ligt, dus aan het eind klopt het altijd
   function balStap(dt) {

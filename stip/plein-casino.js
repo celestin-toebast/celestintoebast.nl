@@ -27,7 +27,7 @@ export async function casino(ctx) {
 }
 
 async function zaal(ctx, { naarPoker, doek, van }) {
-  const { THREE, cam, wereld, geluid, S, spaar, bewaar } = ctx, { K } = S, O = PLEK, stil = matchMedia('(prefers-reduced-motion: reduce)').matches, V3 = THREE.Vector3, kit = maakKit(ctx, O, { nk: 30, nf: 260 }), stip = await maakBolletje(THREE);
+  const { THREE, cam, wereld, geluid, S, spaar, bewaar } = ctx, { K } = S, O = PLEK, stil = matchMedia('(prefers-reduced-motion: reduce)').matches, V3 = THREE.Vector3, kit = maakKit(ctx, O, { nk: 30, nf: 260 }), stip = kit.lichteStip(await maakBolletje(THREE));
   const el = document.createElement('div'); el.className = 'pl-eigen pk'; ctx.eigen().innerHTML = `<style>${CSS}${EIGEN}${BJ.CSS}${RL.CSS}</style>`; ctx.eigen().append(el, doek);
   el.innerHTML = `<div class="pk-labels" hidden></div><div class="pk-info" hidden></div><button type="button" class="pk-boek" aria-label="Spiekbriefje" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.200 2.700c-.8.400-1.200 1-1.200 1.900v.4M12 17.800v.1"/><circle cx="12" cy="12" r="9.500"/></svg></button><div class="pk-on"></div><div class="pk-over"></div>`;
   const $ = (s) => el.querySelector(s), on = $('.pk-on'), over = $('.pk-over'), labels = $('.pk-labels'), ui = maakScherm(geluid, on, over), { knop, leeg, blok, venster, sluitVenster, bericht } = ui, draad = maakDraad(), va = new V3();

@@ -101,11 +101,12 @@ function verder(t) {
 }
 // de potten: hoofdpot en bijpotten, met wie erom speelt
 export function potten(t) { const uit = []; let vorig = 0; for (const g of [...new Set(t.sp.filter((p) => !p.uit).map((p) => p.totaal))].sort((a, b) => a - b)) { const n = t.sp.reduce((a, p) => a + Math.max(0, Math.min(p.totaal, g) - vorig), 0), wie = t.sp.flatMap((p, i) => !p.uit && p.totaal >= g ? [i] : []); if (n) uit.push({ n, wie }); vorig = g; } const rest = t.sp.reduce((a, p) => a + Math.max(0, p.totaal - vorig), 0); if (rest && uit.length) uit[uit.length - 1].n += rest; return uit; }
+const naKnop = (t, i) => (i - t.dealer - 1 + N_(t)) % N_(t);
 function afrekenen(t) {
   const uit = [], over = t.sp.flatMap((p, i) => p.uit ? [] : [i]), krijgt = t.sp.map(() => 0); t.open = false; t.aan = -1; t.fase = 'klaar';
   if (over.length === 1) { const n = potVan(t); t.sp[over[0]].fiches += n; krijgt[over[0]] = n; uit.push({ wat: 'einde', gepast: true, krijgt, winnaars: over, pot: n }); }
   else { const sc = t.sp.map((p) => p.uit ? -1 : score([...p.k, ...t.bord])), ps = potten(t), totaal = potVan(t); uit.push({ wat: 'toon', wie: over });
-    for (const q of ps) { const top = Math.max(...q.wie.map((i) => sc[i])), w = q.wie.filter((i) => sc[i] === top); q.winnaars = w; let rest = q.n; w.forEach((i, j) => { const n = j === w.length - 1 ? rest : Math.floor(q.n / w.length / EENHEID) * EENHEID; rest -= n; krijgt[i] += n; }); }
+    for (const q of ps) { const top = Math.max(...q.wie.map((i) => sc[i])), w = q.wie.filter((i) => sc[i] === top); q.winnaars = w; const n = Math.floor(q.n / w.length / EENHEID) * EENHEID; let rest = q.n - n * w.length; for (const i of [...w].sort((a, b) => naKnop(t, a) - naKnop(t, b))) { const r = Math.min(rest, EENHEID); rest -= r; krijgt[i] += n + r; } }   // wat niet eerlijk te delen is, gaat per tientje naar wie het eerst na de knop zit
     krijgt.forEach((n, i) => { t.sp[i].fiches += n; }); const best = Math.max(...sc); uit.push({ wat: 'einde', gepast: false, krijgt, winnaars: over.filter((i) => sc[i] === best), potten: ps, pot: totaal, sc }); }
   for (const p of t.sp) p.totaal = p.inzet = 0; return uit;
 }
