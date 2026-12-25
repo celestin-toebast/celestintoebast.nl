@@ -1,5 +1,5 @@
 // Het tv-scherm: het eiland op de tv, met 1 tot 4 telefoons als bediening. tv/index.html roept start() aan.
-// tv-lijn.js = verbinding, tv-quiz.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen, tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
+// tv-lijn.js = verbinding, tv-quiz.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen (tv-flits-mee.js = Halsoverkop op de telefoon), tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
 // Een spel is maak(t) -> { stap(dt), doe(speler, keuze), lijn(speler, stuk), wissel() }. t = de regie hieronder.
 // Mag ook: teken() (tekent zelf het hele beeld, geeft true als dat gelukt is), midden (plek van het licht), rtc(speler, sein), wek() en sluit().
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
@@ -67,7 +67,7 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
     merk(sp, tekst = '') { const f = figuren.get(sp); if (f) { f.merk = tekst; namen(); } }, merkWeg() { figuren.forEach((f) => { f.merk = ''; }); namen(); },
     // figuur van een speler, om er in een spel iets mee te doen (ex hierboven). vrij() zet alles weer recht
     fig: (sp) => figuren.get(sp), vonkBij(sp, n = 20, o = {}, hoog = 1) { const f = figuren.get(sp); if (f) vonkjes(n, f.houder.position.x, f.houder.position.y + hoog, Z + .3, { kleur: 0xffc040, kracht: 3, spreid: 4, op: 4, maat: .08, ...o }); }, toneel, Z, S: wereld.S,
-    vrij() { figuren.forEach((f) => { Object.assign(f.ex, ruw()); f.bezet = false; }); }, gebaar, kroon() { const k = kop(); zetKroon(k ? figuren.get(k) : null); namen(); }, stand: (kop, onder) => tussenstand(kop, onder), standKlaar: () => !standT || standT.t > 4.2, erepodium: (o) => erepodium(o),
+    vrij() { figuren.forEach((f) => { Object.assign(f.ex, ruw()); f.bezet = false; }); }, gebaar, kroon() { const k = kop(); zetKroon(k ? figuren.get(k) : null); namen(); }, stand: (kop, onder) => tussenstand(kop, onder), standKlaar: () => !standT || standT.t > 4.2, erepodium: (o) => erepodium(o), podiumWeg: () => eindWeg(),
     punten(sp, p) { sp.punten += p; namen(); const f = figuren.get(sp); if (!p || !f || !f.bord) return; const e = document.createElement('em'); e.textContent = '+' + p; f.bord.append(e); setTimeout(() => e.remove(), 1500); },
     wolk(sp, tekst, tijd = 2600) { const f = figuren.get(sp); if (!f || !f.bord) return; const w = f.bord.querySelector('.tv-wolk'); w.textContent = tekst; w.hidden = false; clearTimeout(f.wk); f.wk = setTimeout(() => { w.hidden = true; }, tijd); },
     vonk(sp) { const f = figuren.get(sp); if (f) vonkjes(34, f.houder.position.x, 1.6 + f.houder.position.y, Z, { kleur: 0xffc040, kracht: 3, spreid: 4, op: 4, maat: .08 }); },
@@ -146,12 +146,12 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
   // de camera schuift rustig naar het beeld dat nu past: links de code en rechts de ploeg, een spel, of het podium
   const oog = [0, 2, 7.6, 2.34, 0], nuO = [...oog]; let vorigT = 0, lookT = 0, schuif = 0;   // laatste getal = zoveel van het beeld schuift alles naar rechts
   function kader() {
-    const doel = ere ? [0, 2.2, ere.klaar ? 8.2 : 9.4, 2.5, 0] : !schermSpel ? [0, 1.95, 7.7, 2.2, .183] : oog, dt = klem(tijd - vorigT, 0, .1), k = vorigT ? na(3, dt) : 1; vorigT = tijd; for (let i = 0; i < 5; i++) nuO[i] += (doel[i] - nuO[i]) * k; lookT = kalm ? 0 : Math.sin(tijd * .13);
+    const doel = ere ? [0, 2.2, ere.klaar ? 8.2 : 9.4, 2.5, 0] : !schermSpel ? [0, 1.95, 7.7, 2.2, .183] : oog, dt = klem(tijd - vorigT, 0, .1), k = tijd - vorigT > .8 || !vorigT ? 1 : na(3, dt); vorigT = tijd; for (let i = 0; i < 5; i++) nuO[i] += (doel[i] - nuO[i]) * k; lookT = kalm ? 0 : Math.sin(tijd * .13);
     cam.position.set(nuO[0] + lookT * .4, nuO[1], Z + nuO[2]).applyMatrix4(toneel.matrixWorld); v.set(lookT * .1, nuO[3], Z).applyMatrix4(toneel.matrixWorld); cam.lookAt(v); cam.fov = 46; const b = el.clientWidth || 1, h = el.clientHeight || 1; if (Math.abs(nuO[4] - schuif) > .0004 || nuO[4] < .001 && schuif) { schuif = nuO[4] < .001 ? 0 : nuO[4]; if (schuif) cam.setViewOffset(b, h, -schuif * b, 0, b, h); else cam.clearViewOffset(); } cam.updateMatrixWorld(); wereld.teken(0);
   }
   function teken() {
     if (dicht || spelNu && spelNu.teken && spelNu.teken()) return; kader();
-    const b = el.clientWidth, h = el.clientHeight; figuren.forEach((f) => { if (!f.bord) return; v.set(f.x, -.12, Z).applyMatrix4(toneel.matrixWorld).project(cam); f.bord.style.transform = `translate(-50%,0) translate(${(v.x * .5 + .5) * b}px,${(.5 - v.y * .5) * h}px)`; });
+    const b = el.clientWidth, h = el.clientHeight, bordY = ere ? -.38 : -.12; figuren.forEach((f) => { if (!f.bord) return; v.set(f.x, bordY, Z).applyMatrix4(toneel.matrixWorld).project(cam); f.bord.style.transform = `translate(-50%,0) translate(${(v.x * .5 + .5) * b}px,${(.5 - v.y * .5) * h}px)`; });
   }
   function beeld(nu) { if (dicht) return; raf = requestAnimationFrame(beeld); const dt = (nu - vorig) / 1000; vorig = nu; if (dt <= 0) return; if (dt < .2 && ++beelden > 60) { traag = traag * .96 + dt * .04; if (traag > .0245 && kw > 0) { kw--; beelden = 0; traag = .016; wereld.kwaliteit(kw); maat(); } } stap(dt); teken(); }
   addEventListener('resize', maat); maat(); stap(.001); teken(); $('.tv-laad').classList.add('weg'); if (lus) raf = requestAnimationFrame((n) => { vorig = n; beeld(n + .01); });

@@ -37,7 +37,8 @@ export function maakZaal(code, doen) {
   function haalWeg(sp) { const j = spelers.indexOf(sp); if (j >= 0) spelers.splice(j, 1); slaap(sp); if (doen.op) doen.op(sp); }
   const lijn = maakLijn(kanaal(code), { binnen, stand(w) { if (w === 'open') spelers.forEach(toon); if (doen.stand) doen.stand(w); } });
   function leeft() { const b = doen.baas && doen.baas(); lijn.stuur({ v: 'tv', s: 'leeft', i: { baas: b ? b.id : '', bezig: doen.bezig && doen.bezig() ? 1 : 0 } }); }
-  const klok = setInterval(() => { leeft(); if (lijn.open) spelers.forEach((sp) => { if (Date.now() - sp.gehoord > 11000) slaap(sp); }); }, 3000), dag = () => lijn.stuur({ v: 'tv', s: 'dag' }); addEventListener('pagehide', dag);
+  let tikT = Date.now(); const klok = setInterval(() => { const nu = Date.now(), stond = nu - tikT > 6000; tikT = nu; if (stond) spelers.forEach((sp) => { if (sp.aan) sp.gehoord = nu; });   // stond de tv zelf stil, dan is er niemand weg: iedereen krijgt weer even de tijd
+    leeft(); if (lijn.open) spelers.forEach((sp) => { if (Date.now() - sp.gehoord > 11000) slaap(sp); }); }, 3000), dag = () => lijn.stuur({ v: 'tv', s: 'dag' }); addEventListener('pagehide', dag);
   return { spelers, aan: () => spelers.filter((q) => q.aan), haalWeg, sein: (sp, i) => naar(sp, 'rtc', i), zet(sp, stand) { sp.stand = stand; sp.n = ++teller; toon(sp); }, sluit() { dag(); clearInterval(klok); removeEventListener('pagehide', dag); lijn.sluit(); } };
 }
 
@@ -48,7 +49,7 @@ export function maakMee(code, naam, doen) {
   const stuur = (s, i) => lijn.stuur({ v: id, s, i }), meld = () => stuur('bij', { naam, n });
   function binnen(b) {
     if (!b || b.v !== 'tv') return; if (b.voor && b.voor !== id) return; if (b.s === 'dag') { gehoord = 0; return kijk(); }
-    gehoord = Date.now(); if (tvWeg) { tvWeg = false; doen.lijn('open'); n = 0; meld(); }
+    gehoord = Date.now(); if (tvWeg) { tvWeg = false; doen.lijn('open'); meld(); }
     if (b.s === 'leeft' && b.i && doen.rol) doen.rol({ baas: b.i.baas === id, bezig: !!b.i.bezig });
     if (b.s === 'ok' && wacht && b.i.k === wacht.k) wacht = null; else if (b.s === 'vol') { vol = true; doen.lijn('vol'); } else if (b.s === 'rtc') { if (doen.rtc) doen.rtc(b.i || {}); } else if (b.s === 'stand' && b.i && b.i.n !== n) { n = b.i.n; wacht = null; if (vol) { vol = false; doen.lijn('open'); } doen.stand(b.i); if (doen.rol) doen.rol({ baas: !!b.i.baas, bezig: !!b.i.bezig }); }
   }
