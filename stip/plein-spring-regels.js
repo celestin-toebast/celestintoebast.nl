@@ -162,13 +162,16 @@ export function maakSprong(nr, meld = () => {}) {
   function geraakt(x, z, erg = true) { if (p.onk > 0 || p.klaar) return; const dx = p.x - x, dz = p.z - z, a = Math.hypot(dx, dz) || 1; p.vx = dx / a * 5.5; p.vz = dz / a * 5.5; p.vy = 6.2; p.op = -1; p.coyote = 0; p.fl = 1; p.onk = M.onk; p.geraakt = .32; p.stuit = 0; if (erg) p.hart--; meld('au', { hart: p.hart }); if (p.hart <= 0) naarBel('hart'); }
   function spring(v, soort) { p.vy = v; p.op = -1; p.coyote = 0; p.buffer = 0; p.fl = 1; p.flT = 0; p.lucht = 0; p.stuit = soort === 'sprong' ? 0 : 1; meld(soort, { x: p.x, y: p.y, z: p.z }); }
 
+  // zit er dichtbij onder je iets om op te landen?
+  function grond() { const f = vloer(p.x, p.y, p.z, -.3); return f >= 0 && p.y - S.Y[f] < 4; }
+
   function speler(inv) {
     let ix = inv.x || 0, iy = inv.y || 0; const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; } p.vast = !!inv.vast; p.onk = Math.max(0, p.onk - DT);
     if (p.klaar) { p.klaar += DT; ix = iy = 0; inv = {}; }
-    // in de zeepbel: naar het tussenpunt, of naar de ander. Tikken prikt hem eerder door
+    // in de zeepbel: naar het tussenpunt, of naar de ander. Naast de ander knapt hij zodra er grond onder zit; met een tik ook eerder
     if (p.bel > 0) { p.bel += DT; const T = p.naar ? null : thuis(); let gx, gy, gz; if (T) [gx, gy, gz] = T; else { gx = ander.x + 1; gy = ander.y; gz = ander.z + .6; if (!ander.hier) p.naar = 0; else if (ander.bel) p.naar = p.bel > 4 ? 0 : 1; }
-      gy += 1.7; if (T) { const k = glad(klem((p.bel - .25) / .75)); p.x = p.bx + (gx - p.bx) * k; p.z = p.bz + (gz - p.bz) * k; p.y = p.by + (gy - p.by) * k + Math.sin(k * Math.PI) * 1.6; } else { const k = 1 - Math.exp(-DT * Math.min(6, 1 + p.bel * 3)); p.x += (gx - p.x) * k; p.y += (gy - p.y) * k; p.z += (gz - p.z) * k; }
-      const er = T ? p.bel > 1.05 : p.bel > 1.1 && !ander.bel && ander.op >= 0 && S.V[ander.op] && Math.hypot(gx - p.x, gy - p.y, gz - p.z) < .5; if (er) { if (!T) { const f = vloer(p.x, p.y, p.z, -.2); if (f < 0) { p.x = ander.x; p.z = ander.z; } } p.bel = 0; p.hart = M.hart; p.onk = 1.2; p.vx = p.vy = p.vz = 0; p.fl = 1; p.lucht = 0; p.stuit = 0; p.op = -1; if (T && S.kleur !== S.tpK) { S.kleur = S.tpK; S.kT = 0; S.kN++; meld('wissel', { terug: true }); } meld('pop', {}); } return; }   // rood of blauw weer zoals bij het tussenpunt, anders kun je vastzitten
+      gy += 1.7; if (T) { const k = glad(klem((p.bel - .25) / .75)); p.x = p.bx + (gx - p.bx) * k; p.z = p.bz + (gz - p.bz) * k; p.y = p.by + (gy - p.by) * k + Math.sin(k * Math.PI) * 1.6; } else { const k = 1 - Math.exp(-DT * Math.min(10, 1 + p.bel * 4)); p.x += (gx - p.x) * k; p.y += (gy - p.y) * k; p.z += (gz - p.z) * k; }
+      const er = T ? p.bel > 1.05 : p.bel > .6 && grond() && (inv.tik || p.bel > 1.1 && Math.hypot(gx - p.x, gy - p.y, gz - p.z) < 2.4); if (er) { p.bel = 0; p.hart = M.hart; p.onk = 1.2; p.vx = p.vy = p.vz = 0; p.fl = 1; p.lucht = 0; p.stuit = 0; p.op = -1; if (T && S.kleur !== S.tpK) { S.kleur = S.tpK; S.kT = 0; S.kN++; meld('wissel', { terug: true }); } meld('pop', {}); } return; }   // rood of blauw weer zoals bij het tussenpunt, anders kun je vastzitten
     if (inv.tik) p.buffer = M.buffer; else p.buffer -= DT;
     // meegaan met waar je op staat
     if (p.op >= 0) { const i = p.op; if (!S.V[i]) { p.op = -1; } else { p.x += S.dX[i]; p.y = S.Y[i]; p.z += S.dZ[i]; p.mx = S.dX[i] / DT; p.mz = S.dZ[i] / DT; } }
