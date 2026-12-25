@@ -21,7 +21,7 @@ const CSS = `.dn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.
 .dn-eind{text-align:center}.dn-eind .rij{display:flex;justify-content:center;gap:8px;margin:8px 0 2px}.dn-eind .rij i.aan{animation:dn-ster .5s cubic-bezier(.3,1.7,.5,1) backwards}.dn-eind .rij i:nth-child(2){animation-delay:.3s}.dn-eind .rij i:nth-child(3){animation-delay:.6s}@keyframes dn-ster{from{scale:0;rotate:-90deg}}.dn-eind h3{margin:0;font-size:34px;line-height:1.15;font-weight:800;color:#ffe08a;font-variant-numeric:tabular-nums}.dn-eind .tel{display:flex;justify-content:center;gap:7px;margin:8px 0 0}.dn-eind .tel span{flex:1;max-width:84px;padding:5px 2px;border-radius:12px;background:#8f9cff21;font-size:13px;color:#bcc3ea}.dn-eind .tel b{display:block;font-size:19px;color:#fff;font-variant-numeric:tabular-nums}
 .dn-duel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}.dn-duel div{padding:8px;border-radius:16px;background:#8f9cff21;font-weight:700}.dn-duel div.w{box-shadow:inset 0 0 0 2px #ffc866;background:#ffc86626}.dn-duel b{display:block;font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
 .dn-bol{position:absolute;left:50%;top:62%;width:190px;height:190px;margin:-95px;border-radius:50%;background:radial-gradient(circle at 40% 28%,#ffe08a,#ff9a2a 62%,#e8701a);box-shadow:0 10px 0 #a8480a,0 18px 30px #05082080;display:grid;place-items:center;color:#4a1c00;font-weight:800;font-size:46px;font-variant-numeric:tabular-nums}.dn-bol.in{transform:scale(.92)}
-@media (min-aspect-ratio:1/1){.dn .pl-vak{left:auto;right:var(--r);transform:none;width:min(430px,50%);max-height:calc(100% - 20px)}.dn-zin{left:var(--l);right:auto;max-width:220px;margin:0}.dn-top{left:32%}.dn-kw{font-size:16px}.dn-bol{top:66%;width:150px;height:150px;margin:-75px}}
+.dn-eind .pl-acts button{white-space:nowrap;padding-left:8px;padding-right:8px;flex:1 1 auto}@media (min-aspect-ratio:1/1){.dn .pl-vak{left:auto;right:var(--r);transform:none;width:min(430px,50%);max-height:calc(100% - 20px)}.dn-zin{left:var(--l);right:auto;max-width:220px;margin:0}.dn-top{left:32%}.dn-kw{font-size:16px}.dn-bol{top:66%;width:150px;height:150px;margin:-75px}}
 @media (max-height:680px) and (max-aspect-ratio:1/1){.dn .pl-vak{max-height:72%;padding:14px 16px}}@media (prefers-reduced-motion:reduce){.dn-mist.aan,.dn-reeks.pop,.dn-eind .rij i.aan{animation:none}}`;
 const NOOT = '<path fill="currentColor" d="M9 17.500V5.200l11-2.200v11.800a3.200 3.200 0 1 1-2-3V7.200L11 8.600v9.200a3.200 3.200 0 1 1-2-3z"/>';
 const bakK = new Map();   // laatste twee uitgerekende nummers, zodat 'nog een keer' meteen begint
@@ -45,7 +45,7 @@ export async function drakendans(ctx) {
   if (lijn) await maakAnder();
 
   /* ---------- toestand ---------- */
-  let fase = 'menu', nr = keus.nr, niv = keus.niv, ronde = 0, P = null, R = null, pasjes = null, L = 0, basis = 0, bij = 0, fouten = [], tijd = 0, t = -2, schok = 0, eindT = 0, kijkF = 0, zinT = 0, geleerd = new Set(), vingers = new Map(), pauzeT = 0, curve = [], schim = null, schimT = 0, prijs = null, robot = null, laatT = -9, dofT = 0, meldT = 0, voorT = 0, voorW = 0, klaarA = false, ijkS = null, beginT = 0;
+  let fase = 'menu', nr = keus.nr, niv = keus.niv, ronde = 0, P = null, R = null, pasjes = null, L = 0, basis = 0, bij = 0, fouten = [], tijd = 0, t = -2, schok = 0, eindT = 0, kijkF = 0, zinT = 0, geleerd = new Set(), vingers = new Map(), pauzeT = 0, curve = [], schim = null, schimT = 0, prijs = null, robot = null, laatT = -9, dofT = 0, meldT = 0, voorT = 0, voorW = 0, klaarA = false, ijkS = null;
   const nummer = () => NUMMERS[nr], sfeer = () => R ? R.sfeer : .3;
 
   /* ---------- muziek klaarzetten ---------- */
@@ -78,20 +78,20 @@ export async function drakendans(ctx) {
     kast.innerHTML = `<div class="pl-vang" data-vlak></div><div class="dn-zin" style="top:15%;bottom:auto"><b>Tik mee op de maat</b>Luister naar de klik en tik precies mee. Zo loopt het spel gelijk met jouw telefoon.</div><div class="dn-bol">8</div><div style="position:absolute;left:0;right:0;bottom:calc(var(--o) + 12px);display:grid;place-items:center"><button type="button" class="pl-nee" style="background:#12153ce0" data-stopijk>Overslaan</button></div>`;
     kast.querySelector('[data-vlak]').addEventListener('pointerdown', (e) => { if (!ijkS) return; e.preventDefault(); sp.wek(); const nu = performance.now(), et = e.timeStamp > nu - 120 && e.timeStamp <= nu ? e.timeStamp : nu; ijkS.tikken.push(et / 1000); ijkS.puls = 1; const v = $('.dn-bol'); v.classList.add('in'); setTimeout(() => v.classList.remove('in'), 90); zeg(v, String(Math.max(0, 8 - ijkS.tikken.length))); if (ijkS.tikken.length >= 8) { const u = ijk(ijkS.tikken.slice(1), ijkS.slagen); ijkKlaar(u, false); } });
   }
-  function ijkStap() { const s = ijkS, nu = performance.now() / 1000; while (s.volg < nu + .5) { const w = s.volg - nu; if (sp.klik(w, s.n % 4 === 0, .6) !== null) { s.slagen.push(s.volg); s.n++; s.zonder = 0; } else if (++s.zonder > 5) return ijkKlaar(null, true); s.volg += .6; } if (s.slagen.length > 60) ijkKlaar(null, true); }
+  function ijkStap() { const s = ijkS, nu = performance.now() / 1000; while (s.volg < nu + .5) { const w = s.volg - nu; if (sp.klik(w, s.n % 4 === 0, .6) !== null) { s.slagen.push(s.volg); s.n++; s.zonder = 0; } else if (++s.zonder > 2 || !sp.ac) return ijkKlaar(null, true); s.volg += .6; } if (s.slagen.length > 60) ijkKlaar(null, true); }
   function ijkKlaar(u, over) { const s = ijkS; if (!s) return; if (u === null && !over && !s.opnieuw) { s.opnieuw = true; s.tikken = []; zeg($('.dn-bol'), '8'); $('.dn-zin').innerHTML = '<b>Nog een keer</b>Dat was lastig te volgen. Luister eerst even en tik dan mee.'; return; } ijkS = null; if (u !== null) { ctx.bewaar({ dansIjk: { ...IJ(), g: Math.round(u * 1000) / 1000 } }); geluid.koop(); } kast.innerHTML = ''; s.daarna(); }
 
   /* ---------- een dans ---------- */
-  let wilWeer = -1, begonnenOp = 0;
-  function begin(n = ronde + 1, start = 0) {
+  let wilWeer = -1;
+  function begin(n = ronde + 1) {
     if (dood) return; ronde = n; nr = klem(nr, 0, NUMMERS.length - 1); fase = 'laad'; klaarA = false; sp.stop(); schoon(); kast.innerHTML = ''; veld.hidden = false; $('.dn-ander').hidden = !lijn; ctx.bewaar({ dansKeus: { nr, niv } }); ik.klaar(''); if (ander) { ander.d.klaar(''); } P = partituur(nummer()); pasjes = maakPasjes(nummer(), niv); R = maakRonde(pasjes, meld); beeld.kleur(nummer().kleur); t = -9;
-    fouten = []; bij = 0; curve = []; prijs = null; eindT = 0; laatT = -9; plaagNr = plaagS = 0; plaag = null; begonnenOp = start; voorT = voorW = 0; const c = baan(nummer().id).c[niv]; schim = !lijn && Array.isArray(c) && c.length === 24 ? c : null; geleerd = new Set(baan(nummer().id).p[niv] ? ['tik', 'houd', 'veeg'] : []); zeg($('.dn-top span'), '0'); reeksToon(); latI.forEach((e) => e.classList.remove('aan')); $('.dn-lat u').style.transform = 'scaleX(0)'; if (robot) robotKlaar();
+    fouten = []; bij = 0; curve = []; prijs = null; eindT = 0; laatT = -9; plaagNr = plaagS = 0; plaag = null; startOp = 0; voorT = voorW = 0; const c = baan(nummer().id).c[niv]; schim = !lijn && Array.isArray(c) && c.length === 24 ? c : null; geleerd = new Set(baan(nummer().id).p[niv] ? ['tik', 'houd', 'veeg'] : []); zeg($('.dn-top span'), '0'); reeksToon(); latI.forEach((e) => e.classList.remove('aan')); $('.dn-lat u').style.transform = 'scaleX(0)'; if (robot) robotKlaar();
     zin(nummer().naam, nummer().stijl, 9); reken(nr).then((k) => { if (dood || ronde !== n || fase !== 'laad') return; klaarA = true; laadT = tijd; if (!lijn) start_(-1.0 - (KIJK[niv] > P.start + .4 ? .8 : 0)); });
   }
   let laadT = 0;
   // van = op welke plek in het nummer we nu zijn (min = het duurt nog even)
   function start_(van) {
-    const hoor = sp.hoort || !!sp.ac && !geluid.stil; fase = 'speel'; L = hoor ? IJ().g ?? klem(sp.traag + .035, .02, .25) : 0; basis = hoor ? 0 : IJ().s ?? .045; bij = basis; const nu = van; sp.speel(klankVan(nr) || null, Math.max(0, nu), Math.max(0, -nu)); t = van - L; beginT = tijd; zinT = Math.min(zinT, 2.2);
+    const hoor = sp.hoort || !!sp.ac && !geluid.stil; fase = 'speel'; L = hoor ? IJ().g ?? klem(sp.traag + .035, .02, .25) : 0; basis = hoor ? 0 : IJ().s ?? .045; bij = basis; const nu = van; sp.speel(klankVan(nr) || null, Math.max(0, nu), Math.max(0, -nu)); t = van - L; zinT = Math.min(zinT, 2.2);
   }
   function schoon() { vingers.clear(); for (let i = 0; i < 3; i++) beeld.vinger(i, false); $('.dn-zin').classList.add('weg'); $('.dn-mist').classList.remove('aan'); $('.dn-snippers').innerHTML = ''; plaag = null; }
   const zin = (kop, tekst, duur = 2.6) => { const z = $('.dn-spel .dn-zin'); z.innerHTML = `<b>${kop}</b>${tekst}`; z.classList.remove('weg'); zinT = duur; };

@@ -8,7 +8,7 @@ export function maakDansBeeld({ THREE, S, scene, wereld, rustig }) {
   const inst = (g, m, n, sch = false) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = sch; q.receiveShadow = false; o3.position.set(0, -99, 0); o3.scale.setScalar(0); o3.rotation.set(0, 0, 0); o3.updateMatrix(); for (let i = 0; i < n; i++) { q.setMatrixAt(i, o3.matrix); q.setColorAt(i, kl.set(0xffffff)); } groep.add(q); weg.push(q); return q; };
   const zet = (m, i, x, y, z, sx = 1, sy = sx, sz = sx, ry = 0, rx = 0, rz = 0) => { o3.position.set(x, y, z); o3.rotation.set(rx, ry, rz); o3.scale.set(sx, sy, sz); o3.updateMatrix(); m.setMatrixAt(i, o3.matrix); }, verf = (m, i, kleur, f = 1) => { m.setColorAt(i, kl.set(kleur).multiplyScalar(f)); }, klaar = (m, kleur) => { m.instanceMatrix.needsUpdate = true; if (kleur) m.instanceColor.needsUpdate = true; };
   // losse vorm uit de bouwer, met de kleuren erin
-  const vorm = (doe) => { const b = S.bouwer(); doe((g, kleur, p = [0, 0, 0], s = 1, r = null, onder = null) => b.leg('huid', g, kleur, p, s, r, 1, onder)); const m = b.klaar(false).children[0]; return m.geometry; };
+  const vorm = (doe) => { const b = S.bouwer(); doe((g, kleur, p = [0, 0, 0], s = 1, r = null, onder = null) => b.leg('huid', g, kleur, p, s, r, 1, onder)); return vast(b.klaar(false).children[0].geometry); };
 
   /* ---------- het eiland en het podium ---------- */
   { const b = S.bouwer(); b.eiland(0, -.12, -4.6, 9.4, { diep: 9, seg: 44, zaad: 12 });
@@ -94,7 +94,7 @@ export function maakDansBeeld({ THREE, S, scene, wereld, rustig }) {
       // publiek springt op de tel; hoe meer sfeer, hoe hoger. Even en oneven om en om
       P.forEach(([x, y, z, s, ry], i) => { const u = ((b + (i % 2 ? .5 : 0) * (e < .55 ? 1 : 0) + toeval(i) * .06) % 1 + 1) % 1, sp = Math.max(0, Math.sin(u * Math.PI)), hoog = (.03 + .34 * Math.max(0, e - .2)) * sp * r, pl = 1 + .12 * (sp - .5) * r, w = Math.sin((b * .5 + toeval(i + 3)) * TAU) * .16 * r; zet(lijven, i, x, y + hoog, z, s * (2 - pl), s * pl, s * (2 - pl), ry + w * .5, 0, w); gezichten.setMatrixAt(i, o3.matrix); const op = klem(e * 2 - .5), hx = Math.cos(ry) * .3 * s, hz = -Math.sin(ry) * .3 * s; zet(staven, i, x + hx, y + hoog + (.12 + .34 * op) * s, z + hz + .05, s, s, s, ry, 0, -.35 + Math.sin((b * .5 + (i % 3) * .08) * TAU) * .5 * r); }); klaar(lijven); klaar(gezichten); klaar(staven);
     },
-    opruimen() { scene.remove(groep); for (const x of weg) { x.dispose(); } groep.clear(); }
+    opruimen() { scene.remove(groep); groep.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); for (const x of weg) { x.dispose(); } groep.clear(); }
   };
 }
 
