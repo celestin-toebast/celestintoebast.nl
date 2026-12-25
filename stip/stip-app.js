@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const BASIS = document.currentScript.src, V = new URL(BASIS).search;
-  const ZEGT = { rustig: 'Waar kan ik mee helpen?', hallo: 'Hoi!', luistert: 'Vertel, ik luister.', denkt: 'Even nadenken…', gelukt: 'Gelukt!', noteert: 'Goed idee, staat erin!', oeps: 'Oeps, dat ging mis.', kietel: 'Hihi, dat kietelt!',
+  const ZEGT = { rustig: 'Waar kan ik mee helpen?', hallo: 'Hoi!', luistert: 'Vertel, ik luister.', vertelt: 'Dit is je dag.', denkt: 'Even nadenken…', gelukt: 'Gelukt!', noteert: 'Goed idee, staat erin!', oeps: 'Oeps, dat ging mis.', kietel: 'Hihi, dat kietelt!',
     slaapt: 'Zzz…', regen: 'Neem je paraplu mee.', zon: 'Lekker weer!', koffie: 'Eerst koffie.', kerst: 'Fijne kerst!' };
   const nacht = () => { const u = new Date().getHours(); return u >= 23 || u < 6; };
   const stil = matchMedia('(prefers-reduced-motion: reduce)');
@@ -100,6 +100,7 @@
       lucht = c && d && d.sunrise ? { code: c.weather_code, temp: c.temperature_2m, op: new Date(d.sunrise[0]), onder: new Date(d.sunset[0]), om: new Date() } : null;
       kies();
     },
+    vertelKlaar() { if (vast === 'vertelt') sta(''); },
     luisterKlaar() { if (vast === 'luistert') sta(''); }
   };
 })();

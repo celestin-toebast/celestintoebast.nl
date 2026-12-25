@@ -2,7 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8"><title>Speel mee op de tv</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0f1338">
-<link rel="icon" href="../icons/icon-192.png"><link rel="stylesheet" href="../stip/tv.css?v=83">
+<link rel="icon" href="../icons/icon-192.png"><link rel="stylesheet" href="../stip/tv.css?v=84">
 <style>
 html,body{height:100%;margin:0;background:#0f1338;color:#fff;overscroll-behavior:none;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
 .gast{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;box-sizing:border-box}
@@ -11,12 +11,12 @@ html,body{height:100%;margin:0;background:#0f1338;color:#fff;overscroll-behavior
 .gast button{width:260px;height:52px;border:0;border-radius:15px;background:linear-gradient(#ffdc8c,#f0ac3c);color:#2a1600;font-size:17px;font-weight:700}.gast button:disabled{opacity:.6}
 </style></head>
 <body><!-- De telefoon als bediening van het tv-scherm. Zonder inloggen, hier staat niets uit Stip zelf. De code achter # wijst de tv aan. -->
-<form class="gast" id="f"><img src="../icons/stip.png?v=83" width="150" height="155" alt="">
+<form class="gast" id="f"><img src="../icons/stip.png?v=84" width="150" height="155" alt="">
 <h1 id="k">Speel mee</h1><p id="t">Je telefoon wordt de bediening, het spel zie je op de tv.</p>
 <label for="n" id="l">Hoe heet je?</label><input id="n" maxlength="12" autocomplete="off" enterkeyhint="go"><button id="b" disabled>Laden…</button></form>
-<script src="../config.js?v=83"></script>
+<script src="../config.js?v=84"></script>
 <script type="module">
-const $ = (id) => document.getElementById(id), V = '?v=83', { schoneCode } = await import('../stip/samen.js' + V), code = schoneCode(location.hash.slice(1));
+const $ = (id) => document.getElementById(id), V = '?v=84', { schoneCode } = await import('../stip/samen.js' + V), code = schoneCode(location.hash.slice(1));
 try { if (!$('n').value) $('n').value = (localStorage.getItem('stip:gast') || '').slice(0, 12); } catch (e) { /* privémodus */ }
 if (!code) { $('k').textContent = 'Deze link klopt niet'; $('t').textContent = 'Scan de QR-code op de tv nog een keer.'; for (const i of ['n', 'l', 'b']) $(i).hidden = true; }
 $('b').disabled = false; $('b').textContent = 'Meedoen';   // pas nu, anders ververst de pagina en is de code weg

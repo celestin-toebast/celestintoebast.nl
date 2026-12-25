@@ -172,6 +172,9 @@ export const EMOTIES = {
   luistert: { naam: 'Luistert', soort: 'gevoel', duur: 4, houding: t => ({
     rz: -.17 + .015 * sin(t, 2), ry: -.24, rx: .07, y: .012 * sin(t, 2) + .02 * raam(t, .5, .62), kx: .3, ky: .1, volgt: .4, wy: .09, wa: .04, lidB: knip(t, .3, .75), pup: 1.15,
     ...R({ x: 1.12, y: 1.4 + .015 * sin(t, 2), z: .42, p: -.1, q: -1.1, r: .25, g: .12 }), ...L(HANG), mond: { rust: 1 } }) },
+  vertelt: { naam: 'Vertelt', soort: 'gevoel', duur: 4, houding: t => { const p = Math.max(0, .5 + .35 * sin(t, 11) + .3 * sin(t, 7)) * (1 - raam(t, .44, .52)), m = Math.min(1, p); return {
+    rz: .04 * sin(t), ry: .08 * sin(t, 2), y: .012 * sin(t, 4), wy: .05 + .03 * sin(t, 3), lidB: knip(t, .2, .48, .8), volgt: .8, krul: .06 * sin(t, 2),
+    ...R({ x: 1.08 + .05 * sin(t, 3), y: .98 + .1 * sin(t, 2), z: .72, p: .1, q: -.3, r: -.25 + .15 * sin(t, 3), g: .1 }), ...L(HANG), mond: { lach: m, rust: 1 - m } }; } },
   denkt: { naam: 'Denkt na', soort: 'gevoel', duur: 3.6, attr: ['wolk'], houding: t => ({
     rz: .1 + .02 * sin(t), ry: .16, y: .01 * sin(t, 2), kx: -.4 + .1 * sin(t), ky: .5, volgt: 0, lidB: .16 + knip(t, .7), wy: .03, wa: .1, wr: .08, pup: .9,
     ...R({ x: .34, y: .7 + .02 * sin(t, 2), z: 1.2, p: .1, q: .3, r: .35, g: .72 }), ...L(HANG), pr: .35 * Math.max(0, sin(t, 4)), krul: .12 * sin(t), mond: { denk: 1 } }) },
