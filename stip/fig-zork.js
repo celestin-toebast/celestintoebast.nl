@@ -51,7 +51,7 @@ export const maak = (THREE) => {
     },
     oog: [.2442, 1.6705, .1815], oog2: [0, 1.764, .220], pupil: [1.1, .38, .68, .12], lid: .108, kopMaat: 1, benen: [.285, .290], beenWijd: .05, wijd: .14, duikY: .40,
     grond: [['voet', 0, -.124, -.155], ['voet', 0, -.124, .315], ['knie', 0, -.03, .06]],
-    krul: { y: .580, z: -.06, s: .43, rx: 0 }, hoed: { y: .50, z: -.065, s: 2.05 },
+    krul: { y: .580, z: -.06, s: .43, rx: 0 }, hoed: { y: .51, z: -.14, s: 2.05, diep: .5 },
     houdingen: {
       // handen in de zij, duimen achter de riem, wiebelend van het ene op het andere been
       wacht: ({ t, bw, sin }) => { const a = sin(t * 2.4), k = sin(t * 1.2), q = sin(t * .5); return { op: 0, heup: [-.03, .06 * k, .075 * k], borst: [.06 + .014 * a, -.05 * k, -.12 * k], hals: [.10, 0, .03 * k], hoofd: [-.08 - .02 * a, -.05 + .20 * q, .08 * k + .05], L: [.81, .54 - .05 * k, -.76, -1.52], R: [.81, .54 + .05 * k, -.76, -1.52], hv: [-.36 + .06 * a, .48, -.36 - .06 * a, .48], bL: [-.10, bw + .05, .14 - .10 * k, 0], bR: [-.10, bw + .05, .14 + .10 * k, 0], kijk: [q * .18, 0] }; },

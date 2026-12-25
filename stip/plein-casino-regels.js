@@ -37,7 +37,7 @@ const opNaam = (p) => p === 11 ? 'een aas' : `een ${p}`;
 // de beste zet met een korte uitleg in gewone taal
 export function raad(kaarten, open, m) {
   const l = zetten(kaarten, open, m), { doe, wint } = l[0], { t, zacht } = tel(kaarten), p = punt(kaarten[0]), kapot = Math.round(huisKans(open)[5] * 100), zwak = open >= 2 && open <= 6, stuk = t <= 11 || zacht ? 0 : Math.round((t - 8) / 13 * 100); let tekst;
-  if (doe === 'splits') tekst = p === 11 ? 'Azen splits je altijd. Op elke aas kan een tien vallen, en dan heb je 21.' : p === 8 ? 'Achten splits je altijd. Samen zijn ze 16, de slechtste hand. Los heb je twee keer een betere start.' : zwak ? `Stip staat zwak met ${opNaam(open)}. Splits, dan ligt er meer geld op tafel terwijl jij goed staat.` : `Twee losse handen met ${opNaam(p)} zijn hier beter dan samen ${t}.`;
+  if (doe === 'splits') tekst = p === 11 ? 'Azen splits je altijd. Op elke aas kan een tien vallen, en dan heb je 21.' : p === 8 ? 'Achten splits je altijd. Samen zijn ze 16, de slechtste hand. Los heb je twee keer een betere start.' : zwak ? `Stip staat zwak met ${opNaam(open)}. Splits, dan speel je met meer fiches terwijl jij goed staat.` : `Twee losse handen met ${opNaam(p)} zijn hier beter dan samen ${t}.`;
   else if (doe === 'dubbel') tekst = zacht ? `Stip staat zwak met ${opNaam(open)} en jij kunt met één kaart niet kapot. Verdubbel je inzet.` : `Met ${t} is de kans op een tien groot. Dit is hét moment om te verdubbelen.`;
   else if (doe === 'pas') tekst = t === 21 ? '21 is het hoogste wat er is. Passen dus.' : t >= 17 && !zacht || t >= 19 ? `${t} is sterk genoeg. ${zacht ? 'Laat hem staan.' : `Bij nog een kaart ga je in ${stuk} van de 100 keer kapot.`}` : zacht ? `${t} is hier genoeg. Stip staat niet sterk met ${opNaam(open)}.` : `Pas, ook al is ${t} laag. Stip gaat met ${opNaam(open)} in ${kapot} van de 100 keer zelf kapot.`;
   else tekst = t <= 11 && !zacht ? `Met ${t} kun je niet kapot. Neem altijd een kaart.` : zacht ? 'Neem een kaart. Je kunt niet kapot, want de aas telt dan als 1.' : `Stip staat sterk met ${opNaam(open)}. Met ${t} verlies je meestal als je past, dus neem een kaart.`;
@@ -45,6 +45,33 @@ export function raad(kaarten, open, m) {
 }
 // uitslag van één hand: wat krijg je terug (inzet inbegrepen)
 export function uitslag(hand, huis, gesplitst = false) { const a = tel(hand.k).t, b = tel(huis).t, bj = !gesplitst && isBlackjack(hand.k), hbj = isBlackjack(huis); if (a > 21) return { soort: 'kapot', terug: 0 }; if (bj && !hbj) return { soort: 'blackjack', terug: hand.inzet * 2.5 }; if (hbj && !bj) return { soort: 'verlies', terug: 0 }; if (b > 21 || a > b) return { soort: 'winst', terug: hand.inzet * 2 }; return a === b ? { soort: 'gelijk', terug: hand.inzet } : { soort: 'verlies', terug: 0 }; }
+
+/* ---------- blackjack met meer spelers aan één tafel ---------- */
+// De telefoon die deelt rekent alles uit en geeft gebeurtenissen terug; het beeld speelt die af, op beide telefoons dezelfde. De dichte kaart van het huis staat er pas in als hij omgaat.
+// inzet = per speler, fiches = wat ieder daarna nog heeft (voor verdubbelen en splitsen), eerst = wie begint. t.aan = { p, h }: speler en hand die aan de beurt is, null = klaar
+export function bjTafel(inzet, fiches, eerst = 0, slof = schudSlof()) {
+  const n = inzet.length, t = { sp: inzet.map((b, p) => ({ fiches: fiches[p], handen: [{ k: [], inzet: b, vast: false }] })), huis: [], slof: [...slof], volg: inzet.map((_, i) => (eerst + i) % n), aan: null, klaar: false }, uit = [{ wat: 'begin', inzet: [...inzet] }];
+  for (let r = 0; r < 2; r++) { for (const p of t.volg) uit.push(bjGeef(t, p, 0)); const k = t.slof.shift(); t.huis.push(k); uit.push(r ? { wat: 'dicht' } : { wat: 'huis', k }); }
+  if (punt(t.huis[0]) >= 10) { uit.push({ wat: 'kijk' }); if (isBlackjack(t.huis)) return { t, uit: uit.concat(bjEinde(t)) }; } return { t, uit: uit.concat(bjVerder(t)) };
+}
+const bjGeef = (t, p, h) => { const k = t.slof.shift(); t.sp[p].handen[h].k.push(k); return { wat: 'kaart', p, h, k }; };
+function bjVerder(t) { for (const p of t.volg) for (let h = 0; h < t.sp[p].handen.length; h++) { const q = t.sp[p].handen[h]; if (!q.vast && tel(q.k).t < 21) { t.aan = { p, h }; return []; } } return bjEinde(t); }
+function bjEinde(t) {
+  t.aan = null; t.klaar = true; const uit = [{ wat: 'om', k: t.huis[1] }], wacht = t.sp.some((s) => s.handen.some((h) => tel(h.k).t <= 21 && !(s.handen.length === 1 && isBlackjack(h.k)))); if (wacht) while (tel(t.huis).t < 17) { const k = t.slof.shift(); t.huis.push(k); uit.push({ wat: 'huis', k }); }
+  uit.push({ wat: 'einde', uit: t.sp.map((s) => s.handen.map((h) => { const u = uitslag(h, t.huis, s.handen.length > 1); s.fiches += u.terug; return u; })) }); return uit;
+}
+export const bjMag = (t) => { const s = t.sp[t.aan.p]; return mag(s.handen[t.aan.h], s.fiches, s.handen.length); };
+// een zet die niet mag telt als passen
+export function bjDoe(t, zet) {
+  if (!t.aan) return []; const { p, h } = t.aan, s = t.sp[p], q = s.handen[h], m = bjMag(t), uit = [];
+  if (zet === 'kaart') uit.push(bjGeef(t, p, h));
+  else if (zet === 'dubbel' && m.dubbel) { s.fiches -= q.inzet; uit.push({ wat: 'dubbel', p, h, n: q.inzet }); q.inzet *= 2; q.vast = true; uit.push(bjGeef(t, p, h)); }
+  else if (zet === 'splits' && m.splits) { const [x, y] = q.k, vast = punt(x) === 11; s.fiches -= q.inzet; uit.push({ wat: 'splits', p, n: q.inzet }); s.handen = [{ k: [x], inzet: q.inzet, vast }, { k: [y], inzet: q.inzet, vast }]; uit.push(bjGeef(t, p, 0), bjGeef(t, p, 1)); }
+  else { q.vast = true; uit.push({ wat: 'pas', p, h }); }
+  return uit.concat(bjVerder(t));
+}
+// speler p is weg: zijn handen blijven staan zoals ze zijn
+export function bjWeg(t, p) { for (const h of t.sp[p].handen) h.vast = true; return t.aan && t.aan.p === p ? bjVerder(t) : []; }
 
 /* ---------- roulette: Europees wiel met één nul ---------- */
 export const WIEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
