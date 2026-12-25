@@ -148,12 +148,12 @@ export const LEVELS = [
   L('Brokkeltegels', 'Blijf niet staan: deze tegels breken onder je voeten.', `
 ############
 #   G      #
-# X G    s #
-#f  G     a#
+#   G    s #
+#X fG     a#
 #####BB  ###
+#       -  #
 #          #
-#     BB   #
-#    s     #
+#    sBB   #
 #  BB      #
 #          #
 ##BBBBBB#  #
@@ -162,7 +162,7 @@ export const LEVELS = [
 #VO        #
 ####BBBBB###
 ####s    ###
-####LLWWW###
+#####LWWW###
 ############`, { a: ['plaat', 1], f: ['fakkel', 1], G: ['poort', 1] }),
   L('Haasje-over', 'Spring op het hoofd van de ander, dan veer je extra hoog.', `
 ############
@@ -226,10 +226,16 @@ export const LEVELS = [
 #          #
 #VO  C     #
 ############`, { r: ['rad', 1] }, [{ x: 1, b: 2, van: 13, naar: 19, sein: 1 }]),
-  L('Het grote bad', 'De kraan laat het water stijgen. Vonk blijft op het vlot, Vloed zwemt.', `
+  L('Het grote bad', 'De kraan laat het water stijgen. Vonk blijft op het vlot, Vloed zwemt. Daarna knallen!', `
 ############
 #          #
-#s      X  #
+#          #
+#X         #
+###LL#WW   #
+#          #
+#          #
+#          #
+#s      C  #
 #IIIIII#####
 #         s#
 #          #
@@ -297,7 +303,7 @@ export function maakLevel(nr, meld = () => {}) {
     f.stoom = false; for (const d of dingen) if (d.soort === 'ketel' && d.aan && Math.abs(f.x - d.x) < .85 && f.y < d.top - 1 && f.y > d.y - .2) { f.stoom = true; f.vy = Math.min(f.vy + 62 * DT, Math.max(f.vy, klem((d.top - 1.5 - f.y) * 4, -1, 6.5))); if (f.vy > .1) f.lift = -1; }
     if (f.lift >= 0) { const l = liften[f.lift]; if (f.x + BREED > l.x && f.x - BREED < l.x + l.b) { f.vy = 0; f.grond = true; f.lucht = 0; return element(f); } f.lift = -1; }
     const was = f.y, vy0 = f.vy; f.vy = f.nat ? Math.max(-3, f.vy - (f.vy < -1 ? 4 : 13) * DT) : Math.max(-15, f.vy - ZW * DT); f.y += f.vy * DT; f.grond = false; const x0 = Math.floor(f.x - BREED + .01), x1 = Math.floor(f.x + BREED - .01);
-    if (f.vy > 0) { const ty = Math.floor(f.y + HOOG); for (let tx = x0; tx <= x1; tx++) if (vast(tx, ty)) { const opzij = [.1, .2, .3].flatMap((d) => [d, -d]).find((d) => vrij(f, f.y, f.x + d)); if (opzij) { f.x += opzij; break; } f.y = ty - HOOG - .001; f.vy = 0; break; } }   // net met je hoofd tegen een hoek: je glijdt erlangs
+    if (f.vy > 0) { const ty = Math.floor(f.y + HOOG); for (let tx = x0; tx <= x1; tx++) if (vast(tx, ty)) { const opzij = [.1, .2, .3].flatMap((d) => [d, -d]).find((d) => vrij(f, f.y, f.x + d)); if (opzij) { f.x += opzij; break; } f.y = ty - HOOG - .001; f.vy = 0; const q = vak.get(sl(tx, ty)); if (q && q.soort === 'brokkel' && !q.aan && !(q.t > 0 && q.t < .12)) { q.t = .12; meld('kraak', q); } break; } }   // net met je hoofd tegen een hoek: je glijdt erlangs. Een brokkeltegel stoot je van onderaf stuk
     else { let op = -1, li = -1; for (let ty = Math.floor(was + .01); ty >= Math.floor(f.y - .01); ty--) for (let tx = x0; tx <= x1; tx++) { const v = vast(tx, ty), p = plank(tx, ty); if (v && f.y <= ty + v && was >= ty + v - .3) op = Math.max(op, ty + v); if (p > 0 && f.y <= p && was >= p - .02) op = Math.max(op, p); }
       liften.forEach((l, i) => { if (!l.weg && f.x + BREED > l.x && f.x - BREED < l.x + l.b && f.y <= l.y && was >= l.y - .12 - Math.max(0, l.vy) * DT * 2 && l.y >= op) { op = l.y; li = i; } }); const o = fig[1 - f.i]; if (lv.boks && vy0 < -2 && o.grond && !o.dood && Math.abs(o.x - f.x) < .8 && was >= o.y + HOOG - .25 && f.y <= o.y + HOOG && o.y + HOOG > op) { f.vy = BOKS; f.y = o.y + HOOG; meld('boks', f); return element(f); }
       if (op >= 0) { f.y = op; f.vy = 0; f.grond = true; f.lift = li; if (vy0 < -5) meld('land', f); } }
