@@ -50,8 +50,8 @@ export function maakKit(ctx, O, { BLAD = 1, nk = 15, nf = 420, hef = () => .04 }
   function paviljoen(meer) { const b = S.bouwer(), L = b.leg;
     const schijf = (r, h, d) => S.draai([[0, 0], [r * d, 0], [r, .1], [r, h - .12], [r - .03, h - .04], [r - .12, h], [0, h]], 64);
     L('rots', S.rots(4, 4), K.rotsLicht, [0, -6.6, -2], [10.5, 6, 11], null, .9, K.rots); L('steen', schijf(9.2, .7, .97), K.steen, [0, -.76, -2], 1, null, .9, K.steenDonker); L('goud', S.vormen.ring, K.goud, [0, -.06, -2], [8.9, 8.9, .6], [Math.PI / 2, 0, 0]);
-    // rood tapijt met gouden randen
-    L('stof', S.draai([[4.9, 0], [4.86, .035], [0, .035]], 64), 0x7a1626, [0, -.06, -.4], [.92, 1, 1.12], null, 1.05); for (const r of [4.5, 4.3]) L('stof', S.vormen.ring, K.goud, [0, -.025, -.4], [r * .92, r * 1.12, r > 4.4 ? .5 : .18], [Math.PI / 2, 0, 0], .9);
+    // licht tapijt met een rode en een gouden rand: zo springen Stip, de tafels en de dieren eruit
+    const mat = (r0, r1, h, k, kr) => { const g = S.draai(r0 ? [[r1, h - .02], [r1 - .02, h], [r0 + .02, h], [r0, h - .02]] : [[r1, 0], [r1 - .04, h], [0, h]], 72); L('stof', g, k, [0, -.06, -.4], [.92, 1, 1.12], null, kr); g.dispose(); }; mat(0, 4.9, .035, 0xb98a5a, 1); mat(4.42, 4.86, .042, K.stof, .8); mat(4.24, 4.34, .043, K.goud, .8); mat(3.05, 3.15, .043, K.stof, .8);
     meer(b);
     // maanpoort achterin, met wanden en een dak
     const Z = -7.2; L('steen', S.doos(13.4, .5, 1.1, .08), K.steen, [0, .15, Z], 1, null, 1, K.steenDonker); for (const k of [-1, 1]) { L('lak', S.doos(3.5, 3.3, .3, .05), K.lak, [k * 4.95, 2.05, Z], 1, null, 1, K.lakDonker); for (const y of [.62, 3.55]) L('goud', S.doos(3.5, .09, .36, .03), K.goud, [k * 4.95, y, Z]); for (const x of [3.2, 6.7]) { L('lak', S.zuil, K.lak, [k * x, 0, Z + .1], [.27, 5.4, .27], null, 1.15, K.lakDonker); for (const y of [.35, .75, 4.9]) L('goud', S.vormen.rol, K.goud, [k * x, y, Z + .1], [.3, .13, .3]); } }
@@ -67,7 +67,7 @@ export function maakKit(ctx, O, { BLAD = 1, nk = 15, nf = 420, hef = () => .04 }
   }
 
   /* ---------- de dieren ---------- */
-  const huidM = S.mat('glad', { vertexColors: true, roughness: .62 }), deel = (f) => { const b = S.bouwer(); f((g, k, p, s, r, kr = 1, on2 = null) => b.leg('glad', g, k, p, s, r, kr, on2), (pt, r, k) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pt.map((q) => new V3(...q))), 12, r, 6); b.leg('glad', g, k); g.dispose(); }); const m = new THREE.Mesh(vast(b.klaar().children[0].geometry), huidM); m.castShadow = m.receiveShadow = true; return m; };
+  const huidM = vast(S.mat('glad', { vertexColors: true, roughness: .62 })), deel = (f) => { const b = S.bouwer(); f((g, k, p, s, r, kr = 1, on2 = null) => b.leg('glad', g, k, p, s, r, kr, on2), (pt, r, k) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pt.map((q) => new V3(...q))), 12, r, 6); b.leg('glad', g, k); g.dispose(); }); const m = new THREE.Mesh(vast(b.klaar().children[0].geometry), huidM); m.castShadow = m.receiveShadow = true; return m; };
   const RI = S.vormen.ring, KE = S.vormen.kegel, TW = [-1, 1], oog = (L, x, y, z, r, pr, iris = 0xffffff) => { L(BOL, iris, [x, y, z], [r, r * 1.08, r * .6]); L(BOL, 0x120a1c, [x * .97, y, z + r * .42], [pr, pr * 1.1, pr * .5]); L(KR, 0xffffff, [x * .97 + pr * .35, y + pr * .45, z + r * .42 + pr * .42], pr * .3); };
   const lijfje = (L, k, buik, jas) => { L(BOL, k, [0, .98, -.03], [.42, .52, .35], null, 1, new THREE.Color(k).multiplyScalar(.6).getHex()); L(BOL, buik, [0, .98, .08], [.31, .43, .29]); if (jas !== undefined) for (const s of TW) L(BOL, jas, [s * .23, 1, .035], [.25, .47, .335], [0, 0, s * .08]); for (const s of TW) { L(BOL, jas ?? k, [s * .43, 1.12, .12], [.135, .27, .16], [-.9, 0, s * .35]); L(BOL, k, [s * .38, 1.13, .4], [.13, .1, .15]); } };
   const strik = (L, y, z, k) => { for (const s of TW) L(KE, k, [s * .1, y, z], [.09, .17, .06], [0, 0, s * Math.PI / 2]); L(KR, K.goud, [0, y, z + .03], .045); };
@@ -107,7 +107,9 @@ export function maakKit(ctx, O, { BLAD = 1, nk = 15, nf = 420, hef = () => .04 }
       for (let i = vluchten.length - 1; i >= 0; i--) { const v = vluchten[i]; v.t += dt * Math.min(tempo, 3) / v.d; const e = glad(klem(v.t)); v.h.x = lerp(v.ax, v.naar.x, e); v.h.z = lerp(v.az, v.naar.z, e); v.h.y = BLAD + Math.sin(klem(v.t) * Math.PI) * .12; vies = true; if (v.t >= 1) { vluchten.splice(i, 1); hopen.splice(hopen.indexOf(v.h), 1); if (v.klaar) v.klaar(); } }
     if (vies) tekenFiches();
   }
-  return { groep, weg, vast, BOL, KR, doekje, soortje, LT, ovaal, paviljoen, maakGast, E, OPEN, DICHT, kaarten, leg, kaartStap, wissel, hopen, vluchten, hoop, schuif, vers: () => { vies = true; }, ficheStap, opruimen() { scene.remove(groep); weg.forEach((x) => x.dispose()); } };
+  // Stip bestaat uit ruim zestig losse stukjes die elk een schaduw tekenen. Eén onzichtbare bol geeft dezelfde vlek op de vloer
+  const schaduwM = vast(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })), lichteStip = (stip) => { stip.pak.traverse((o) => { o.castShadow = false; }); const b = new THREE.Mesh(BOL, schaduwM); b.scale.setScalar(.56); b.position.y = .62; b.castShadow = true; stip.pak.add(b); const uit = stip.opruimen; stip.opruimen = () => { stip.pak.remove(b); uit(); }; return stip; };
+  return { lichteStip, groep, weg, vast, BOL, KR, doekje, soortje, LT, ovaal, paviljoen, maakGast, E, OPEN, DICHT, kaarten, leg, kaartStap, wissel, hopen, vluchten, hoop, schuif, vers: () => { vies = true; }, ficheStap, opruimen() { scene.remove(groep); weg.forEach((x) => x.dispose()); } };
 }
 
 // knoppen en vensters. on = vak onderin, over = vak over het hele scherm

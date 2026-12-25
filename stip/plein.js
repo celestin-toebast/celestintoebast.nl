@@ -30,7 +30,7 @@ export const POORTEN = [
   met(spel('teken', 'Tekenraden', 'De één tekent, de ander raadt', 0xff7ad0, 'tekenraden', punten('teken', ' goed')), { eigen: true }),
   { ...spel('vonk', 'Vonk en Vloed', 'Klim samen een toren op, met vuur en water', 0x4fa8ff, 'vonkEnVloed', (s) => { const v = s.vonk || {}, n = (v.ster || []).reduce((a, b) => a + (b || 0), 0); return v.open ? `Sterren: ${n} van 18` : ''; }), samen: true },
   { ...spel('bord', 'Bordspellen', 'Vier op een rij, Ganzenbord, Zeeslag, Drakenstapel en Kikkerdam', 0xffb84a, 'bordspellen', (s) => { const n = ['vier', 'gans', 'zee', 'kaart', 'dam'].reduce((a, k) => a + ((s.bord || {})[k] || 0), 0); return n ? `Gewonnen: ${n}` : ''; }), samen: true },
-  spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''),
+  { ...spel('casino', 'Casino', 'Blackjack, roulette en poker met speelfiches', 0x2fd07a, 'casino', (s) => s.casinoFiches ? `Fiches: ${s.casinoFiches}` : ''), samen: true },
   { ...spel('knal', 'Drakenknal', 'Schiet om de beurt, de grond gaat kapot', 0xff6a3a, 'drakenknal', (s) => s.knal ? `Gewonnen: ${s.knal}` : ''), samen: true },
   { ...spel('baas', 'Eindbazen', 'Versla een reuzendraak, samen of alleen', 0xff4a3a, 'eindbazen', (s) => { const n = ((s.baas || {}).win || []).filter((x) => x).length; return n ? `Verslagen: ${n} van 3` : ''; }), samen: true },
   { ...spel('wok', 'Wokchaos', 'Kook samen zo veel mogelijk gerechten', 0xff8a3a, 'wokchaos', punten('wok', ' punten')), samen: true },
