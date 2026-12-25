@@ -50,8 +50,8 @@ export function maakKit(ctx, O, { BLAD = 1, nk = 15, nf = 420, hef = () => .04 }
   function paviljoen(meer) { const b = S.bouwer(), L = b.leg;
     const schijf = (r, h, d) => S.draai([[0, 0], [r * d, 0], [r, .1], [r, h - .12], [r - .03, h - .04], [r - .12, h], [0, h]], 64);
     L('rots', S.rots(4, 4), K.rotsLicht, [0, -6.6, -2], [10.5, 6, 11], null, .9, K.rots); L('steen', schijf(9.2, .7, .97), K.steen, [0, -.76, -2], 1, null, .9, K.steenDonker); L('goud', S.vormen.ring, K.goud, [0, -.06, -2], [8.9, 8.9, .6], [Math.PI / 2, 0, 0]);
-    // rood tapijt met gouden randen
-    L('stof', S.draai([[4.9, 0], [4.86, .035], [0, .035]], 64), 0x7a1626, [0, -.06, -.4], [.92, 1, 1.12], null, 1.05); for (const r of [4.5, 4.3]) L('stof', S.vormen.ring, K.goud, [0, -.025, -.4], [r * .92, r * 1.12, r > 4.4 ? .5 : .18], [Math.PI / 2, 0, 0], .9);
+    // licht tapijt met een rode en een gouden rand: zo springen Stip, de tafels en de dieren eruit
+    const mat = (r0, r1, h, k, kr) => { const g = S.draai(r0 ? [[r1, h - .02], [r1 - .02, h], [r0 + .02, h], [r0, h - .02]] : [[r1, 0], [r1 - .04, h], [0, h]], 72); L('stof', g, k, [0, -.06, -.4], [.92, 1, 1.12], null, kr); g.dispose(); }; mat(0, 4.9, .035, 0xb98a5a, 1); mat(4.42, 4.86, .042, K.stof, .8); mat(4.24, 4.34, .043, K.goud, .8); mat(3.05, 3.15, .043, K.stof, .8);
     meer(b);
     // maanpoort achterin, met wanden en een dak
     const Z = -7.2; L('steen', S.doos(13.4, .5, 1.1, .08), K.steen, [0, .15, Z], 1, null, 1, K.steenDonker); for (const k of [-1, 1]) { L('lak', S.doos(3.5, 3.3, .3, .05), K.lak, [k * 4.95, 2.05, Z], 1, null, 1, K.lakDonker); for (const y of [.62, 3.55]) L('goud', S.doos(3.5, .09, .36, .03), K.goud, [k * 4.95, y, Z]); for (const x of [3.2, 6.7]) { L('lak', S.zuil, K.lak, [k * x, 0, Z + .1], [.27, 5.4, .27], null, 1.15, K.lakDonker); for (const y of [.35, .75, 4.9]) L('goud', S.vormen.rol, K.goud, [k * x, y, Z + .1], [.3, .13, .3]); } }
