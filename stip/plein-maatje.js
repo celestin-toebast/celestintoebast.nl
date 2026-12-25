@@ -17,7 +17,7 @@ const SOORT = {
 };
 
 export function maakMaatje(THREE, S0, id) {
-  const Z = SOORT[id], weg = [], vast = (x) => { weg.push(x); return x; }, S = { ...S0, draai: (...a) => vast(S0.draai(...a)) }, V = S.vormen, groep = new THREE.Group(), lijf = new THREE.Group(); groep.add(lijf);
+  const Z = SOORT[id], weg = [], vast = (x) => { weg.push(x); return x; }, S = { ...S0, draai: (...a) => vast(S0.draai(...a)) }, V = { ...S.vormen, bol: vast(new THREE.SphereGeometry(1, 18, 12)) }, groep = new THREE.Group(), lijf = new THREE.Group(); groep.add(lijf);
   // melk = doorschijnend (spook), ijs = vleugeltje. Die twee legt de bouwer niet zelf, dus eigen materiaal
   const eigen = { melk: () => vast(S.mat('glad', { vertexColors: true, transparent: true, opacity: .86, roughness: .35, emissive: 0x5a78d8, emissiveIntensity: .38 })), ijs: () => vast(S.mat('glad', { vertexColors: true, transparent: true, opacity: .55, roughness: .12, side: THREE.DoubleSide, emissive: 0x9adcff, emissiveIntensity: .3 })) };
   const mats = {}, maak = (doe) => { const g = new THREE.Group(), b = S.bouwer(), los = {}; doe((s, ...r) => { if (eigen[s]) (los[s] = los[s] || S.bouwer()).leg('glad', ...r); else b.leg(s, ...r); }, V, S); for (const [s, q] of [['', b], ...Object.entries(los)]) { const k = q.klaar(); k.traverse((o) => { if (!o.isMesh) return; vast(o.geometry); o.castShadow = true; o.receiveShadow = false; if (s) o.material = mats[s] = mats[s] || eigen[s](); }); g.add(k); } return g; };

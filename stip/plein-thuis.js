@@ -5,7 +5,7 @@ const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 
 export function maakThuis(THREE, { wereld, scene, grond, huis, kist }) {
   const S = wereld.S, K = S.K, V = S.vormen, weg = [], vast = (x) => { weg.push(x); return x; }, groep = new THREE.Group(); scene.add(groep); wereld.thuis.push(groep);
-  const zet = (b, ouder, schaduw = true) => { const g = b.klaar(schaduw); ouder.add(g); return g; };
+  const zet = (b, ouder, schaduw = true) => { const g = b.klaar(schaduw); g.traverse((o) => { if (o.isMesh && !['dak', 'stof', 'lak'].includes(o.name)) o.castShadow = false; }); ouder.add(g); return g; };   // alleen de grote stukken geven schaduw
 
   /* ---------- het huisje: ronde deur, warme ramen, een dak met krullen en een schoorsteen. +z = de voorkant, 0 = waar je voor de deur staat ---------- */
   const H = new THREE.Group(), hy = grond.hoogte(huis.x - Math.sin(huis.draai) * 2.6, huis.z - Math.cos(huis.draai) * 2.6); H.position.set(huis.x, Math.max(0, hy), huis.z); H.rotation.y = huis.draai; groep.add(H);
