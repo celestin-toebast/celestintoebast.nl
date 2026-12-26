@@ -42,7 +42,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 #vonken b{position:absolute;bottom:-20px;width:12px;height:12px;border-radius:50%;background:radial-gradient(#fff,#ffe58a 35%,#ffd24a00 70%);animation:stijg 9s linear infinite}
 #vonken{inset:0;pointer-events:none}
 /* rechtop: logo boven, figuren eronder */
-@media (max-aspect-ratio:1/1){#links{left:6vw;right:6vw;width:auto;justify-content:space-between;padding:max(7vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom))}#helden{right:50%;height:auto;width:92vw;margin-right:-46vw;bottom:24%}#helden img{width:100%;height:auto}#tik{text-align:center;font-size:min(9vw,46px);transform-origin:50% 50%}#wat{text-align:center}}
+@media (max-aspect-ratio:1/1){#links{left:6vw;right:6vw;width:auto;justify-content:space-between;padding:max(7vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom))}#helden{right:50%;height:auto;width:72vw;margin-right:-36vw;bottom:24%}#helden img{width:100%;height:auto}#tik{text-align:center;font-size:min(9vw,46px);transform-origin:50% 50%}#wat{text-align:center}}
 @keyframes vaar{from{transform:scale(1) translateX(1.5%)}to{transform:scale(1.13) translateX(-2%)}}
 @keyframes draai{to{transform:rotate(360deg)}}
 @keyframes op{from{transform:translateY(70%) scale(.8);opacity:0}}
@@ -119,13 +119,14 @@ if (navigator.standalone === true && Math.min(screen.width, screen.height) < 500
   for (const e of ['touchend', 'touchcancel']) addEventListener(e, x => { if (window.gestart) regel(e === 'touchend' && 'tik'); if (!x.touches.length && window.vingersLos) setTimeout(() => window.vingersLos(), 0); }, true);
 }
 </script>
+<script src="../config.js"></script><script>window.LIJN_CONFIG=window.MIJN_CONFIG||{};window.SPELVERSIE="1798299834-710d24d3"</script><script type="module" src="net/lijn.js?v=46fe4060"></script>
 <script src="index.js?v=b54de01e"></script>
 <script>
 {
-const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 30796636, "index.wasm": 39514754}, TOTAAL = 70311390, PAK = "index.pck?v=fb7d41d9";
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 34000120, "index.wasm": 39514754}, TOTAAL = 73514874, PAK = "index.pck?v=710d24d3";
 for (let i = 0; i < 16; i++) { const b = document.createElement('b'), g = 6 + i * 7 % 12; b.style.cssText = `left:${(i * 37 + 5) % 100}%;width:${g}px;height:${g}px;animation-delay:${-i * 1.37 % 9}s;animation-duration:${7 + i % 5 * 1.4}s`; $('vonken').append(b); }
 const echt = window.fetch.bind(window), raak = matchMedia('(pointer: coarse)').matches;
-const ZINNEN = ['De palmbomen worden water gegeven…', 'Munten worden verstopt…', 'Axa zet haar bril goed…', 'Kwaak oefent zijn salto…', 'De waterval wordt aangezet…', 'Knoest slaapt nog. Ssst…'];
+const ZINNEN = ['De palmbomen worden water gegeven…', 'Munten worden verstopt…', 'Nik doet haar parels om…', 'Cel zet zijn kuif goed…', 'Axa zet haar bril goed…', 'Kwaak oefent zijn salto…', 'De waterval wordt aangezet…', 'Knoest slaapt nog. Ssst…'];
 let binnen = 0, klaar = false, weg = false;
 const stap = n => { binnen += n; const k = Math.min(1, binnen / TOTAAL); $('balk').firstElementChild.style.width = k * 100 + '%'; $('wat').textContent = k < 1 ? ZINNEN[Math.min(ZINNEN.length - 1, Math.floor(k * ZINNEN.length))] : 'Het eiland komt uit de mist…'; };
 // Het programma is in stukken geknipt (een los bestand mag hier niet te groot zijn); plak ze tijdens het laden weer aan elkaar.
