@@ -43,9 +43,6 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 #vonken{inset:0;pointer-events:none}
 /* rechtop: logo boven, figuren eronder */
 @media (max-aspect-ratio:1/1){#links{left:6vw;right:6vw;width:auto;justify-content:space-between;padding:max(7vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom))}#helden{right:50%;height:auto;width:92vw;margin-right:-46vw;bottom:24%}#helden img{width:100%;height:auto}#tik{text-align:center;font-size:min(9vw,46px);transform-origin:50% 50%}#wat{text-align:center}}
-#draai{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;text-align:center;padding:24px;background:#2a2054e6;color:#fff;font:400 26px/1.35 Lilita,ui-rounded,system-ui,sans-serif}
-#draai button{all:unset;padding:12px 22px;border-radius:14px;background:#14b8b0;font-size:19px}
-#draai svg{width:110px;height:110px;animation:kantel 2.4s ease-in-out infinite}
 @keyframes vaar{from{transform:scale(1) translateX(1.5%)}to{transform:scale(1.13) translateX(-2%)}}
 @keyframes draai{to{transform:rotate(360deg)}}
 @keyframes op{from{transform:translateY(70%) scale(.8);opacity:0}}
@@ -55,8 +52,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 @keyframes tol{to{transform:rotate(360deg)}}
 @keyframes klop{50%{transform:scale(1.06)}}
 @keyframes stijg{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}80%{opacity:.8}100%{transform:translate(6vw,-108vh) scale(1.1);opacity:0}}
-@keyframes kantel{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
-@media (prefers-reduced-motion:reduce){#start *,#draai svg{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important}#stralen,#vonken,#logo i{display:none}}
+@media (prefers-reduced-motion:reduce){#start *{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important}#stralen,#vonken,#logo i{display:none}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -75,26 +71,58 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
     </div>
   </div>
 </div>
-<div id="draai"><svg viewBox="0 0 100 100" fill="none" stroke="#ffc83a" stroke-width="6"><rect x="30" y="10" width="40" height="80" rx="9"/><path d="M45 80h10" stroke-linecap="round"/></svg><div>Draai je telefoon een kwartslag.<br>Liggend zie je veel meer van het eiland.</div><button type="button" id="toch">Toch zo spelen</button></div>
+<script>
+// iPhone, app op het beginscherm: na het draaien geeft Safari in innerWidth en innerHeight soms nog (of blijvend) een oude of te kleine maat, en Godot maakt het canvas elk beeldje precies zo groot.
+// Het app-venster is daar altijd het hele scherm, dus nemen we de maat van het scherm zelf, in de stand waarin de telefoon nu is.
+if (navigator.standalone === true && Math.min(screen.width, screen.height) < 500) {
+  const kort = Math.min(screen.width, screen.height), lang = Math.max(screen.width, screen.height), ligt = () => screen.orientation && screen.orientation.type ? screen.orientation.type.startsWith('landscape') : Math.abs(window.orientation || 0) === 90;
+  try { for (const [n, f] of [['innerWidth', () => ligt() ? lang : kort], ['innerHeight', () => ligt() ? kort : lang]]) Object.defineProperty(window, n, { get: f, configurable: true }); } catch (e) { console.warn(e); }
+}
+</script>
 <script>
 // Voor het spel geladen: een vinger is geen muis (Godot zou elke vinger anders ook als muisbeweging tellen), en we onthouden het geluid zodat het stil kan.
 {
+  // Alles wat het spel laat horen gaat door één kraan (gain): die loopt zacht dicht voor het stil wordt en zacht open als het verdergaat, dus nooit een tik of knal.
   const K = window.AudioContext || window.webkitAudioContext, geluid = [];
-  if (K) { const N = class extends K { constructor(...a) { super(...a); geluid.push(this); } }; window.AudioContext = N; if (window.webkitAudioContext) window.webkitAudioContext = N; }
+  if (K) {
+    const N = class extends K {
+      constructor(...a) { super(...a); const k = this.createGain(); k.gain.value = 0; k.connect(super.destination); this._kraan = k; geluid.push(this); this.addEventListener('statechange', () => regel('verandering')); setTimeout(regel, 0); }
+      get destination() { return this._kraan || super.destination; }
+      resume() { return stil ? Promise.resolve() : super.resume(); }   // ook het spel zelf mag het geluid niet aanzetten zolang het stil hoort te zijn
+    };
+    window.AudioContext = N; if (window.webkitAudioContext) window.webkitAudioContext = N;
+  }
   for (const e of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(e, x => { if (x.pointerType === 'touch') x.stopImmediatePropagation(); }, true);
   let stil = false; const reden = new Set();
-  const doe = () => { for (const g of geluid) { if (stil && g.state === 'running') g.suspend(); else if (!stil && g.state !== 'running' && g.state !== 'closed' && window.gestart && !document.getElementById('start')) g.resume().catch(() => {}); } };
-  window.zetStil = (waarom, aan) => { aan ? reden.add(waarom) : reden.delete(waarom); const nu = reden.size > 0; if (nu !== stil) { stil = nu; if (window.spelStil) window.spelStil(stil); } doe(); };
+  // Zet elk geluid zoals het hoort te zijn. Mag altijd en zo vaak je wilt; elke verandering (ook van de iPhone zelf: 'interrupted' bij bellen) komt hier langs.
+  const regel = waarom => {
+    const tik = waarom === 'tik';
+    for (const g of geluid) {
+      if (g.state === 'closed') continue; const k = g._kraan.gain, loopt = g.state === 'running', open = loopt && !stil;
+      if (open !== g._open) { g._open = open; k.cancelScheduledValues(0); if (open) { k.setValueAtTime(0, g.currentTime); k.linearRampToValueAtTime(1, g.currentTime + 0.3); } else if (loopt) { k.setTargetAtTime(0, g.currentTime, 0.012); } else k.value = 0; }
+      // Tijdens een telefoontje ('interrupted') niet tegenwerken; na een tik of terug in beeld wel weer aan.
+      if (stil) { if (loopt && reden.has('weg')) g.suspend(); else if (loopt && !g._straks) g._straks = setTimeout(() => { g._straks = 0; if (stil && g.state === 'running') g.suspend(); }, 90); }   // weg uit beeld: meteen, want een klokje loopt dan misschien niet meer
+      else if (!loopt && (tik || g._liep) && !(waarom === 'verandering' && g.state !== 'suspended')) g.resume().catch(() => {});
+      // Een iPhone zegt na het vergrendelen soms dat het geluid loopt terwijl de klok stilstaat: dan even uit en weer aan.
+      else if (tik && loopt) { const nu = performance.now(); if (g._klok === g.currentTime && nu - g._klokMs > 500) g.suspend().then(() => g.resume()).catch(() => {}); if (g._klok !== g.currentTime) { g._klok = g.currentTime; g._klokMs = nu; } }
+      if (loopt && window.gestart) g._liep = true;
+    }
+    if (window.geluidAan) window.geluidAan(geluidLoopt());
+  };
+  window.geluidLoopt = () => !stil && geluid.some(g => g.state === 'running');
+  window.zetStil = (waarom, aan) => { aan ? reden.add(waarom) : reden.delete(waarom); const nu = reden.size > 0; if (nu !== stil) { stil = nu; if (window.spelStil) window.spelStil(stil); } regel(); };
   window.geluidStand = () => geluid.map(g => g.state).join();
-  document.addEventListener('visibilitychange', () => zetStil('weg', document.hidden)); addEventListener('pagehide', () => zetStil('weg', true)); addEventListener('pageshow', () => zetStil('weg', false));
+  document.addEventListener('visibilitychange', () => zetStil('weg', document.hidden)); addEventListener('pagehide', () => zetStil('weg', true)); addEventListener('pageshow', () => zetStil('weg', false)); addEventListener('focus', () => regel());
+  // Bij het draaien meldt een iPhone soms eerst nog de oude maat: kijk daarom een paar keer na, anders blijft het geluid (en het draaischerm) verkeerd staan.
+  addEventListener('orientationchange', () => { for (const t of [150, 500, 1200]) setTimeout(() => dispatchEvent(new Event('resize')), t); });
   // Na een telefoontje of melding zet een iPhone het geluid pas weer aan na een tik. En: geen vinger meer op het scherm is ook echt alles los.
-  for (const e of ['touchend', 'touchcancel']) addEventListener(e, x => { doe(); if (!x.touches.length && window.vingersLos) setTimeout(() => window.vingersLos(), 0); });
+  for (const e of ['touchend', 'touchcancel']) addEventListener(e, x => { if (window.gestart) regel(e === 'touchend' && 'tik'); if (!x.touches.length && window.vingersLos) setTimeout(() => window.vingersLos(), 0); }, true);
 }
 </script>
 <script src="index.js?v=b54de01e"></script>
 <script>
 {
-const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 30769440, "index.wasm": 39514754}, TOTAAL = 70284194, PAK = "index.pck?v=de271b99";
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 30796636, "index.wasm": 39514754}, TOTAAL = 70311390, PAK = "index.pck?v=fb7d41d9";
 for (let i = 0; i < 16; i++) { const b = document.createElement('b'), g = 6 + i * 7 % 12; b.style.cssText = `left:${(i * 37 + 5) % 100}%;width:${g}px;height:${g}px;animation-delay:${-i * 1.37 % 9}s;animation-duration:${7 + i % 5 * 1.4}s`; $('vonken').append(b); }
 const echt = window.fetch.bind(window), raak = matchMedia('(pointer: coarse)').matches;
 const ZINNEN = ['De palmbomen worden water gegeven…', 'Munten worden verstopt…', 'Axa zet haar bril goed…', 'Kwaak oefent zijn salto…', 'De waterval wordt aangezet…', 'Knoest slaapt nog. Ssst…'];
@@ -112,11 +140,14 @@ const mis = t => { $('wat').textContent = t; $('balk').hidden = true; $('tik').h
 // Het spel (hoofd.gd) roept spelKlaar() als alles klaarstaat. Daarna gaat elke tik dwars door dit scherm heen naar het spel: alleen zo mag een iPhone geluid maken.
 // Zodra het spel de tik heeft, roept het begonnen() en verdwijnt dit scherm.
 window.wachtOpTik = true;
-window.spelKlaar = () => { klaar = true; $('balk').hidden = true; $('wat').textContent = raak ? 'Zet je geluid aan!' : 'Of druk op een toets'; $('tik').textContent = raak ? 'Tik om te beginnen' : 'Klik om te beginnen'; $('tik').hidden = false; $('start').style.pointerEvents = 'none'; $('canvas').focus(); kijk(); window.gestart = true; };
+window.spelKlaar = () => { klaar = true; $('balk').hidden = true; $('wat').textContent = klaarTekst(); $('tik').textContent = raak ? 'Tik om te beginnen' : 'Klik om te beginnen'; $('tik').hidden = false; $('start').style.pointerEvents = 'none'; $('canvas').focus(); window.gestart = true; };
 window.begonnen = () => { weg = true; $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 500); $('canvas').focus(); };
-// Rechtop laat je eerst het laadscherm zien; pas als het spel klaar is vragen we om te draaien.
-let toch = false; const kijk = () => { const r = klaar && !toch && raak && innerHeight > innerWidth; $('draai').style.display = r ? 'grid' : 'none'; zetStil('rechtop', r); };
-$('toch').onclick = () => { toch = true; kijk(); }; addEventListener('resize', kijk);
+// Rechtop spelen mag. Draai je tijdens het spelen naar rechtop, dan gaat het spel op pauze en het geluid uit, tot je zelf verder speelt (hoofd.gd roept speeltDoor) of terugdraait.
+let speelt = false, was = innerHeight > innerWidth;
+const kijk = () => { const r = innerHeight > innerWidth; if (raak && r !== was) zetStil('rechtop', r && speelt); was = r; if (klaar && !weg) $('wat').textContent = klaarTekst(); };
+const klaarTekst = () => !raak ? 'Of druk op een toets' : innerHeight > innerWidth ? 'Zet je geluid aan! Liggend zie je het meest.' : 'Zet je geluid aan!';
+window.speeltDoor = aan => { speelt = aan; zetStil('rechtop', false); };
+for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { kijk(); setTimeout(kijk, 250); setTimeout(kijk, 700); });
 for (const e of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(e, x => x.preventDefault());
 (async () => {
   stap(0); const missen = Engine.getMissingFeatures({ threads: false });

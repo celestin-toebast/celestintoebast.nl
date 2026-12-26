@@ -177,9 +177,21 @@ class GodotProcessor extends AudioWorkletProcessor {
 			if (this.output_buffer.length !== chunk) {
 				this.output_buffer = new Float32Array(chunk);
 			}
-			if (this.output.data_left() >= chunk) {
+			const genoeg = this.output.data_left() >= (this.leeg ? Math.max(chunk, this.output.buffer.length / 2) : chunk);
+			if (!genoeg && !this.leeg) { // de voorraad is op: laat de laatste stand uitsterven
+				this.leeg = true;
+				this.sterkte = 0;
+				for (let ch = 0; ch < output.length; ch++) { const v = this.laatst ? this.laatst[ch] : 0; for (let i = 0; i < output[ch].length; i++) output[ch][i] = v * (1 - (i + 1) / output[ch].length); }
+			}
+			if (genoeg) {
+				this.leeg = false;
 				this.output.read(this.output_buffer);
 				GodotProcessor.write_output(output, this.output_buffer);
+				this.laatst = output.map((k) => k[k.length - 1]);
+				if (this.sterkte < 1) { // na een gat in 20 ms terug
+					const van = this.sterkte; this.sterkte = Math.min(1, van + output[0].length / (sampleRate * 0.02));
+					for (const k of output) for (let i = 0; i < k.length; i++) k[i] *= van + (this.sterkte - van) * i / k.length;
+				}
 				if (!this.threads) {
 					this.port.postMessage({ 'cmd': 'read', 'data': chunk });
 				}
