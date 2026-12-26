@@ -75,11 +75,26 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
     </div>
   </div>
 </div>
-<div id="draai"><svg viewBox="0 0 100 100" fill="none" stroke="#ffc83a" stroke-width="6"><rect x="30" y="10" width="40" height="80" rx="9"/><path d="M45 80h10" stroke-linecap="round"/></svg><div>Draai je telefoon een kwartslag.<br>Dan begint het avontuur.</div><button type="button" id="toch">Toch zo spelen</button></div>
+<div id="draai"><svg viewBox="0 0 100 100" fill="none" stroke="#ffc83a" stroke-width="6"><rect x="30" y="10" width="40" height="80" rx="9"/><path d="M45 80h10" stroke-linecap="round"/></svg><div>Draai je telefoon een kwartslag.<br>Liggend zie je veel meer van het eiland.</div><button type="button" id="toch">Toch zo spelen</button></div>
+<script>
+// Voor het spel geladen: een vinger is geen muis (Godot zou elke vinger anders ook als muisbeweging tellen), en we onthouden het geluid zodat het stil kan.
+{
+  const K = window.AudioContext || window.webkitAudioContext, geluid = [];
+  if (K) { const N = class extends K { constructor(...a) { super(...a); geluid.push(this); } }; window.AudioContext = N; if (window.webkitAudioContext) window.webkitAudioContext = N; }
+  for (const e of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(e, x => { if (x.pointerType === 'touch') x.stopImmediatePropagation(); }, true);
+  let stil = false; const reden = new Set();
+  const doe = () => { for (const g of geluid) { if (stil && g.state === 'running') g.suspend(); else if (!stil && g.state !== 'running' && g.state !== 'closed' && window.gestart && !document.getElementById('start')) g.resume().catch(() => {}); } };
+  window.zetStil = (waarom, aan) => { aan ? reden.add(waarom) : reden.delete(waarom); const nu = reden.size > 0; if (nu !== stil) { stil = nu; if (window.spelStil) window.spelStil(stil); } doe(); };
+  window.geluidStand = () => geluid.map(g => g.state).join();
+  document.addEventListener('visibilitychange', () => zetStil('weg', document.hidden)); addEventListener('pagehide', () => zetStil('weg', true)); addEventListener('pageshow', () => zetStil('weg', false));
+  // Na een telefoontje of melding zet een iPhone het geluid pas weer aan na een tik. En: geen vinger meer op het scherm is ook echt alles los.
+  for (const e of ['touchend', 'touchcancel']) addEventListener(e, x => { doe(); if (!x.touches.length && window.vingersLos) setTimeout(() => window.vingersLos(), 0); });
+}
+</script>
 <script src="index.js?v=b54de01e"></script>
 <script>
 {
-const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 30767520, "index.wasm": 39514754}, TOTAAL = 70282274, PAK = "index.pck?v=dbd8678d";
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 30769440, "index.wasm": 39514754}, TOTAAL = 70284194, PAK = "index.pck?v=de271b99";
 for (let i = 0; i < 16; i++) { const b = document.createElement('b'), g = 6 + i * 7 % 12; b.style.cssText = `left:${(i * 37 + 5) % 100}%;width:${g}px;height:${g}px;animation-delay:${-i * 1.37 % 9}s;animation-duration:${7 + i % 5 * 1.4}s`; $('vonken').append(b); }
 const echt = window.fetch.bind(window), raak = matchMedia('(pointer: coarse)').matches;
 const ZINNEN = ['De palmbomen worden water gegeven…', 'Munten worden verstopt…', 'Axa zet haar bril goed…', 'Kwaak oefent zijn salto…', 'De waterval wordt aangezet…', 'Knoest slaapt nog. Ssst…'];
@@ -100,7 +115,7 @@ window.wachtOpTik = true;
 window.spelKlaar = () => { klaar = true; $('balk').hidden = true; $('wat').textContent = raak ? 'Zet je geluid aan!' : 'Of druk op een toets'; $('tik').textContent = raak ? 'Tik om te beginnen' : 'Klik om te beginnen'; $('tik').hidden = false; $('start').style.pointerEvents = 'none'; $('canvas').focus(); kijk(); window.gestart = true; };
 window.begonnen = () => { weg = true; $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 500); $('canvas').focus(); };
 // Rechtop laat je eerst het laadscherm zien; pas als het spel klaar is vragen we om te draaien.
-let toch = false; const kijk = () => { $('draai').style.display = klaar && !toch && raak && innerHeight > innerWidth ? 'grid' : 'none'; };
+let toch = false; const kijk = () => { const r = klaar && !toch && raak && innerHeight > innerWidth; $('draai').style.display = r ? 'grid' : 'none'; zetStil('rechtop', r); };
 $('toch').onclick = () => { toch = true; kijk(); }; addEventListener('resize', kijk);
 for (const e of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(e, x => x.preventDefault());
 (async () => {
