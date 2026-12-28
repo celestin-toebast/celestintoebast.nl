@@ -1,5 +1,5 @@
 // Het tv-scherm: het eiland op de tv, met 1 tot 4 telefoons als bediening. tv/index.html roept start() aan.
-// tv-lijn.js = verbinding, tv-quiz.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen (tv-flits-mee.js = Halsoverkop op de telefoon), tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
+// tv-lijn.js = verbinding, tv-quiz.js, tv-trivia.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen (tv-flits-mee.js = Halsoverkop op de telefoon), tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
 // Een spel is maak(t) -> { stap(dt), doe(speler, keuze), lijn(speler, stuk), wissel() }. t = de regie hieronder.
 // Mag ook: teken() (tekent zelf het hele beeld, geeft true als dat gelukt is), midden (plek van het licht), rtc(speler, sein), wek() en sluit().
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
@@ -8,6 +8,7 @@ await new Promise((ok) => { const l = document.createElement('link'); l.rel = 's
 
 export const SPELLEN = [
   { id: 'flits', naam: 'Halsoverkop', wat: 'Tien malle opdrachten van een paar tellen', min: 2, laad: async () => (await haal('./tv-flits.js')).flits },
+  { id: 'trivia', naam: 'Drakentrivia', wat: 'Quizshow in vijf rondes, met inzetten en een finale', min: 1, laad: async () => (await haal('./tv-trivia.js')).trivia },
   { id: 'quiz', naam: 'Drakenquiz', wat: 'Twaalf vragen, iedereen antwoordt tegelijk', min: 1, laad: async () => (await haal('./tv-quiz.js')).quiz },
   { id: 'teken', naam: 'Teken en raad', wat: 'Eén tekent op de telefoon, de rest raadt', min: 2, laad: async () => (await haal('./tv-teken.js')).teken },
   { id: 'kart', naam: 'Drakenkart', wat: 'Racen met auto’s en motoren, je telefoon is het stuur', min: 1, laad: async () => (await haal('./tv-kart.js')).kart }
@@ -68,7 +69,7 @@ export async function start({ ouder = document.body, lus = true, code = tvCode()
     // figuur van een speler, om er in een spel iets mee te doen (ex hierboven). vrij() zet alles weer recht
     fig: (sp) => figuren.get(sp), vonkBij(sp, n = 20, o = {}, hoog = 1) { const f = figuren.get(sp); if (f) vonkjes(n, f.houder.position.x, f.houder.position.y + hoog, Z + .3, { kleur: 0xffc040, kracht: 3, spreid: 4, op: 4, maat: .08, ...o }); }, toneel, Z, S: wereld.S,
     vrij() { figuren.forEach((f) => { Object.assign(f.ex, ruw()); f.bezet = false; }); }, gebaar, kroon() { const k = kop(); zetKroon(k ? figuren.get(k) : null); namen(); }, stand: (kop, onder) => tussenstand(kop, onder), standKlaar: () => !standT || standT.t > 4.2, erepodium: (o) => erepodium(o), podiumWeg: () => eindWeg(),
-    punten(sp, p) { sp.punten += p; namen(); const f = figuren.get(sp); if (!p || !f || !f.bord) return; const e = document.createElement('em'); e.textContent = '+' + p; f.bord.append(e); setTimeout(() => e.remove(), 1500); },
+    punten(sp, p) { sp.punten += p; namen(); const f = figuren.get(sp); if (!p || !f || !f.bord) return; const e = document.createElement('em'); e.textContent = (p > 0 ? '+' : '−') + Math.abs(p); if (p < 0) e.className = 'min'; f.bord.append(e); setTimeout(() => e.remove(), 1500); },
     wolk(sp, tekst, tijd = 2600) { const f = figuren.get(sp); if (!f || !f.bord) return; const w = f.bord.querySelector('.tv-wolk'); w.textContent = tekst; w.hidden = false; clearTimeout(f.wk); f.wk = setTimeout(() => { w.hidden = true; }, tijd); },
     vonk(sp) { const f = figuren.get(sp); if (f) vonkjes(34, f.houder.position.x, 1.6 + f.houder.position.y, Z, { kleur: 0xffc040, kracht: 3, spreid: 4, op: 4, maat: .08 }); },
     roep(tekst, ms = 1500) { const e = $('.tv-roep'); e.textContent = tekst; e.classList.remove('aan'); void e.offsetWidth; e.style.animationDuration = ms + 'ms'; e.classList.add('aan'); clearTimeout(roepKlok); roepKlok = setTimeout(() => e.classList.remove('aan'), ms); },
