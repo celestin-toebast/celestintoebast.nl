@@ -1,5 +1,5 @@
 // Het tv-scherm: het eiland op de tv, met 1 tot 4 telefoons als bediening. tv/index.html roept start() aan.
-// tv-lijn.js = verbinding, tv-quiz.js, tv-trivia.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen (tv-flits-mee.js = Halsoverkop op de telefoon), tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
+// tv-lijn.js = verbinding, tv-quiz.js, tv-trivia.js, tv-show.js, tv-teken.js en tv-kart.js en tv-flits.js = de spellen (tv-flits-mee.js = Halsoverkop op de telefoon), tv-podium.js = het erepodium, tv-mee.js = wat er op de telefoon staat. Nieuw spel = een regel in SPELLEN plus een bestand.
 // Een spel is maak(t) -> { stap(dt), doe(speler, keuze), lijn(speler, stuk), wissel() }. t = de regie hieronder.
 // Mag ook: teken() (tekent zelf het hele beeld, geeft true als dat gelukt is), midden (plek van het licht), rtc(speler, sein), wek() en sluit().
 const V = new URL(import.meta.url).search, haal = (f) => import(new URL(f + V, import.meta.url));
@@ -7,6 +7,7 @@ const [{ THREE, maakPodium, maakKrul }, W, { PERSONAGES, EDITIES, maakBolletje, 
 await new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./tv.css' + V, import.meta.url); l.onload = l.onerror = ok; document.head.append(l); });
 
 export const SPELLEN = [
+  { id: 'show', naam: 'De Stipshow', wat: 'Lange quizavond met Stip als presentator, kies je categorie', min: 1, laad: async () => (await haal('./tv-show.js')).show },
   { id: 'flits', naam: 'Halsoverkop', wat: 'Tien malle opdrachten van een paar tellen', min: 2, laad: async () => (await haal('./tv-flits.js')).flits },
   { id: 'trivia', naam: 'Drakentrivia', wat: 'Quizshow in vijf rondes, met inzetten en een finale', min: 1, laad: async () => (await haal('./tv-trivia.js')).trivia },
   { id: 'quiz', naam: 'Drakenquiz', wat: 'Twaalf vragen, iedereen antwoordt tegelijk', min: 1, laad: async () => (await haal('./tv-quiz.js')).quiz },
