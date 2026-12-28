@@ -4,18 +4,40 @@
 <link rel="icon" href="../icons/icon-192.png">
 <style>
 html,body{height:100%;margin:0;background:#0f1338;color:#fff;overflow:hidden;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
-.begin{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:24px;box-sizing:border-box}
-.begin h1{margin:0;font-size:52px;letter-spacing:-.02em}.begin p{margin:0;max-width:560px;color:#c9cff0;font-size:20px;line-height:1.5}
-.begin button{height:62px;padding:0 44px;border:0;border-radius:18px;background:linear-gradient(#ffdc8c,#f0ac3c);color:#2a1600;font:700 21px/1 inherit;font-family:inherit;cursor:pointer}.begin button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.begin{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+.begin h1{margin:18px 0;font-size:52px;line-height:1.15;letter-spacing:-.02em}.begin p{margin:0 0 24px;max-width:560px;color:#c9cff0;font-size:20px;line-height:1.5}
+.begin button{height:62px;padding:0 44px;border:0;border-radius:18px;background:linear-gradient(#ffdc8c,#f0ac3c);color:#2a1600;font-family:inherit;font-weight:700;font-size:21px;line-height:1;cursor:pointer}.begin button:focus{outline:3px solid #fff;outline-offset:3px}
+.begin .fout{margin:24px 0 0;max-width:900px;font-size:17px;color:#ffd99a;word-wrap:break-word}
 </style></head>
-<body><!-- Tv-scherm: open dit op een laptop en zet het op de tv. Zonder inloggen, hier staat niets uit Stip zelf. -->
-<main class="begin"><img src="../icons/stip.png?v=91" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button></main>
-<script src="../config.js?v=91"></script>
-<script type="module">
-const V = '?v=91', b = document.getElementById('b'), t = document.getElementById('t'); let slot = null;
-const wakker = async () => { try { if (document.visibilityState === 'visible') slot = await navigator.wakeLock.request('screen'); } catch (e) { /* mag niet altijd */ } };
-b.onclick = async () => {
-  b.disabled = true; b.textContent = 'Laden…'; if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); wakker(); document.addEventListener('visibilitychange', wakker);
-  try { const tv = await (await import('../stip/tv.js' + V)).start(); tv.wek(); addEventListener('pointerdown', tv.wek); document.querySelector('.begin').remove(); } catch (e) { console.warn(e); b.disabled = false; b.textContent = 'Opnieuw'; t.textContent = 'Dat lukte niet. Kijk of je internet hebt en probeer het nog eens.'; }
-};
+<body><!-- Tv-scherm: open dit op een laptop en zet het op de tv, of open het in de browser van de tv zelf. Zonder inloggen, hier staat niets uit Stip zelf. -->
+<main class="begin"><img src="../icons/stip.png?v=92" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button><p class="fout" id="f" hidden></p></main>
+<script src="../config.js?v=92"></script>
+<!-- Apart, want een heel oude browser struikelt over deze regel. Dan bestaat haal3d niet en komt de lichte versie -->
+<script>window.haal3d = function (u) { return import(u); };</script>
+<script>
+// Dit stuk moet elke tv snappen: alleen oude, gewone JavaScript. Een tv zelf krijgt de lichte versie zonder 3D (licht/licht.js, zie licht/bouw.mjs), een laptop het 3D-eiland. Lukt 3D niet, dan ook de lichte.
+(function () {
+  var V = '?v=92', b = document.getElementById('b'), t = document.getElementById('t'), f = document.getElementById('f'), ua = navigator.userAgent, slot = null, wat = '';
+  var isTv = /Tizen|SMART-?TV|Web0S|WebOS|NetCast|HbbTV|VIDAA|BRAVIA|GoogleTV|Android TV|AFT[A-Z]|CrKey/i.test(ua); if (/[?&]3d/.test(location.search)) isTv = false; if (/[?&]licht/.test(location.search)) isTv = true;
+  if (isTv) t.textContent = 'Klik op Start en scan daarna met je telefoon de code die in beeld komt.';
+  function wakker() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (s) { slot = s; }, function () {}); } catch (e) { /* mag niet altijd */ } }
+  function klaar(tv) { tv.wek(); window.addEventListener('pointerdown', tv.wek); window.addEventListener('keydown', tv.wek); var m = document.querySelector('.begin'); m.parentNode.removeChild(m); }
+  // de echte fout en de versie van de browser komen in beeld: dan zegt een foto van het scherm genoeg
+  function mis(e) {
+    var v = /Chrome\/[\d.]+/.exec(ua) || /(?:Firefox|Version)\/[\d.]+/.exec(ua), tz = /Tizen [\d.]+/.exec(ua); b.disabled = false; b.textContent = 'Opnieuw'; t.textContent = 'Dat lukte niet. Maak een foto van dit scherm, dan is te zien waar het aan ligt.';
+    f.hidden = false; f.textContent = (wat ? wat + ' | ' : '') + 'Fout: ' + (e && e.message || e) + ' | ' + (v ? v[0] : ua) + (tz ? ' | ' + tz[0] : '') + ' | versie ' + V.slice(3);
+  }
+  function licht() {
+    if (window.tvLicht) { try { klaar(window.tvLicht()); } catch (e) { ruim(); mis(e); } return; }
+    var s = document.createElement('script'), laatste = null, luister = function (e) { laatste = e.message; }; window.addEventListener('error', luister); s.src = 'licht/licht.js' + V;
+    s.onload = function () { window.removeEventListener('error', luister); if (window.tvLicht) licht(); else mis(laatste || 'licht.js start niet'); }; s.onerror = function () { window.removeEventListener('error', luister); mis('licht.js komt niet binnen'); }; document.body.appendChild(s);
+  }
+  function ruim() { var l = document.querySelectorAll('.tv'); for (var i = 0; i < l.length; i++) l[i].parentNode.removeChild(l[i]); }
+  b.onclick = function () {
+    b.disabled = true; b.textContent = 'Laden…'; f.hidden = true; wat = ''; var d = document.documentElement; try { var p = d.requestFullscreen && d.requestFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* dan niet beeldvullend */ }
+    wakker(); document.addEventListener('visibilitychange', wakker); if (isTv || !window.haal3d) return licht();
+    window.haal3d(new URL('../stip/tv.js' + V, location.href).href).then(function (m) { return m.start(); }).then(klaar).catch(function (e) { console.warn(e); wat = '3D: ' + (e && e.message || e); ruim(); licht(); });
+  };
+  b.focus();
+})();
 </script></body></html>
