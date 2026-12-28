@@ -1,10 +1,11 @@
 // De lichte versie van het tv-scherm, voor de browser in een tv zelf (Samsung, LG en dergelijke). Zonder 3D: het eiland is een plaat en de draken zijn plaatjes.
-// Zelfde verbinding, zelfde telefoons en zelfde spellen als tv.js: tv-lijn.js, tv-quiz.js en tv-teken.js worden hier ongewijzigd gebruikt.
+// Zelfde verbinding, zelfde telefoons en zelfde spellen als tv.js: tv-lijn.js, tv-quiz.js, tv-trivia.js en tv-teken.js worden hier ongewijzigd gebruikt.
 // Oude tv's kennen nieuwe code niet. Daarom laadt de tv dit bestand niet zelf, maar tv/licht/licht.js, gemaakt met tv/licht/bouw.mjs. Na een wijziging hier of in die bestanden: opnieuw bouwen.
 import { maakZaal, linkMee, tvCode } from './tv-lijn.js';
 import { kan } from './samen.js';
 import { qrSvg } from './qr.js';
 import { quiz } from './tv-quiz.js';
+import { trivia } from './tv-trivia.js';
 import { teken } from './tv-teken.js';
 import groot from './tv.css';
 import klein from './tv-licht.css';
@@ -12,6 +13,7 @@ import klein from './tv-licht.css';
 if (!String.prototype.padStart) String.prototype.padStart = function (n, c) { let t = String(this); while (t.length < n) t = c + t; return t; };   // voor tv's uit 2018 (qr.js gebruikt dit)
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SPELLEN = [
+  { id: 'trivia', naam: 'Drakentrivia', wat: 'Quizshow in vijf rondes, met inzetten en een finale', min: 1, maak: trivia },
   { id: 'quiz', naam: 'Drakenquiz', wat: 'Twaalf vragen, iedereen antwoordt tegelijk', min: 1, maak: quiz },
   { id: 'teken', naam: 'Teken en raad', wat: 'Eén tekent op de telefoon, de rest raadt', min: 2, maak: teken }
 ];
@@ -60,7 +62,7 @@ export function start({ map = 'licht/', code = tvCode() } = {}) {
     merk(sp, tekst = '') { const f = figuren.get(sp); if (f) { f.merk = tekst; namen(); } }, merkWeg() { figuren.forEach((f) => { f.merk = ''; }); namen(); },
     kroon() { const l = zaal.aan().sort((a, b) => b.punten - a.punten); zetKroon(l.length > 1 && l[0].punten > l[1].punten ? l[0] : null); },
     stand: (kop, onder) => tussenstand(kop, onder), standKlaar: () => !standT || standT.t > 4.2,
-    punten(sp, p) { sp.punten += p; namen(); const f = figuren.get(sp); if (!p || !f) return; const e = document.createElement('em'); e.textContent = '+' + p; f.bord.append(e); setTimeout(() => e.remove(), 1500); },
+    punten(sp, p) { sp.punten += p; namen(); const f = figuren.get(sp); if (!p || !f) return; const e = document.createElement('em'); e.textContent = (p > 0 ? '+' : '−') + Math.abs(p); if (p < 0) e.className = 'min'; f.bord.append(e); setTimeout(() => e.remove(), 1500); },
     wolk(sp, tekst, ms = 2600) { const f = figuren.get(sp); if (!f) return; const w = f.bord.querySelector('.tv-wolk'); w.textContent = tekst; w.hidden = false; clearTimeout(f.wk); f.wk = setTimeout(() => { w.hidden = true; }, ms); },
     klaar: () => uitslag(), lobby: () => lobby()
   };
