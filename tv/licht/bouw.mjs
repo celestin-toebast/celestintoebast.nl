@@ -1,5 +1,5 @@
 // Maakt licht.js: de lichte tv-versie in één bestand dat ook oude tv-browsers snappen (gebouwd voor Chromium 56 en nieuwer, getest vanaf 63).
-// Nodig na een wijziging in stip/: tv-licht.js, tv-licht.css, tv.css, tv-lijn.js, samen.js, qr.js, tv-quiz.js, tv-trivia.js, tv-teken.js, plein-vragen.js of plein-woorden.js.
+// Nodig na een wijziging in stip/: tv-licht.js, tv-licht.css, tv.css, tv-lijn.js, samen.js, qr.js, tv-quiz.js, tv-trivia.js, tv-show.js, tv-teken.js, plein-vragen.js of plein-woorden.js.
 // Eenmalig ergens buiten deze map: npm i esbuild. Dan hier: NODE_PATH=<die map>/node_modules node tv/licht/bouw.mjs
 import { createRequire } from 'module'; import { readFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path';
 const { build, transform } = createRequire(import.meta.url)('esbuild'), hier = path.dirname(fileURLToPath(import.meta.url)), stip = path.join(hier, '../../stip'), DOEL = ['chrome56'];

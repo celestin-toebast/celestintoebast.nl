@@ -844,3 +844,118 @@ Hoeveel symfonieën maakte Beethoven af?|9|1|50|1|symfonieën
 Hoe oud werd Mozart?|35|15|95|1|jaar oud
 Hoe oud werd Vincent van Gogh?|37|15|95|1|jaar oud
 Hoe oud werd Rembrandt?|63|15|95|1|jaar oud`).map(([v, a, min, max, stap, een]) => ({ v, a: +a, min: +min, max: +max, stap: +stap, een: een || '' }));
+
+// MEER: extra onderwerpen voor de Stipshow op de tv (tv-show.js), zelfde opzet als SOORTEN. Elk weetje is op 28-12-2026 nagezocht (vooral Engelse Wikipedia, uitdrukkingen bij Onze Taal en de Radboud Universiteit).
+export const MEER = {
+  vroeger: ['Geschiedenis', vr(`
+1|Waar botste de Titanic tegenaan?|Een ijsberg|Een rots|Een ander schip|Een walvis
+1|Hoe heette een koning in het oude Egypte?|Farao|Keizer|Tsaar|Sultan
+1|Wie voer in 1492 over de oceaan naar Amerika?|Christoffel Columbus|Michiel de Ruyter|Willem Barentsz|James Cook
+1|Wie vochten er in de arena’s van de Romeinen?|Gladiatoren|Ridders|Samoerai|Musketiers
+1|Welke stad was op 6 augustus 1945 doelwit van een atoombom?|Hiroshima|Tokio|Osaka|Kyoto
+1|Hoe heette de koningin van Nederland vóór Beatrix?|Juliana|Wilhelmina|Emma|Máxima
+1|Wie was de eerste president van de Verenigde Staten?|George Washington|Abraham Lincoln|John F. Kennedy|Thomas Jefferson
+2|In welk jaar zonk de Titanic?|1912|1902|1922|1932
+2|Bij welke plaats werd Napoleon in 1815 verslagen?|Waterloo|Parijs|Moskou|Wenen
+2|Welke vulkaan verwoestte de stad Pompeï?|Vesuvius|Etna|Stromboli|Fuji
+2|Wie vond in 1922 het graf van farao Toetanchamon?|Howard Carter|Neil Armstrong|Charles Darwin|James Cook
+2|Hoe heet het beeldschrift van de oude Egyptenaren?|Hiërogliefen|Runen|Spijkerschrift|Braille
+2|In welk jaar begon de Eerste Wereldoorlog?|1914|1904|1918|1939
+2|In welk jaar eindigde de Eerste Wereldoorlog?|1918|1914|1925|1945
+2|In welk Frans gebied landden de geallieerden op D-Day?|Normandië|Bretagne|Provence|Elzas
+2|Waar staat de V van de VOC voor?|Verenigde|Vaderlandse|Verre|Vrije
+2|Wie werd in 1994 president van Zuid-Afrika?|Nelson Mandela|Barack Obama|Desmond Tutu|Kofi Annan
+2|In welke stad werd president Kennedy in 1963 vermoord?|Dallas|New York|Chicago|Washington
+2|Uit welke haven vertrok de Titanic voor zijn eerste reis?|Southampton|Rotterdam|New York|Hamburg
+3|Op welk eiland werd Napoleon geboren?|Corsica|Elba|Sicilië|Sint-Helena
+3|Op welk eiland stierf Napoleon?|Sint-Helena|Elba|Corsica|Malta
+3|Welke rivier stak Julius Caesar over in 49 voor Christus?|Rubicon|Tiber|Rijn|Donau
+3|Wie was de eerste keizer van Rome?|Augustus|Nero|Brutus|Hannibal
+3|Wie hoorde bij de moordenaars van Julius Caesar?|Brutus|Nero|Augustus|Spartacus
+3|Hoe heette het grootste schip van Columbus in 1492?|Santa María|Pinta|Niña|Mayflower
+3|In welk jaar werd de VOC opgericht?|1602|1492|1702|1814
+3|Wie schreef vooral de Amerikaanse Onafhankelijkheidsverklaring?|Thomas Jefferson|George Washington|Abraham Lincoln|Benjamin Franklin
+3|Wie maakte in Europa het drukken met losse letters groot?|Johannes Gutenberg|Erasmus|Leonardo da Vinci|Galileo Galilei
+3|In welk jaar begon de bouw van de Berlijnse Muur?|1961|1945|1953|1975`)],
+  ruimte: ['Ruimte', vr(`
+1|Wat voor hemellichaam is de zon?|Een ster|Een planeet|Een maan|Een komeet
+1|Wat staat er bij een zonsverduistering tussen de zon en de aarde?|De maan|Mars|Venus|Jupiter
+1|Hoe heet het grote ruimtestation waar astronauten wonen?|ISS|NASA|ESA|GPS
+1|Wat voor dier was Laika, dat in 1957 de ruimte in ging?|Een hond|Een aap|Een kat|Een muis
+1|Hoe heet onze eigen planeet?|Aarde|Mars|Venus|Jupiter
+1|Uit welk land kwamen de eerste mensen op de maan?|Verenigde Staten|Rusland|China|Engeland
+1|Welke planeet noemen we de Avondster of de Morgenster?|Venus|Saturnus|Neptunus|Uranus
+2|In welk jaar landden de eerste mensen op de maan?|1969|1959|1979|1989
+2|Wie was de tweede mens op de maan?|Buzz Aldrin|Michael Collins|Joeri Gagarin|André Kuipers
+2|Hoe heette de maanlander van Apollo 11?|Eagle|Columbia|Challenger|Discovery
+2|Hoe heette de eerste satelliet, uit 1957?|Spoetnik 1|Apollo 1|Voyager 1|Hubble
+2|Wie was de eerste vrouw in de ruimte?|Valentina Teresjkova|Sally Ride|Marie Curie|Amelia Earhart
+2|Waardoor is Mars rood?|IJzeroxide, een soort roest|Rode planten|Gloeiende lava|Rode verf
+2|Wat is de Grote Rode Vlek op Jupiter?|Een storm|Een vulkaan|Een zee|Een krater
+2|Tussen welke planeten ligt de planetoïdengordel?|Mars en Jupiter|Aarde en Mars|Venus en Aarde|Saturnus en Uranus
+2|Wat is Pluto volgens sterrenkundigen?|Een dwergplaneet|Een ster|Een maan|Een komeet
+2|Welke Nederlander vloog in 2004 en 2011 naar het ISS?|André Kuipers|Wubbo Ockels|Robbert Dijkgraaf|Christiaan Huygens
+2|Hoe lang doet de maan ongeveer over één rondje om de aarde?|27 dagen|1 dag|7 dagen|365 dagen
+2|Welke planeet staat het derde vanaf de zon?|Aarde|Mars|Venus|Mercurius
+3|Wat is de grootste maan van ons zonnestelsel?|Ganymedes|Titan|Onze eigen maan|Europa
+3|Bij welke planeet hoort de maan Titan?|Saturnus|Jupiter|Mars|Neptunus
+3|Op welke planeet ligt de vulkaan Olympus Mons?|Mars|Venus|Mercurius|Aarde
+3|Hoe heten de twee manen van Mars?|Phobos en Deimos|Io en Europa|Titan en Rhea|Castor en Pollux
+3|Wie ontdekte in 1781 de planeet Uranus?|William Herschel|Galileo Galilei|Isaac Newton|Christiaan Huygens
+3|Welke planeet draait bijna plat op zijn kant?|Uranus|Mars|Saturnus|Jupiter
+3|Wie bleef bij Apollo 11 in een baan om de maan?|Michael Collins|Buzz Aldrin|Neil Armstrong|John Glenn
+3|Welke Nederlander ontdekte de maan Titan?|Christiaan Huygens|Antoni van Leeuwenhoek|André Kuipers|Simon Stevin
+3|Hoeveel manen heeft Venus?|Geen|Eén|Twee|Tien
+3|Met welke raket ging Apollo 11 naar de maan?|Saturnus V|Ariane 5|Falcon 9|Sojoez`)],
+  lichaam: ['Je lichaam', vr(`
+1|Hoe heet het zwarte rondje midden in je oog?|Pupil|Iris|Netvlies|Hoornvlies
+1|Wat beschermen je ribben vooral?|Je hart en longen|Je hersenen|Je knieën|Je oren
+1|Welke bloedcellen brengen zuurstof rond?|Rode bloedcellen|Witte bloedcellen|Bloedplaatjes|Zenuwcellen
+1|Welke pees loopt van je kuit naar je hiel?|Achillespees|Kniepees|Bicepspees|Polspees
+1|Welke darm is langer?|De dunne darm|De dikke darm|Ze zijn even lang|Dat verschilt per dag
+2|Hoeveel ribben heeft een mens normaal?|24|12|18|32
+2|Hoeveel tanden heeft een compleet melkgebit?|20|16|28|32
+2|Welke cellen helpen je tegen ziektes?|Witte bloedcellen|Rode bloedcellen|Bloedplaatjes|Spiercellen
+2|Wat helpt je bloed om te stollen?|Bloedplaatjes|Rode bloedcellen|Maagzuur|Speeksel
+2|Hoe heet het grote bot voor in je onderbeen?|Scheenbeen|Dijbeen|Spaakbeen|Sleutelbeen
+2|Welke spier doet het meeste werk als je ademt?|Het middenrif|De biceps|De kuitspier|De kaakspier
+2|Waar zit je evenwichtsorgaan?|In je oor|In je neus|In je knie|In je maag
+2|Hoe heet de kleurstof in je huid?|Melanine|Insuline|Cafeïne|Chlorofyl
+2|Welk deel van je oog vangt het beeld op?|Het netvlies|Het ooglid|De wimpers|De traanbuis
+2|Wat regelt hoe groot je pupil is?|De iris|De lens|Het netvlies|De oogzenuw
+3|Hoeveel wervels zitten er in je nek?|Zeven|Vijf|Tien|Twaalf
+3|Welke twee botten zitten er in je onderarm?|Spaakbeen en ellepijp|Scheenbeen en kuitbeen|Dijbeen en knieschijf|Sleutelbeen en schouderblad
+3|Hoe heet de grootste slagader?|Aorta|Holle ader|Halsader|Poortader
+3|Wat is de grootste spier van je lichaam?|De grote bilspier|De biceps|De kuitspier|De tong
+3|Met welke cellen in je oog zie je kleuren?|Kegeltjes|Staafjes|Bloedplaatjes|Witte bloedcellen
+3|Welk metaal maakt je bloed rood?|IJzer|Koper|Zink|Lood
+3|Hoe heet het eerste stuk van de dunne darm?|Twaalfvingerige darm|Endeldarm|Blindedarm|Dikke darm`)],
+  taal: ['Spreekwoorden', vr(`
+1|Maak af: de appel valt niet ver van de…|boom|mand|tak|peer
+1|Maak af: wie een kuil graaft voor een ander…|valt er zelf in|krijgt vuile handen|heeft een schep nodig|wordt moe
+1|Maak af: twee vliegen in één…|klap|web|pan|raam
+1|Maak af: van een mug een… maken|olifant|vlieg|muis|walvis
+1|Maak af: na regen komt…|zonneschijn|sneeuw|een regenboog|nog meer regen
+1|Maak af: een speld in een… zoeken|hooiberg|naaidoos|broekzak|zandbak
+1|Maak af: beter één vogel in de hand dan…|tien in de lucht|twee op het dak|een kat in de zak|geen in de kooi
+2|Maak af: de beste stuurlui staan…|aan wal|aan het roer|in de rij|op de brug
+2|Maak af: hoge bomen vangen veel…|wind|vogels|regen|licht
+2|Maak af: in het land der blinden is… koning|eenoog|de hond|de bril|niemand
+2|Maak af: de laatste loodjes wegen het…|zwaarst|lichtst|langst|minst
+2|Maak af: het mes snijdt aan twee…|kanten|vingers|broden|tafels
+2|Maak af: je moet het ijzer smeden als het… is|heet|koud|zacht|nieuw
+2|Maak af: wie zijn billen brandt, moet op de… zitten|blaren|kachel|grond|stoel
+2|Maak af: oude koeien uit de… halen|sloot|stal|wei|put
+2|Wat betekent: de kogel is door de kerk?|Er is een besluit genomen|Er is ruzie|Het is oorlog|Het feest begint
+2|Wat betekent: met de noorderzon vertrekken?|Stiekem weggaan|Op vakantie gaan|Vroeg opstaan|Naar het noorden rijden
+2|Wat betekent: iemand een hart onder de riem steken?|Moed geven|Verliefd worden|Ruzie zoeken|Een cadeau geven
+2|Wat betekent: iets onder de knie krijgen?|Iets goed leren|Iets verstoppen|Hard vallen|Iets kwijtraken
+3|Wat betekent: de hond in de pot vinden?|Te laat zijn voor het eten|Schrikken|Iets vies eten|Geluk hebben
+3|Wat betekent: een blauwtje lopen?|Afgewezen worden|De weg kwijt zijn|Het koud hebben|Vals spelen
+3|Wat betekent: iemand iets op de mouw spelden?|Iets wijsmaken|Een prijs geven|Kleding maken|Iemand helpen
+3|Wat betekent: iets met de Franse slag doen?|Haastig en slordig|Heel netjes|Met veel eten|Heel langzaam
+3|Wat betekent: een wassen neus?|Iets stelt eigenlijk niets voor|Iemand is ziek|Iemand liegt nooit|Iets is erg duur
+3|Wat betekent: water naar de zee dragen?|Nutteloos werk doen|Heel sterk zijn|Veel geld verdienen|Een lange reis maken
+3|Wat betekent: het paard achter de wagen spannen?|Iets verkeerd aanpakken|Hard werken|Snel vertrekken|Iemand helpen
+3|Wat is een druppel op een gloeiende plaat?|Iets dat nauwelijks helpt|Een groot succes|Een gevaarlijk plan|Een lekker gerecht`)]
+};

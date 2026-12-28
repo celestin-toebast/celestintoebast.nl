@@ -1,11 +1,12 @@
 // De lichte versie van het tv-scherm, voor de browser in een tv zelf (Samsung, LG en dergelijke). Zonder 3D: het eiland is een plaat en de draken zijn plaatjes.
-// Zelfde verbinding, zelfde telefoons en zelfde spellen als tv.js: tv-lijn.js, tv-quiz.js, tv-trivia.js en tv-teken.js worden hier ongewijzigd gebruikt.
+// Zelfde verbinding, zelfde telefoons en zelfde spellen als tv.js: tv-lijn.js, tv-quiz.js, tv-trivia.js, tv-show.js en tv-teken.js worden hier ongewijzigd gebruikt.
 // Oude tv's kennen nieuwe code niet. Daarom laadt de tv dit bestand niet zelf, maar tv/licht/licht.js, gemaakt met tv/licht/bouw.mjs. Na een wijziging hier of in die bestanden: opnieuw bouwen.
 import { maakZaal, linkMee, tvCode } from './tv-lijn.js';
 import { kan } from './samen.js';
 import { qrSvg } from './qr.js';
 import { quiz } from './tv-quiz.js';
 import { trivia } from './tv-trivia.js';
+import { show } from './tv-show.js';
 import { teken } from './tv-teken.js';
 import groot from './tv.css';
 import klein from './tv-licht.css';
@@ -13,6 +14,7 @@ import klein from './tv-licht.css';
 if (!String.prototype.padStart) String.prototype.padStart = function (n, c) { let t = String(this); while (t.length < n) t = c + t; return t; };   // voor tv's uit 2018 (qr.js gebruikt dit)
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SPELLEN = [
+  { id: 'show', naam: 'De Stipshow', wat: 'Lange quizavond met Stip als presentator, kies je categorie', min: 1, maak: show },
   { id: 'trivia', naam: 'Drakentrivia', wat: 'Quizshow in vijf rondes, met inzetten en een finale', min: 1, maak: trivia },
   { id: 'quiz', naam: 'Drakenquiz', wat: 'Twaalf vragen, iedereen antwoordt tegelijk', min: 1, maak: quiz },
   { id: 'teken', naam: 'Teken en raad', wat: 'Eén tekent op de telefoon, de rest raadt', min: 2, maak: teken }
@@ -70,7 +72,7 @@ export function start({ map = 'licht/', code = tvCode() } = {}) {
   /* ---------- lobby, een spel starten en de uitslag ---------- */
   const link = linkMee(code), qr = qrSvg(link); const kies = (soort) => { el.classList.toggle('in-lobby', soort === 'lobby'); };
   function lobby() {
-    spel = spelNu = eind = standT = null; uitT = 0; kies('lobby'); figuren.forEach((f) => { f.merk = ''; f.tot = 0; }); zetKroon(null); const l = zaal.aan(), b = baas();
+    if (spelNu && spelNu.sluit) spelNu.sluit(); spel = spelNu = eind = standT = null; uitT = 0; kies('lobby'); figuren.forEach((f) => { f.merk = ''; f.tot = 0; }); zetKroon(null); const l = zaal.aan(), b = baas();
     if (!vlak.classList.contains('lobby')) t.vlak(`<div class="tv-kaart tv-lobby"><h1>Doe mee!</h1><div class="tv-qr">${qr}</div><p>Scan de code met de camera van je telefoon.</p></div><div class="tv-kiest"><h2></h2><p></p><img class="li-stip" alt="" src="${plaat('stip')}"></div>`, 'lobby');
     t.$('.li-stip').hidden = zaal.spelers.length > 0; t.$('.tv-kiest h2').textContent = l.length ? `${b.naam} kiest een spel` : 'Wie speelt er mee?'; t.$('.tv-kiest p').textContent = l.length > 3 ? 'De ploeg is compleet!' : l.length === 1 ? 'Er kunnen nog drie spelers bij.' : l.length ? `Er ${l.length === 3 ? 'kan nog één speler' : 'kunnen nog twee spelers'} bij.` : 'Met één tot vier telefoons.';
     t.allen((sp) => sp === b ? { s: 'menu', kop: 'Kies een spel', gebaar: 1, spellen: SPELLEN.map((q) => ({ id: q.id, naam: q.naam, wat: l.length < q.min ? `Vanaf ${q.min} spelers` : q.wat, kan: l.length >= q.min })) } : { s: 'wacht', kop: 'Je doet mee!', tekst: `${b.naam} kiest het spel. Laat je draak alvast iets doen.` });
