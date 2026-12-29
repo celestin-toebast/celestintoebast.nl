@@ -35,10 +35,16 @@ Stip is de persoonlijke AI-assistent van Célestin op https://celestintoebast.nl
 - `winkel/`: winkelscherm (`index.html`) en beheerpagina (`beheer.html`) voor de tv in de winkel.
 - `supabase/functions/mijn/index.ts`: Edge Function (agenda, Thuis/Home Assistant, Siri, widget, meldingen, cron).
 - `supabase/*.sql`: pg_cron-taken.
+- `stip/ics.js`: leest agenda's (herhalingen, verplaatste afspraken, tijdzones), één bron voor de app en de functie. Na een wijziging `node supabase/bouw.mjs`, dan staat hij ook in `index.ts`.
+- `test/`: `node test/ics.mjs`, `node --no-warnings test/siri.mjs` (gesproken zinnen), `node --no-warnings test/functie.mjs` en `node test/app.mjs [map]` (nagebootste iPhone met verzonnen gegevens). Draaien na werk aan app.js, sw.js of de functie.
+- Vandaag staat er meteen uit `mijn:cache` en `mijn:ext` (localStorage, weg bij uitloggen); `ververs` haalt daarna alles op, ook bij terugkomen in de app. `render()` tekent alleen als er iets veranderd is, `render(true)` altijd.
+- `sw.js`: bestanden met `?v=` komen meteen uit de opslag. Vergeet dus nooit het versienummer op te hogen. Nieuw bestand voor het beginscherm: ook in `SHELL`.
 
 ## Regels
 - Deze repo is **openbaar**: geen privé- of huisgegevens, prijzen, tokens of sleutels in git. Gegevens staan in Supabase (`mijn_items`).
 - Bij elke wijziging aan de app: `?v=` in index.html, samen/index.html, tv/index.html, mee/index.html en kinder/index.html en de cache-naam in sw.js ophogen, en "Versie" in app.js.
+- Tekst van buiten (agenda, sport, portaal) altijd door `esc()`; in `row()` worden alleen `t` en `href` vanzelf veilig gemaakt, `s`, `r` en `ic` niet. index.html staat alleen eigen scripts toe (Content-Security-Policy): bij een wijziging van het script in de kop ook de sha256 aanpassen.
+- Iedereen met een Google-account kan inloggen: alles in de functie dat over de kluis, het huis of het portaal gaat, moet `OWNER`/`ownerId` controleren. Zonder login nooit inhoud teruggeven.
 - Pushen naar `main` = live via GitHub Pages.
 - De Edge Function wordt gedeployd via het Supabase-dashboard (codevenster → Deploy updates), "Verify JWT" uit.
 - Home Assistant staat sinds 23-12-2026 tijdelijk uit, tot het eigen huis in Wezep. De code blijft staan. Weer aan: `thuisAan: true` in config.js én Supabase-secret `THUIS_AAN` op 1. Ochtend-, week- en sportmelding lopen nog wel via Home Assistant.
