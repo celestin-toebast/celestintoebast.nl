@@ -10,14 +10,14 @@ html,body{height:100%;margin:0;background:#0f1338;color:#fff;overflow:hidden;fon
 .begin .fout{margin:24px 0 0;max-width:900px;font-size:17px;color:#ffd99a;word-wrap:break-word}
 </style></head>
 <body><!-- Tv-scherm: open dit op een laptop en zet het op de tv, of open het in de browser van de tv zelf. Zonder inloggen, hier staat niets uit Stip zelf. -->
-<main class="begin"><img src="../icons/stip.png?v=94" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button><p class="fout" id="f" hidden></p></main>
-<script src="../config.js?v=94"></script>
+<main class="begin"><img src="../icons/stip.png?v=95" width="170" height="176" alt=""><h1>Stip op tv</h1><p id="t">Zet dit tabblad op de tv: in Chrome via het menu met de drie puntjes en dan Casten, of met een HDMI-kabel. Voor de kartrace is een kabel het best, want casten loopt iets achter. Klik daarna op Start.</p><button id="b">Start</button><p class="fout" id="f" hidden></p></main>
+<script src="../config.js?v=95"></script>
 <!-- Apart, want een heel oude browser struikelt over deze regel. Dan bestaat haal3d niet en komt de lichte versie -->
 <script>window.haal3d = function (u) { return import(u); };</script>
 <script>
 // Dit stuk moet elke tv snappen: alleen oude, gewone JavaScript. Een tv zelf krijgt de lichte versie zonder 3D (licht/licht.js, zie licht/bouw.mjs), een laptop het 3D-eiland. Lukt 3D niet, dan ook de lichte.
 (function () {
-  var V = '?v=94', b = document.getElementById('b'), t = document.getElementById('t'), f = document.getElementById('f'), ua = navigator.userAgent, slot = null, wat = '';
+  var V = '?v=95', b = document.getElementById('b'), t = document.getElementById('t'), f = document.getElementById('f'), ua = navigator.userAgent, slot = null, wat = '';
   var isTv = /Tizen|SMART-?TV|Web0S|WebOS|NetCast|HbbTV|VIDAA|BRAVIA|GoogleTV|Android TV|AFT[A-Z]|CrKey/i.test(ua); if (/[?&]3d/.test(location.search)) isTv = false; if (/[?&]licht/.test(location.search)) isTv = true;
   if (isTv) t.textContent = 'Klik op Start en scan daarna met je telefoon de code die in beeld komt.';
   function wakker() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (s) { slot = s; }, function () {}); } catch (e) { /* mag niet altijd */ } }

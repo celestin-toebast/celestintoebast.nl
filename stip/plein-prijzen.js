@@ -4,12 +4,12 @@
 export const MAATJES = { geen: ['Geen', 'Alleen op pad'], gloeitje: ['Gloeitje', 'Babydraak van vuur', 'baas'], vriesje: ['Vriesje', 'Babydraak van ijs', 'baas'], dondertje: ['Dondertje', 'Babydraak van storm', 'baas'], uil: ['Uiltje', 'Vliegt met je mee'], egel: ['Egeltje', 'Klein en dapper'], spook: ['Spookje', 'Zweeft, maar bijt niet'], panda: ['Pandaatje', 'Altijd honger'], slak: ['Slakje', 'Sneller dan je denkt'], bij: ['Bijtje', 'Zoemt om je heen'], kuiken: ['Kuikentje', 'Hupt achter je aan'] };
 export const AURAKLEUR = { eigen: ['Eigen kleur', null], rood: ['Vuurrood', 0xff3020], oranje: ['Oranje', 0xff8a1e], goud: ['Goud', 0xffc020], groen: ['Smaragd', 0x20f080], zee: ['Zeeblauw', 0x20d0ff], blauw: ['Diepblauw', 0x3a5aff], paars: ['Paars', 0xa040ff], roze: ['Roze', 0xff50b0], wit: ['Sneeuwwit', 0xd8ecff], bont: ['Regenboog', 'bont'] };
 export const WINHOED = ['piraat', 'tovenaar', 'bloemen', 'kok', 'feest', 'propeller', 'ridder', 'halo'];
-// meubels: [naam, hoe je eraan komt: 0 = heb je al, getal = prijs in sleutels, 'kist' of 'baas']
+// meubels: [naam, hoe je eraan komt: 0 = heb je al, getal = prijs in sleutels, 'kist', 'baas' of 'samen']
 export const MEUBELS = {
   bed: ['Bed', 0], tafel: ['Tafel', 0], kruk: ['Kruk', 0], kleed: ['Vloerkleed', 0], lamp: ['Staande lamp', 0],
   plant: ['Plant', 25], stoel: ['Leunstoel', 40], bank: ['Bank', 60], kast: ['Boekenkast', 60], klok: ['Staande klok', 80], ladekast: ['Ladekast', 45], rond: ['Rond kleed', 30], vis: ['Aquarium', 150], piano: ['Piano', 200], bad: ['Bad', 120],
   beer: ['Knuffelbeer', 'kist'], tent: ['Speeltent', 'kist'], spring: ['Trampoline', 'kist'], disco: ['Discobal', 'kist'], raket: ['Raket', 'kist'], globe: ['Wereldbol', 'kist'], kijker: ['Sterrenkijker', 'kist'], haard: ['Vuurkorf', 'kist'], troon: ['Troon', 'kist'], ei: ['Drakenei', 'kist'], taart: ['Taart', 'kist'], trom: ['Trommels', 'kist'], paard: ['Hobbelpaard', 'kist'], boom: ['Lampionboom', 'kist'], robot: ['Robot', 'kist'],
-  bekergloei: ['Beker van Gloeibek', 'baas'], bekervries: ['Beker van Vrieskaak', 'baas'], bekerdonder: ['Beker van Donderkroon', 'baas']
+  bekergloei: ['Beker van Gloeibek', 'baas'], bekervries: ['Beker van Vrieskaak', 'baas'], bekerdonder: ['Beker van Donderkroon', 'baas'], bekersamen: ['Beker van het toernooi', 'samen']
 };
 const HOEDNAAM = { piraat: 'Piratenhoed', tovenaar: 'Tovenaarshoed', bloemen: 'Bloemenkrans', kok: 'Koksmuts', feest: 'Feestmuts', propeller: 'Propellerpet', ridder: 'Ridderhelm', halo: 'Lichtkrans' };
 export const HOEDNAMEN = HOEDNAAM;
