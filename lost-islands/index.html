@@ -54,6 +54,14 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;
 @keyframes stijg{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}80%{opacity:.8}100%{transform:translate(6vw,-108vh) scale(1.1);opacity:0}}
 @media (prefers-reduced-motion:reduce){#start *{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important}#stralen,#vonken,#logo i{display:none}}
 [hidden]{display:none!important}
+/* Voortgang als code: een gewoon tekstvak, want in het spel zelf kan een iPhone niet plakken. */
+#code{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#1a1030b0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font:400 19px/1.25 Lilita,ui-rounded,system-ui,sans-serif;color:#3a2a4a}
+#code form{background:#fff6e0;border:4px solid #f0a020;outline:3px solid #1a1030;border-radius:24px;padding:14px 18px;width:min(560px,100%);display:grid;gap:10px;text-align:center}
+#code textarea{height:84px;resize:none;border:3px solid #1a1030;border-radius:14px;padding:8px;font:16px/1.3 ui-monospace,monospace;background:#fff;color:#222;-webkit-user-select:text;user-select:text;touch-action:pan-y;word-break:break-all}
+#code.boven{align-items:flex-start}
+#code div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#code button{all:unset;cursor:pointer;background:#ff9a2a;color:#fff;padding:11px 22px;border-radius:16px;border-bottom:5px solid #c0621f}#code button.zij{background:#22b0a8;border-color:#127a78}
+#code button:focus-visible{outline:4px solid #ffc83a}
 </style>
 </head>
 <body>
@@ -119,11 +127,11 @@ if (navigator.standalone === true && Math.min(screen.width, screen.height) < 500
   for (const e of ['touchend', 'touchcancel']) addEventListener(e, x => { if (window.gestart) regel(e === 'touchend' && 'tik'); if (!x.touches.length && window.vingersLos) setTimeout(() => window.vingersLos(), 0); }, true);
 }
 </script>
-<script src="../config.js"></script><script>window.LIJN_CONFIG=window.MIJN_CONFIG||{};window.SPELVERSIE="1798318972-921fe94e"</script><script type="module" src="net/lijn.js?v=46fe4060"></script>
-<script src="index.js?v=b54de01e"></script>
+<script src="../config.js"></script><script>window.LIJN_CONFIG=window.MIJN_CONFIG||{};window.SPELVERSIE="1798618671-bd165e33"</script><script type="module" src="net/lijn.js?v=46fe4060"></script>
+<script src="index.js?v=b263ebc0"></script>
 <script>
 {
-const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=c91d7162"], MATEN = {"index.pck": 33996532, "index.wasm": 39514754}, TOTAAL = 73511286, PAK = "index.pck?v=921fe94e";
+const $ = i => document.getElementById(i), DELEN = ["index.wasm?v=475cf630"], MATEN = {"index.pck": 34216852, "index.wasm": 39509339}, TOTAAL = 73726191, PAK = "index.pck?v=bd165e33";
 for (let i = 0; i < 16; i++) { const b = document.createElement('b'), g = 6 + i * 7 % 12; b.style.cssText = `left:${(i * 37 + 5) % 100}%;width:${g}px;height:${g}px;animation-delay:${-i * 1.37 % 9}s;animation-duration:${7 + i % 5 * 1.4}s`; $('vonken').append(b); }
 const echt = window.fetch.bind(window), raak = matchMedia('(pointer: coarse)').matches;
 const ZINNEN = ['De palmbomen worden water gegeven…', 'Munten worden verstopt…', 'Nik doet haar parels om…', 'Cel zet zijn kuif goed…', 'De luchtballon wordt opgeblazen…', 'De paddenstoelen oefenen hun stuiter…', 'Het ijs wordt glad gepoetst…', 'Tante Smeul slaapt nog. Ssst…'];
@@ -149,7 +157,24 @@ const kijk = () => { const r = innerHeight > innerWidth; if (raak && r !== was) 
 const klaarTekst = () => !raak ? 'Of druk op een toets' : innerHeight > innerWidth ? 'Zet je geluid aan! Liggend zie je het meest.' : 'Zet je geluid aan!';
 window.speeltDoor = aan => { speelt = aan; zetStil('rechtop', false); };
 for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { kijk(); setTimeout(kijk, 250); setTimeout(kijk, 700); });
-for (const e of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(e, x => x.preventDefault());
+for (const e of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(e, x => { if (!(x.target instanceof HTMLTextAreaElement)) x.preventDefault(); });
+// Vraag de browser om de voortgang niet zomaar op te ruimen als het toestel vol raakt.
+window.houdVast = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} };
+const codeVak = (zin, tekst, knoppen) => {
+  const o = $('code') || document.createElement('div'); o.id = 'code'; o.replaceChildren(); const f = document.createElement('form'), p = document.createElement('p'), t = document.createElement('textarea'), r = document.createElement('div');
+  p.textContent = zin; p.style.margin = 0; t.value = tekst; t.setAttribute('aria-label', 'Code'); for (const [k, v] of Object.entries({ autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' })) t.setAttribute(k, v);
+  const dicht = () => { t.blur(); o.remove(); scrollTo(0, 0); $('canvas').focus(); }; o.className = tekst ? '' : 'boven';   // boven: dan blijft het vak zichtbaar als het toetsenbord opkomt
+  f.onsubmit = e => e.preventDefault();
+  for (const e of ['keydown', 'keyup', 'keypress']) o.addEventListener(e, x => { x.stopPropagation(); if (e === 'keydown' && x.key === 'Escape') dicht(); });
+  for (const [naam, doe, zij] of [...knoppen, ['Sluiten', dicht, 1]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = naam; if (zij) b.className = 'zij'; b.onclick = () => doe(t, b, dicht, p); r.append(b); }
+  f.append(p, t, r); o.append(f); document.body.append(o); return t;
+};
+window.codeGeven = code => {
+  const k = [['Kopiëren', async (t, b) => { let goed = false; try { await navigator.clipboard.writeText(code); goed = true; } catch (e) { t.focus(); t.select(); t.setSelectionRange(0, code.length); try { goed = document.execCommand('copy'); } catch (x) {} } b.textContent = goed ? 'Gekopieerd!' : 'Houd de tekst vast'; }]];
+  if (navigator.share) k.push(['Delen', () => navigator.share({ text: code }).catch(() => {})]);
+  codeVak('Bewaar deze code, bijvoorbeeld in Notities.', code, k).readOnly = true;
+};
+window.codeVragen = () => codeVak('Plak hier je code.', '', [['Verder', (t, b, dicht, p) => { const c = t.value.trim(); if (!c) { p.textContent = 'Houd je vinger in het vak en kies Plak.'; return; } dicht(); window.codeBinnen(c); }]]).focus();
 (async () => {
   stap(0); const missen = Engine.getMissingFeatures({ threads: false });
   if (missen.length) return mis('Deze browser kan het spel niet draaien: ' + missen.join(', '));
