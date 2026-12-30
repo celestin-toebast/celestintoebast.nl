@@ -1,0 +1,33 @@
+// node test/ics.mjs: controleert het lezen van agenda's (stip/ics.js)
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const src = readFileSync(new URL('../stip/ics.js', import.meta.url), 'utf8');
+const lees = new Function(src + '\nreturn icsLees;')();
+const ev = (...r) => 'BEGIN:VEVENT\r\n' + r.join('\r\n') + '\r\nEND:VEVENT\r\n';
+const Z = 'Europe/Amsterdam', nl = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: Z, dateStyle: 'short', timeStyle: 'short' }).format(d);
+const q = (t, a, b, z = Z) => lees(t, new Date(a), new Date(b), z).map((e) => nl(e.d));
+let n = 0; const is = (naam, a, b) => { assert.deepEqual(a, b, naam); n++; };
+const A = '2027-01-01T00:00:00+01:00', B = '2027-02-01T00:00:00+01:00';
+
+is('om de week', q(ev('UID:1', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20261230T090000', 'DTEND;TZID=Europe/Amsterdam:20261230T100000', 'RRULE:FREQ=WEEKLY;INTERVAL=2'), A, B), ['2027-01-13 09:00', '2027-01-27 09:00']);
+is('verplaatst en geschrapt', q(ev('UID:2', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20270104T090000', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'EXDATE;TZID=Europe/Amsterdam:20270118T090000') + ev('UID:2', 'SUMMARY:x', 'RECURRENCE-ID;TZID=Europe/Amsterdam:20270111T090000', 'DTSTART;TZID=Europe/Amsterdam:20270112T140000') + ev('UID:2', 'SUMMARY:x', 'STATUS:CANCELLED', 'RECURRENCE-ID:20270125T080000Z', 'DTSTART:20270125T080000Z'), A, B), ['2027-01-04 09:00', '2027-01-12 14:00']);
+is('eerste maandag', q(ev('UID:3', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20261102T200000', 'RRULE:FREQ=MONTHLY;BYDAY=1MO'), A, '2027-04-01'), ['2027-01-04 20:00', '2027-02-01 20:00', '2027-03-01 20:00']);
+is('laatste vrijdag', q(ev('UID:3', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20261127T200000', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR'), A, B), ['2027-01-29 20:00']);
+is('laatste werkdag', q(ev('UID:3', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20261231T200000', 'RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1'), A, B), ['2027-01-29 20:00']);
+is('de 31e slaat maanden over', q(ev('UID:4', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20270131T100000', 'RRULE:FREQ=MONTHLY'), A, '2027-06-01'), ['2027-01-31 10:00', '2027-03-31 10:00', '2027-05-31 10:00']);
+is('zomertijd blijft 9 uur', q(ev('UID:5', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20270327T090000', 'RRULE:FREQ=DAILY;COUNT=3'), '2027-03-01', '2027-04-30'), ['2027-03-27 09:00', '2027-03-28 09:00', '2027-03-29 09:00']);
+is('Londen en Outlook', q(ev('UID:6', 'SUMMARY:x', 'DTSTART;TZID=Europe/London:20270105T090000') + ev('UID:7', 'SUMMARY:x', 'DTSTART;TZID="W. Europe Standard Time":20270105T120000'), A, B), ['2027-01-05 10:00', '2027-01-05 12:00']);
+is('dagelijks sinds 2005', q(ev('UID:8', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20050101T070000', 'RRULE:FREQ=DAILY'), A, '2027-01-03T00:00:00+01:00'), ['2027-01-01 07:00', '2027-01-02 07:00']);
+is('verjaardag', q(ev('UID:9', 'SUMMARY:x', 'DTSTART;VALUE=DATE:19900115', 'RRULE:FREQ=YEARLY'), A, B), ['2027-01-15 00:00']);
+is('schrikkeldag', q(ev('UID:9', 'SUMMARY:x', 'DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY'), '2027-01-01', '2028-12-31'), ['2028-02-29 00:00']);
+is('COUNT', q(ev('UID:10', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20261228T090000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'), A, B), ['2027-01-04 09:00', '2027-01-06 09:00']);
+is('UNTIL telt mee', q(ev('UID:11', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20270104T090000', 'RRULE:FREQ=DAILY;UNTIL=20270106T080000Z'), A, B), ['2027-01-04 09:00', '2027-01-05 09:00', '2027-01-06 09:00']);
+is('reeks al voorbij', q(ev('UID:11', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20260104T090000', 'RRULE:FREQ=WEEKLY;UNTIL=20260301'), A, B), []);
+is('vakantie die al loopt', q(ev('UID:12', 'SUMMARY:x', 'DTSTART;VALUE=DATE:20261224', 'DTEND;VALUE=DATE:20270104'), A, B), ['2026-12-24 00:00']);
+is('gisteren is voorbij', q(ev('UID:13', 'SUMMARY:x', 'DTSTART;VALUE=DATE:20261231', 'DTEND;VALUE=DATE:20270101'), A, B), []);
+is('hele dag met geschrapte dag', q(ev('UID:14', 'SUMMARY:x', 'DTSTART;VALUE=DATE:20270104', 'RRULE:FREQ=DAILY;COUNT=3', 'EXDATE;VALUE=DATE:20270105'), A, B), ['2027-01-04 00:00', '2027-01-06 00:00']);
+is('kapotte regel', q(ev('UID:15', 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20270104T090000', 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=31'), A, B), ['2027-01-04 09:00']);
+const [e] = lees(ev('UID:16', 'BEGIN:VALARM', 'SUMMARY:alarm', 'END:VALARM', 'SUMMARY:Eten\\, met een heel lange re', ' gel', 'LOCATION:Zwolle\\; centrum', 'DTSTART:20270104T170000Z', 'DURATION:PT1H30M'), new Date(A), new Date(B), Z);
+is('tekst en duur', [e.t, e.loc, +e.e - +e.d], ['Eten, met een heel lange regel', 'Zwolle; centrum', 54e5]);
+const t0 = performance.now(); lees(Array.from({ length: 8000 }, (_, i) => ev('UID:z' + i, 'SUMMARY:x', 'DTSTART;TZID=Europe/Amsterdam:20200101T090000', i % 8 ? 'SEQUENCE:0' : 'RRULE:FREQ=WEEKLY')).join(''), new Date(A), new Date(B), Z);
+console.log(`${n} controles goed; 8000 afspraken in ${Math.round(performance.now() - t0)} ms`);

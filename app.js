@@ -15,10 +15,12 @@
   const days = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
   const fmt = (s, o) => s ? new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString('nl-NL', o || { day: 'numeric', month: 'short' }) : '';
   const rel = (s) => { const d = days(today(), s); return d === 0 ? 'vandaag' : d === 1 ? 'morgen' : d === -1 ? 'gisteren' : d < 0 ? Math.abs(d) + ' dagen geleden' : d < 7 ? 'over ' + d + ' dagen' : fmt(s); };
-  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2000); stipBij(t); };
+  // De iPhone meldt een weggevallen verbinding in het Engels
+  const nette = (t) => String(t).replace(/(TypeError: )?(Load failed|Failed to fetch|NetworkError[^·]*|The network connection was lost\.?|The Internet connection appears to be offline\.?|cancelled|The operation (was aborted|timed out)[^·]*|signal timed out)/i, 'geen verbinding').replace(/^geen v/, 'Geen v');
+  const toast = (t) => { t = nette(t); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2000); stipBij(t); };
   // Stip leeft mee met wat er gebeurt (stip/stip-app.js)
   const stip = (wat, ...a) => { if (window.Stip) window.Stip[wat](...a); };
-  const stipBij = (t) => { if (/^Idee staat/.test(t)) stip('doe', 'noteert', 5000); else if (/^(Opgeslagen|Sfeer aangezet)/.test(t)) stip('doe', 'gelukt', 2800); else if (/^(Lukte niet|Niet verstuurd)|mislukt|failed|fetch|error/i.test(t)) stip('doe', 'oeps', 3600); };
+  const stipBij = (t) => { if (/^Idee staat/.test(t)) stip('doe', 'noteert', 5000); else if (/^(Opgeslagen|Sfeer aangezet)/.test(t)) stip('doe', 'gelukt', 2800); else if (/^(Lukte niet|Niet verstuurd)|mislukt|geen verbinding/i.test(t)) stip('doe', 'oeps', 3600); };
 
   const ROOMS = ['Algemeen', 'Woonkamer', 'Keuken', 'Hal', 'Toilet', 'Slaapkamer 1', 'Slaapkamer 2', 'Slaapkamer 3', 'Badkamer', 'Zolder', 'Tuin', 'Buiten'];
   const DOC_TYPES = ['Tekening', 'Offerte', 'Contract', 'Garantie', 'Factuur', 'Handleiding', 'Overig'];
@@ -39,12 +41,20 @@
     saveSess({ access: p.access_token, refresh: p.refresh_token, exp: Date.now() + (+p.expires_in || 3600) * 1000, uid: j.sub, email: j.email || '' });
     history.replaceState(null, '', location.pathname);
   }
-  async function refresh() {
-    if (!sess || Date.now() < sess.exp - 60000) return;
-    const r = await fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: sess.refresh }) });
-    if (!r.ok) { if (r.status === 400 || r.status === 401) { saveSess(null); showLogin(); } throw new Error('Sessie verlopen'); }
+  // Er lopen vaak vijf verzoeken tegelijk: samen één keer vernieuwen, want een vernieuwsleutel werkt maar één keer
+  function refresh() {
+    if (!sess || Date.now() < sess.exp - 60000) return Promise.resolve();
+    return refresh.bezig = refresh.bezig || vernieuw().finally(() => { refresh.bezig = null; });
+  }
+  async function vernieuw() {
+    const met = sess.refresh;
+    const r = await fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: met }), signal: AbortSignal.timeout(20000) });
+    if (!r.ok) {
+      const oud = sess; loadSess(); if (sess && sess.refresh !== met) return;   // een ander venster was eerder
+      sess = oud; if (r.status === 400 || r.status === 401) { saveSess(null); showLogin(); } throw new Error(r.status >= 500 || r.status === 429 ? 'Inloggen controleren lukt nu niet (' + r.status + ')' : 'Sessie verlopen');
+    }
     const j = await r.json(), p = jwt(j.access_token);
-    saveSess({ access: j.access_token, refresh: j.refresh_token || sess.refresh, exp: Date.now() + (+j.expires_in || 3600) * 1000, uid: p.sub, email: p.email || sess.email });
+    saveSess({ access: j.access_token, refresh: j.refresh_token || met, exp: Date.now() + (+j.expires_in || 3600) * 1000, uid: p.sub, email: p.email || (sess && sess.email) || '' });
   }
   async function api(path, opt) {
     opt = opt || {}; await refresh();
@@ -53,18 +63,26 @@
     return r;
   }
   function login() { location.href = URL_ + '/auth/v1/authorize?provider=google&prompt=select_account&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
-  function logout() { saveSess(null); localStorage.removeItem('mijn:cache'); location.reload(); }
+  async function logout() {
+    if (!confirm('Uitloggen op dit toestel?')) return;
+    // ook bij Supabase afmelden, anders blijft de sleutel van dit toestel geldig
+    try { await refresh(); await fetch(URL_ + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, signal: AbortSignal.timeout(4000) }); } catch (e) { /* zonder verbinding alleen hier */ }
+    saveSess(null); ['mijn:cache', 'mijn:ext'].forEach((k) => localStorage.removeItem(k)); location.reload();
+  }
 
   /* ---------- data ---------- */
   let items = [];
   const byKind = (k) => items.filter((i) => i.kind === k);
   const settings = () => (byKind('instelling')[0] || { data: {} }).data;
+  let gewijzigd = 0;   // telt eigen wijzigingen: een antwoord van vóór zo'n wijziging mag hem niet terugdraaien
+  function uitGeheugen() { try { items = (JSON.parse(localStorage.getItem('mijn:cache') || '[]') || []).filter(Boolean); } catch (e) { items = []; } }
   async function loadAll() {
-    try { items = JSON.parse(localStorage.getItem('mijn:cache') || '[]'); } catch (e) { items = []; }
-    render();
-    const r = await api('/rest/v1/mijn_items?select=id,kind,data,created_at,updated_at&order=created_at.asc');
-    if (!r.ok) { const t = await r.text(); throw new Error(r.status === 404 || /relation|does not exist/.test(t) ? 'De database is nog niet ingericht.' : 'Laden mislukt (' + r.status + ')'); }
-    items = await r.json(); cacheSave(); render();
+    for (let i = 0; i < 3; i++) {
+      const toen = gewijzigd, r = await api('/rest/v1/mijn_items?select=id,kind,data,created_at,updated_at&order=created_at.asc');
+      if (!r.ok) { const t = await r.text(); throw new Error(r.status === 404 || /relation|does not exist/.test(t) ? 'De database is nog niet ingericht.' : 'Laden mislukt (' + r.status + ')'); }
+      const l = await r.json(); if (toen !== gewijzigd) continue;
+      items = l; cacheSave(); render(); return;
+    }
   }
   const cacheSave = () => { try { localStorage.setItem('mijn:cache', JSON.stringify(items)); } catch (e) {} };
   async function save(kind, data, id) {
@@ -72,11 +90,13 @@
     if (id) {
       const r = await api('/rest/v1/mijn_items?id=eq.' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ data, updated_at: now }) });
       if (!r.ok) throw new Error('Opslaan mislukt (' + r.status + ')');
-      const [row] = await r.json(); items = items.map((i) => i.id === id ? row : i);
+      const [row] = await r.json(); gewijzigd++;
+      if (!row) { loadAll().catch(() => {}); throw new Error('Dit is op een ander toestel verwijderd'); }
+      items = items.map((i) => i.id === id ? row : i);
     } else {
       const r = await api('/rest/v1/mijn_items', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ kind, data }) });
       if (!r.ok) throw new Error('Opslaan mislukt (' + r.status + ')');
-      const [row] = await r.json(); items.push(row);
+      const [row] = await r.json(); gewijzigd++; items.push(row);
     }
     cacheSave(); render();
   }
@@ -84,7 +104,7 @@
     if (item.kind === 'document' && item.data.path) { try { await api('/storage/v1/object/mijn-docs/' + item.data.path, { method: 'DELETE' }); } catch (e) {} }
     const r = await api('/rest/v1/mijn_items?id=eq.' + item.id, { method: 'DELETE' });
     if (!r.ok) throw new Error('Verwijderen mislukt');
-    items = items.filter((i) => i.id !== item.id); cacheSave(); render();
+    gewijzigd++; items = items.filter((i) => i.id !== item.id); cacheSave(); render();
   }
   async function upload(file) {
     const safe = file.name.normalize('NFKD').replace(/[^\w.\-]+/g, '_').slice(-80);
@@ -102,6 +122,26 @@
 
   /* ---------- externe bronnen: NickelRun + sport ---------- */
   let ext = { run: undefined, sport: undefined };
+  // Laatst opgehaalde gegevens blijven op het toestel: Vandaag staat er meteen, ook zonder verbinding, en wordt daarna ververst
+  function extSave() {
+    try { localStorage.setItem('mijn:ext', JSON.stringify({ loop: ext.loop, cpc: ext.cpc, agenda: ext.agenda, agendaOm: ext.agendaOm, sport: (ext.sport || []).slice(0, 60), weer: ext.weer, weerOm: ext.weerOm })); } catch (e) { /* vol: dan maar zonder */ }
+  }
+  function extLaad() {
+    let o; try { o = JSON.parse(localStorage.getItem('mijn:ext') || 'null'); } catch (e) { o = null; } if (!o) return;
+    const datum = (l) => l.map((e) => Object.assign(e, { d: new Date(e.d) }, e.e ? { e: new Date(e.e) } : {}));
+    if (o.loop) { ext.loop = o.loop; ext.cpc = o.cpc; }
+    if (o.agenda && Date.now() - o.agendaOm < 3 * 864e5) { ext.agenda = datum(o.agenda); ext.agendaOm = o.agendaOm; }
+    if (o.sport && o.sport.length) ext.sport = datum(o.sport).filter((e) => e.d >= new Date(Date.now() - 3 * 36e5));
+    if (o.weer && weerVers(o.weerOm)) { ext.weer = o.weer; ext.weerOm = o.weerOm; }
+  }
+  const weerVers = (om) => Date.now() - (om || 0) < 3 * 36e5 && ymd(om) === today();
+  // 'Vandaag' en 'volgende' hangen aan de datum: opnieuw bepalen als de app over middernacht open blijft
+  function zetLoop() {
+    const L = ext.loop, t = ext.loopDag = today(); if (!L) return;
+    const next = L.all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
+    ext.run = { today: L.all.find((x) => x.date === t), next, doneToday: L.klaar.includes(t), race: L.all.find((x) => x.type === 'race') };
+    ext.runAll = L.all.filter((x) => x.date >= t);
+  }
   async function loadRun() {
     try {
       const r = await api('/rest/v1/nr_data?select=data&user_id=eq.' + sess.uid);
@@ -113,16 +153,15 @@
       const all = []; ((core && core.plan && core.plan.weeks) || []).forEach((w) => (w.workouts || []).forEach((x) => { if (x && x.date) all.push(Object.assign({}, x, { title: naam(x) })); }));
       const P = (core && core.plan) || {};
       if (P.raceDate && !all.some((x) => x.type === 'race')) all.push({ date: String(P.raceDate).slice(0, 10), type: 'race', title: P.goalLabel || 'Wedstrijd', km: null });
-      const t = today(), done = new Set(((core && core.acts) || []).map((a) => { const d = a && (a.date != null ? a.date : a.start != null ? a.start : a.startTime); if (typeof d === 'number') return ymd(new Date(d < 1e12 ? d * 1000 : d)); return d ? String(d).slice(0, 10) : ''; }));
-      const tw = all.find((x) => x.date === t), next = all.filter((x) => x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
-      ext.run = core ? { today: tw, next, doneToday: done.has(t), race: all.find((x) => x.type === 'race') } : null;
-      ext.runAll = all.filter((x) => x.date >= t);
+      const klaar = Array.from(new Set(((core && core.acts) || []).map((a) => { const d = a && (a.date != null ? a.date : a.start != null ? a.start : a.startTime); if (typeof d === 'number') return ymd(new Date(d < 1e12 ? d * 1000 : d)); return d ? String(d).slice(0, 10) : ''; })));
+      ext.loop = core ? { all: all.map(({ date, type, title, km, desc }) => ({ date, type, title, km, desc })), klaar } : null; ext.runErr = '';
+      if (core) zetLoop(); else { ext.run = null; ext.runAll = []; }
       // CPC-voorspeller: Riegel (T2 = T1 · (D2/D1)^1.06) op je snelste loop van ≥ 5 km uit de laatste 8 weken
       const grens = Date.now() - 56 * 864e5, HM = 21097.5;
       const lopen = ((core && core.acts) || []).map((a) => { const st = Number(a.start); const ms = st < 1e12 ? st * 1000 : st; return { ms, dist: Number(a.dist), dur: Number(a.dur || a.elapsed) }; }).filter((a) => a.ms >= grens && a.dist >= 5000 && a.dur > 0);
       const voorsp = lopen.map((a) => Object.assign(a, { hm: a.dur * Math.pow(HM / a.dist, 1.06) })).sort((x, y) => x.hm - y.hm)[0];
-      ext.cpc = { voorsp: voorsp || null, aantal: lopen.length };
-    } catch (e) { ext.run = null; ext.runErr = e.message; }
+      ext.cpc = { voorsp: voorsp || null, aantal: lopen.length }; extSave();
+    } catch (e) { if (!ext.run) ext.run = null; ext.runErr = nette(e.message); }   // wat er al stond blijft staan
     render();
   }
   async function loadSport() {
@@ -138,60 +177,25 @@
         const d = allDay ? new Date(+ds.slice(0, 4), +ds.slice(4, 6) - 1, +ds.slice(6, 8)) : new Date(Date.UTC(+ds.slice(0, 4), +ds.slice(4, 6) - 1, +ds.slice(6, 8), +ds.slice(9, 11), +ds.slice(11, 13)));
         return { t: g('SUMMARY').replace(/\\,/g, ',').replace(/\\;/g, ';'), d, allDay };
       }).filter((e) => e.d >= new Date(Date.now() - 3 * 36e5)).sort((a, b) => a.d - b.d);
-      ext.sport = evs;
-    } catch (e) { ext.sport = null; ext.sportErr = e.message; }
+      ext.sport = evs; loadSport.om = Date.now(); extSave();
+    } catch (e) { if (!ext.sport) ext.sport = null; ext.sportErr = nette(e.message); }
     render();
   }
 
-  /* ---------- agenda (ICS via eigen Supabase-functie) ---------- */
-  function parseIcs(txt, from, to) {
-    const out = [], un = txt.replace(/\r?\n[ \t]/g, '');
-    const blocks = un.split('BEGIN:VEVENT').slice(1).map((b) => b.split('END:VEVENT')[0]);
-    const prop = (b, k) => { const m = new RegExp('(?:^|\\n)' + k + '((?:;[^:\\n]*)?):(.*)', 'i').exec(b); return m ? { p: m[1] || '', v: m[2].trim() } : null; };
-    const unesc = (v) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
-    const parseDt = (x) => {
-      if (!x) return null; const v = x.v;
-      if (/VALUE=DATE/i.test(x.p) || /^\d{8}$/.test(v)) return { d: new Date(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8)), allDay: true };
-      const Y = +v.slice(0, 4), M = +v.slice(4, 6) - 1, D = +v.slice(6, 8), h = +v.slice(9, 11), mi = +v.slice(11, 13);
-      return { d: /Z$/.test(v) ? new Date(Date.UTC(Y, M, D, h, mi)) : new Date(Y, M, D, h, mi), allDay: false };
-    };
-    const DAYS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
-    for (const b of blocks) {
-      const st = parseDt(prop(b, 'DTSTART')); if (!st) continue;
-      const en = parseDt(prop(b, 'DTEND'));
-      const dur = en ? en.d - st.d : (st.allDay ? 864e5 : 36e5);
-      const title = unesc((prop(b, 'SUMMARY') || { v: '(zonder titel)' }).v), loc = unesc((prop(b, 'LOCATION') || { v: '' }).v);
-      if (/STATUS:CANCELLED/i.test(b)) continue;
-      const ex = new Set(); (b.match(/\nEXDATE[^:\n]*:[^\n]+/gi) || []).forEach((l) => l.split(':')[1].split(',').forEach((v) => ex.add(v.trim().slice(0, 8))));
-      const push = (d) => { const e = new Date(d.getTime() + dur); if (e > from && d < to && !ex.has(ymd(d).replace(/-/g, ''))) out.push({ t: title, loc, d, e, allDay: st.allDay }); };
-      const rr = prop(b, 'RRULE');
-      if (!rr) { push(st.d); continue; }
-      const R = {}; rr.v.split(';').forEach((kv) => { const [k, v] = kv.split('='); R[k] = v; });
-      const iv = +(R.INTERVAL || 1), until = R.UNTIL ? parseDt({ p: '', v: R.UNTIL }).d : null, count = R.COUNT ? +R.COUNT : Infinity;
-      const byday = R.BYDAY ? R.BYDAY.split(',').map((x) => DAYS[x.slice(-2)]) : null;
-      let n = 0, cur = new Date(st.d), guard = 0;
-      while (guard++ < 2000 && n < count && cur < to && (!until || cur <= until)) {
-        if (R.FREQ === 'WEEKLY' && byday) {
-          const wk = new Date(cur); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
-          for (let i = 0; i < 7; i++) { const d = new Date(wk); d.setDate(wk.getDate() + i); d.setHours(st.d.getHours(), st.d.getMinutes(), 0, 0); if (d < st.d || !byday.includes(d.getDay())) continue; if (until && d > until) break; if (n >= count) break; n++; push(d); }
-          cur.setDate(cur.getDate() + 7 * iv); cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() - ((cur.getDay() + 6) % 7), st.d.getHours(), st.d.getMinutes());
-          continue;
-        }
-        n++; push(new Date(cur));
-        if (R.FREQ === 'DAILY') cur.setDate(cur.getDate() + iv); else if (R.FREQ === 'WEEKLY') cur.setDate(cur.getDate() + 7 * iv); else if (R.FREQ === 'MONTHLY') cur.setMonth(cur.getMonth() + iv); else if (R.FREQ === 'YEARLY') cur.setFullYear(cur.getFullYear() + iv); else break;
-      }
-    }
-    return out.sort((a, b) => a.d - b.d);
-  }
   const FN = () => URL_ + '/functions/v1/mijn';
+  // Eigen functie aanroepen, altijd met een geldige sessie (na een uur stilstaan is de oude verlopen)
+  async function fn(qs, opt) {
+    await refresh(); opt = opt || {};
+    return fetch(FN() + qs, Object.assign({ cache: 'no-store' }, opt, { headers: Object.assign({ apikey: KEY, Authorization: 'Bearer ' + sess.access }, opt.headers || {}) }));
+  }
+  const alsJson = (b) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   /* ---------- Team: wat wacht en hoe de zakelijke taken ervoor staan (uit het portaal, niet bewaard) ---------- */
   // Rechtstreeks naar het portaal (de hosting laat Supabase niet binnen), met een pasje van 10 minuten van de functie
   let teamPas = null;
   const teamFout = (t, status) => Object.assign(new Error(t), { status });
   async function teamFetch(b, opnieuw) {
     if (!teamPas || teamPas.tot * 1000 < Date.now() + 6e4) {
-      await refresh();
-      const r = await fetch(FN() + '?a=teampas', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
+      const r = await fn('?a=teampas');
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.pas) throw teamFout((j && j.fout) || 'geen pasje gekregen', r.status);
       teamPas = j;
@@ -292,17 +296,21 @@
     const all = [], errs = [];
     await Promise.all(ags.map(async (a) => {
       try {
-        await refresh();
-        const r = await fetch(FN() + '?a=ics&url=' + encodeURIComponent(a.url), { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } });
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Amsterdam';
+        const r = await fn('?a=ics&url=' + encodeURIComponent(a.url) + '&van=' + from.toISOString() + '&tot=' + to.toISOString() + '&zone=' + encodeURIComponent(zone));
         if (!r.ok) throw new Error((await r.text()).slice(0, 80) || r.status);
-        parseIcs(await r.text(), from, to).forEach((e) => all.push(Object.assign(e, { cal: a.naam || 'Agenda' })));
+        // de functie geeft alleen deze weken; een oudere versie van de functie geeft nog de hele agenda
+        const l = /json/.test(r.headers.get('content-type') || '') ? (await r.json()).map((e) => Object.assign(e, { d: new Date(e.d), e: new Date(e.e) })) : window.StipIcs.lees(await r.text(), from, to, zone);
+        l.forEach((e) => all.push(Object.assign(e, { cal: a.naam || 'Agenda' })));
       } catch (e) { errs.push((a.naam || 'agenda') + ': ' + e.message); }
     }));
-    ext.agenda = all.sort((a, b) => a.d - b.d); ext.agendaErr = errs.join(' · '); render();
+    // niets binnen en wel fouten (geen verbinding): dan blijft staan wat er stond
+    if (!(errs.length === ags.length && ext.agenda)) { ext.agenda = all.sort((a, b) => a.d - b.d); ext.agendaOm = Date.now(); if (!errs.length) extSave(); }
+    ext.agendaErr = errs.map(nette).join(' · '); render();
   }
   const WMO = (c) => c === 0 ? ['☀️', 'zonnig'] : c <= 2 ? ['🌤️', 'half bewolkt'] : c === 3 ? ['☁️', 'bewolkt'] : c <= 48 ? ['🌫️', 'mist'] : c <= 57 ? ['🌦️', 'motregen'] : c <= 67 ? ['🌧️', 'regen'] : c <= 77 ? ['🌨️', 'sneeuw'] : c <= 82 ? ['🌧️', 'buien'] : ['⛈️', 'onweer'];
   /* ---------- Thuis (Home Assistant via functie mijn?a=thuis) ---------- */
-  const thuisFetch = (qs, body) => fetch(FN() + '?a=thuis' + (qs || ''), body ? { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access }, cache: 'no-store' });
+  const thuisFetch = (qs, body) => fn('?a=thuis' + (qs || ''), body && alsJson(body));
   function thuisMerge(n) {
     const o = ext.thuis || {};
     ext.thuis = Object.assign({}, o, n); if (!n.uren && o.uren) { ext.thuis.uren = o.uren; ext.thuis.week = o.week; ext.thuis.apparaten = o.apparaten; ext.thuis.vandaag = o.vandaag; }
@@ -436,11 +444,12 @@
     if (alleenThuis && view !== 'huis') { view = 'huis'; sub.huis = 'nu'; }
   }
   async function loadWeather() {
-    const s = settings(), lat = s.lat || 52.4767, lon = s.lon || 6.0614; loadWeather.om = Date.now();
+    const s = settings(), lat = s.lat || 52.48, lon = s.lon || 6.06; loadWeather.om = Date.now();
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=3`);
-      ext.weer = await r.json();
-    } catch (e) { ext.weer = null; }
+      if (!r.ok) throw new Error('weer ' + r.status);
+      ext.weer = await r.json(); ext.weerOm = Date.now(); extSave();
+    } catch (e) { if (!weerVers(ext.weerOm)) ext.weer = null; loadWeather.om = 0; }
     stip('weer', ext.weer);
     render();
   }
@@ -450,13 +459,24 @@
   const sub = { huis: THUIS ? 'nu' : 'wezep', wezep: 'keuze', lijsten: 'herinnering', room: '' };
   const TITLES = { vandaag: 'Vandaag', agenda: 'Agenda', huis: 'Thuis', lijsten: 'Lijsten', meer: 'Meer' };
 
-  function render() {
+  let getekend = '', getekendView = '', wacht = false;
+  // vol = altijd opnieuw tekenen. Anders alleen als er iets veranderd is: een scherm dat onder je vinger vernieuwt, mist je tik.
+  function render(vol) {
     if (!sess) return;
+    if (ext.loop && ext.loopDag !== today()) zetLoop();
     $('#title').textContent = TITLES[view];
-    $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
+    $$('#tabbar button').forEach((b) => { b.classList.toggle('on', b.dataset.v === view); if (b.dataset.v === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#btnAdd').hidden = view === 'meer' || ext.rol === 'thuis' || (view === 'huis' && sub.huis !== 'wezep');
-    const v = $('#view');
-    v.innerHTML = (({ vandaag: vVandaag, agenda: vAgenda, huis: vHuis, lijsten: vLijsten, meer: vMeer })[view] || vVandaag)();
+    const v = $('#view'), html = (({ vandaag: vVandaag, agenda: vAgenda, huis: vHuis, lijsten: vLijsten, meer: vMeer })[view] || vVandaag)();
+    const zelfde = getekendView === view && !!v.firstChild, vraag = zelfde ? $('#askQ', v) : null;
+    wacht = false;
+    if (zelfde && vol !== true) {
+      if (html === getekend) return;
+      if (vraag && document.activeElement === vraag) { wacht = true; return; }   // je typt een vraag: pas daarna bijwerken
+    }
+    const tekst = vraag ? vraag.value : '';
+    v.innerHTML = html; getekend = html; getekendView = view;
+    if (tekst) $('#askQ', v).value = tekst;
     bindView(v);
   }
   /* ---------- iconen: emoji → strakke lijn-iconen (stijl Stip) ---------- */
@@ -536,7 +556,8 @@
     html += sec('Training');
     const R = ext.run;
     if (R === undefined) html += `<div class="card"><div class="empty">Laden…</div></div>`;
-    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).${ext.runErr ? ' <br><small>(' + esc(ext.runErr) + ')</small>' : ''}</div></div>`;
+    else if (!R && ext.runErr) html += `<div class="card"><div class="empty">Je training kon ik niet ophalen (${esc(ext.runErr)}).</div></div>`;
+    else if (!R) html += `<div class="card"><div class="empty">Geen NickelRun-schema gevonden voor ${esc(sess.email || 'dit account')}. Log in met hetzelfde Google-account als in NickelRun (Meer → uitloggen).</div></div>`;
     else {
       const w = R.today, n = R.next;
       const doel = w && !R.doneToday ? w : (n && days(t, n.date) <= 2 ? n : null);
@@ -579,16 +600,15 @@
     else if (!S) html += `<div class="card"><div class="empty">Sportagenda niet bereikbaar${ext.sportErr ? ' (' + esc(ext.sportErr) + ')' : ''}.</div></div>`;
     else {
       const wk = S.filter((e) => e.d - new Date() < 7 * 864e5).slice(0, 6);
-      html += `<div class="card">${wk.length ? wk.map((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '•', e.t]; return row({ ic: p[1], t: p[2], s: e.allDay ? e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : e.d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); }).join('') : '<div class="empty">Deze week niets op het programma.' + (S[0] ? ' Volgende: ' + esc(S[0].t) + ', ' + S[0].d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + '.' : '') + '</div>'}</div>`;
+      html += `<div class="card">${wk.length ? wk.map((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '•', e.t]; return row({ ic: esc(p[1]), t: p[2], s: e.allDay ? e.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : e.d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }); }).join('') : '<div class="empty">Deze week niets op het programma.' + (S[0] ? ' Volgende: ' + esc(S[0].t) + ', ' + S[0].d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + '.' : '') + '</div>'}</div>`;
     }
     if (THUIS) html += thuisCard();
     html += sec('Apps') + appsGrid();
     return html;
   }
-  function todayAgenda() {
-    const t = today(), tm = ymd(Date.now() + 864e5);
-    return (ext.agenda || []).filter((e) => ymd(e.d) === t || (e.allDay && e.d <= new Date() && e.e > new Date()));
-  }
+  const todayAgenda = () => (ext.agenda || []).filter((e) => ymd(e.d) === today() || (e.d <= new Date() && e.e > new Date()));
+  // laatste dag van iets dat meer dan een dag duurt, anders niets
+  const totDag = (e) => { const l = new Date(e.e - 1); return e.e > e.d && ymd(l) !== ymd(e.d) && e.e - e.d > 864e5 ? 't/m ' + l.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
   function briefing() {
     const W = ext.weer, tips = [], t = today();
     let wx = '';
@@ -614,7 +634,7 @@
     if (ov) tips.push(`⏰ ${ov} klusje${ov > 1 ? 's' : ''} over datum.`);
     const her = byKind('herinnering').filter((x) => !x.data.gedaan && x.data.wanneer && ymd(x.data.wanneer) === t);
     her.forEach((x) => tips.push(`🔔 ${new Date(x.data.wanneer).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} ${esc(x.data.titel)}`));
-    const agTxt = (settings().agendas || []).length ? (ag.length ? ag.slice(0, 4).map((e) => `<div class="ag">${e.allDay ? 'hele dag' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${esc(e.t)}</div>`).join('') + (ag.length > 4 ? `<div class="muted small">+${ag.length - 4} meer</div>` : '') : '<div class="muted small">Niets in je agenda vandaag.</div>') : `<div class="muted small" data-sheet="settings">📅 Koppel je agenda bij Meer → Instellingen.</div>`;
+    const agTxt = (settings().agendas || []).length ? (ag.length ? ag.slice(0, 4).map((e) => `<div class="ag">${totDag(e) || (e.allDay ? 'hele dag' : ymd(e.d) !== t ? 'nu bezig' : e.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }))} · ${esc(e.t)}</div>`).join('') + (ag.length > 4 ? `<div class="muted small">+${ag.length - 4} meer</div>` : '') : ext.agenda ? '<div class="muted small">Niets in je agenda vandaag.</div>' : `<div class="muted small">${ext.agendaErr ? 'Agenda niet bereikbaar.' : 'Agenda laden…'}</div>`) : `<div class="muted small" data-sheet="settings">📅 Koppel je agenda bij Meer → Instellingen.</div>`;
     return `<div class="card pad brief">${wx}${agTxt}${tips.length ? '<div class="tips">' + tips.map((x) => `<div>${x}</div>`).join('') + '</div>' : ''}${voorleesBlok()}</div>`;
   }
   /* ---------- voorlezen (stip/voorlezen.js maakt de zinnen en spreekt ze uit) ---------- */
@@ -678,18 +698,19 @@
     if (!ags.length) html += `<div class="card pad" data-sheet="settings"><b>📅 Koppel je agenda</b><div class="muted small">Plak bij Meer → Instellingen de privé-link (iCal/ICS) van je iCloud-, Google- of Outlook-agenda. Tik hier.</div></div>`;
     if (ext.agendaErr) html += `<p class="note err">${esc(ext.agendaErr)}</p>`;
     const items = [];
-    (ext.agenda || []).forEach((e) => items.push({ d: e.d, allDay: e.allDay, ic: '📅', t: e.t, s: [e.cal, e.loc].filter(Boolean).join(' · ') }));
+    (ext.agenda || []).forEach((e) => items.push({ d: e.d, allDay: e.allDay, e: e.e, ic: '📅', t: e.t, s: [totDag(e), e.cal, e.loc].filter(Boolean).map(esc).join(' · ') }));
     const R = ext.runAll || [];
     R.forEach((w) => items.push({ d: new Date(w.date + 'T07:00'), allDay: true, ic: '🏃', t: w.title, s: (w.km ? w.km + ' km · ' : '') + 'NickelRun' }));
     byKind('herinnering').filter((x) => !x.data.gedaan && x.data.wanneer).forEach((x) => items.push({ d: new Date(x.data.wanneer), ic: '🔔', t: x.data.titel, s: 'herinnering', id: x.id }));
     byKind('klus').filter((x) => !x.data.gedaan && x.data.datum).forEach((x) => items.push({ d: new Date(x.data.datum + 'T08:00'), allDay: true, ic: '✅', t: x.data.titel, s: 'klusje', id: x.id }));
     byKind('optie').filter((o) => o.data.deadline && ['overwegen', 'aangevraagd'].includes(o.data.status)).forEach((o) => items.push({ d: new Date(o.data.deadline + 'T08:00'), allDay: true, ic: '🏠', t: 'Deadline: ' + o.data.titel, s: 'kopersoptie', id: o.id }));
-    (ext.sport || []).forEach((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '🏆', e.t]; items.push({ d: e.d, allDay: e.allDay, ic: p[1], t: p[2], s: 'sport' }); });
+    (ext.sport || []).forEach((e) => { const p = /^(\S+)\s(.*)$/.exec(e.t) || [0, '🏆', e.t]; items.push({ d: e.d, allDay: e.allDay, ic: esc(p[1]), t: p[2], s: 'sport' }); });
     const start = new Date(); start.setHours(0, 0, 0, 0); const end = new Date(start.getTime() + 14 * 864e5);
+    const nu = new Date(); items.forEach((x) => { if (x.e && x.d < start && x.e > nu) { x.d = start; x.allDay = true; } });   // loopt al (vakantie, weekend weg): bij vandaag
     const vis = items.filter((x) => x.d >= start && x.d < end).sort((a, b) => a.d - b.d || (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0));
     const byDay = {}; vis.forEach((x) => (byDay[ymd(x.d)] = byDay[ymd(x.d)] || []).push(x));
     const days = Object.keys(byDay).sort();
-    if (!days.length) html += `<div class="card" style="margin-top:10px"><div class="empty">Niets gepland de komende twee weken.</div></div>`;
+    if (!days.length && (ext.agenda || !ags.length)) html += `<div class="card" style="margin-top:10px"><div class="empty">Niets gepland de komende twee weken.</div></div>`;
     days.forEach((d) => {
       html += sec(d === today() ? 'Vandaag' : d === ymd(Date.now() + 864e5) ? 'Morgen' : fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }));
       html += `<div class="card">${byDay[d].map((x) => row({ id: x.id, ic: x.ic, t: x.t, s: x.s, r: x.allDay ? '' : x.d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) })).join('')}</div>`;
@@ -783,7 +804,7 @@
   }
 
   function vMeer() {
-    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Allerlei spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div><div data-spel="kinder">${row({ ic: '🌼', t: 'Kinderwereld', s: 'Spelletjes voor kleine kinderen, met een slot erop' })}</div>${row({ ic: '<img src="/lost-islands/icoon-192.png" alt="" width="34" height="34" style="border-radius:9px;display:block">', t: 'The Lost Islands', s: 'Groot 3D-avontuur; de eerste keer laden duurt even', href: '/lost-islands/' })}</div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 100 · ingelogd als ${esc(sess.email || '?')}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
+    return sec('Apps') + appsGrid() + sec('Spelen') + `<div class="card"><div data-spel="plein">${row({ ic: '🏝️', t: 'Speelplein', s: 'Allerlei spellen op het drakeneiland of in de dierenwereld' })}</div><div data-spel="spel">${row({ ic: '🏃', t: 'Stip Sprint', s: 'Meteen rennen, springen en duiken' })}</div><div data-spel="kinder">${row({ ic: '🌼', t: 'Kinderwereld', s: 'Spelletjes voor kleine kinderen, met een slot erop' })}</div>${row({ ic: '<img src="/lost-islands/icoon-192.png" alt="" width="34" height="34" style="border-radius:9px;display:block">', t: 'The Lost Islands', s: 'Groot 3D-avontuur; de eerste keer laden duurt even', href: '/lost-islands/' })}</div>` + sec('Instellingen') + `<div class="card">${row({ ic: '⚙️', t: 'Instellingen', s: 'Agenda, meldingen, huis, weer', href: '#settings' })}${row({ ic: '👤', t: sess.email || 'Ingelogd', s: 'Uitloggen', href: '#logout' })}</div><p class="note">Versie 101 · ingelogd als ${esc(sess.email || '?')}</p><p class="note" id="schermInfo">${esc(schermTekst())}</p><p class="note">Je gegevens staan versleuteld opgeslagen in je eigen Supabase-account, alleen zichtbaar voor jou. NickelRun en de sportagenda worden alleen uitgelezen.</p>`;
   }
 
   /* ---------- formulieren ---------- */
@@ -892,12 +913,12 @@
       <h4>Widget op je beginscherm</h4>
       ${s.widgetToken ? `<p class="note">Je widget-sleutel staat klaar (alleen lezen). Volg de uitleg om de widget te maken.</p><div class="acts"><button type="button" class="btn" id="copyWidget">Kopieer sleutel</button><button type="button" class="btn primary" id="hulpWidget">Uitleg widget</button></div><label class="f" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" name="resetWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Nieuwe sleutel maken (oude stopt)</span></label>` : `<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="makeWidget" style="width:22px;height:22px"><span style="margin:0;color:var(--ink)">Widget aanzetten (maakt een sleutel om alleen te lezen)</span></label>`}
       <h4>Weer</h4>
-      <div class="f2"><label class="f"><span>Breedtegraad</span><input name="lat" inputmode="decimal" value="${esc(s.lat || 52.4767)}"></label><label class="f"><span>Lengtegraad</span><input name="lon" inputmode="decimal" value="${esc(s.lon || 6.0614)}"></label></div>
+      <div class="f2"><label class="f"><span>Breedtegraad</span><input name="lat" inputmode="decimal" value="${esc(s.lat || 52.48)}"></label><label class="f"><span>Lengtegraad</span><input name="lon" inputmode="decimal" value="${esc(s.lon || 6.06)}"></label></div>
       <p class="note">Standaard Hattemerbroek. Na de verhuizing: Wezep is ongeveer 52.46 / 6.00.</p>
       <div class="acts"><button class="btn primary">Opslaan</button></div></form>`);
     const cs = $('#copySnel'); if (cs) cs.onclick = async () => { try { await navigator.clipboard.writeText(s.snelToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.snelToken); } };
     const hs = $('#hulpSnel'); if (hs) hs.onclick = siriUitleg;
-    $$('[data-test]', $('#sheet')).forEach((bt) => bt.onclick = async () => { bt.disabled = true; try { const r = await fetch(FN() + '?a=' + bt.dataset.test + '&test=1', { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access } }); toast(r.ok ? 'Verstuurd, kijk op je iPhone' : 'Lukt niet (' + r.status + ')'); } catch (e) { toast('Geen verbinding'); } bt.disabled = false; });
+    $$('[data-test]', $('#sheet')).forEach((bt) => bt.onclick = async () => { bt.disabled = true; try { const r = await fn('?a=' + bt.dataset.test + '&test=1'); toast(r.ok ? 'Verstuurd, kijk op je iPhone' : 'Lukt niet (' + r.status + ')'); } catch (e) { toast('Geen verbinding'); } bt.disabled = false; });
     const cn = $('#cpNacht'); if (cn) cn.onclick = async () => { const l = URL_ + '/functions/v1/mijn?a=nacht&t=' + s.snelToken; try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (e) { prompt('Kopieer:', l); } };
     const cw = $('#copyWidget'); if (cw) cw.onclick = async () => { try { await navigator.clipboard.writeText(s.widgetToken); toast('Sleutel gekopieerd'); } catch (e) { prompt('Kopieer:', s.widgetToken); } };
     const hw = $('#hulpWidget'); if (hw) hw.onclick = widgetUitleg;
@@ -913,9 +934,13 @@
       let snelToken = s.snelToken || '';
       if (fd.get('makeSnel') === 'on' || fd.get('resetSnel') === 'on') snelToken = rnd();
       const getal = (k) => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
-      const data = Object.assign({}, s, { agendas, feedToken, snelToken, widgetToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.4767, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.0614 });
-      let doel = it; if (!doel) { try { await loadAll(); } catch (er) {} doel = byKind('instelling')[0]; if (doel) Object.keys(data).forEach((k) => { if (data[k] === '' || data[k] == null || (Array.isArray(data[k]) && !data[k].length)) { if (doel.data[k] != null) data[k] = doel.data[k]; } }); }
-      try { await save('instelling', Object.assign({}, doel ? doel.data : {}, data), doel && doel.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken) || (widgetToken && widgetToken !== s.widgetToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); }
+      const data = Object.assign({}, { agendas, feedToken, snelToken, widgetToken, prijsStroom: getal('prijsStroom'), prijsTerug: getal('prijsTerug'), prijsGas: getal('prijsGas'), vastPerMaand: getal('vastPerMaand'), vakantieVan: fd.get('vakantieVan') || '', vakantieTot: fd.get('vakantieTot') || '', oplevering: fd.get('oplevering') || '', opleveringOnzeker: fd.get('opleveringOnzeker') === 'on', homedna: String(fd.get('homedna') || '').trim(), budget: fd.get('budget') ? Number(fd.get('budget')) : null, lat: Number(String(fd.get('lat')).replace(',', '.')) || 52.48, lon: Number(String(fd.get('lon')).replace(',', '.')) || 6.06 });
+      // Eerst de nieuwste versie: de functie houdt in dezelfde rij bij welke meldingen al gestuurd zijn
+      const knop = $('button.btn.primary:not([type])', e.target); if (knop) knop.disabled = true;
+      try { await loadAll(); } catch (er) { if (!it) { toast(er.message); if (knop) knop.disabled = false; return; } }
+      const doel = byKind('instelling')[0] || it;
+      if (!it && doel) Object.keys(data).forEach((k) => { if (data[k] === '' || data[k] == null || (Array.isArray(data[k]) && !data[k].length)) { if (doel.data[k] != null) data[k] = doel.data[k]; } });
+      try { await save('instelling', Object.assign({}, doel ? doel.data : {}, data), doel && doel.id); closeSheet(); toast('Opgeslagen'); loadAgenda(); loadWeather(); if ((feedToken && feedToken !== s.feedToken) || (snelToken && snelToken !== s.snelToken) || (widgetToken && widgetToken !== s.widgetToken)) setTimeout(editSettings, 300); } catch (err) { toast(err.message); if (knop) knop.disabled = false; }
     };
   }
   function siriUitleg() {
@@ -965,7 +990,7 @@
       e.preventDefault(); const tekst = ta.value.trim(); if (!tekst) return;
       const btn = e.target.querySelector('.btn.primary'); btn.disabled = true; btn.textContent = 'Versturen…';
       try {
-        const r = await fetch(FN() + '?a=idee', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access, 'Content-Type': 'application/json' }, body: JSON.stringify({ tekst }) });
+        const r = await fn('?a=idee', alsJson({ tekst }));
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error('Niet verstuurd: ' + (j.fout || r.status));
         closeSheet(); toast('Idee staat in Obsidian');
@@ -984,13 +1009,13 @@
     if (wat === 'kinder') return location.replace('kinder/?stip');   // eigen pagina: een kind komt daar niet bij je gegevens
     if (speelt) return; speelt = true; stip('pauze', true); toast('Stip laadt op…');
     const klaar = () => { speelt = false; stip('pauze', false); };
-    try { await (await import(`./stip/${wat}.js?v=100`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
+    try { await (await import(`./stip/${wat}.js?v=101`)).start({ klaar }); } catch (e) { console.warn('Spel start niet:', e); $$('.spel,.plein').forEach((x) => x.remove()); klaar(); toast('Het spel start niet. Probeer het nog eens.'); }
   }
 
   function bindView(v) {
     $$('[data-sub]', v).forEach((b) => b.onclick = () => { sub[view] = b.dataset.sub; render(); });
-    const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) { stip('doe', 'denkt', 8000); askClaude(q); } };
-    const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') stip('luisterKlaar'); }, 150); }
+    const af = $('#askForm', v); if (af) af.onsubmit = (e) => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) { stip('doe', 'denkt', 8000); $('#askQ').value = ''; askClaude(q); } };
+    const aq = $('#askQ', v); if (aq) { aq.onfocus = () => stip('sta', 'luistert'); aq.onblur = () => setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'askQ') { stip('luisterKlaar'); if (wacht) render(); } }, 150); }
     stip('plaats', $('#stipRij', v));
     $$('[data-voorlees]', v).forEach((b) => b.onclick = () => b.dataset.voorlees === 'aan' ? leesVoor() : stopVoorlezen());
     $$('[data-spel]', v).forEach((b) => b.onclick = () => speel(b.dataset.spel));
@@ -1016,7 +1041,7 @@
     $$('.chart .bar', v).forEach((g) => g.onclick = () => { const t = g.closest('.chart').querySelector('.tip'); if (t) t.textContent = g.dataset.tip; });
     $$('[data-toggle]', v).forEach((b) => b.onclick = async (e) => {
       e.stopPropagation(); const it = items.find((i) => i.id === b.dataset.toggle); if (!it) return;
-      b.classList.toggle('on'); if (!it.data.gedaan) stip('doe', 'gelukt', 2800); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(); }
+      b.classList.toggle('on'); if (!it.data.gedaan) stip('doe', 'gelukt', 2800); try { await save(it.kind, Object.assign({}, it.data, { gedaan: !it.data.gedaan }), it.id); } catch (err) { toast(err.message); render(true); }
     });
     $$('[data-open]', v).forEach((el) => el.onclick = () => { const it = items.find((i) => i.id === el.dataset.open); if (it) editItem(it.kind, it); });
     $$('[data-href]', v).forEach((el) => el.onclick = () => {
@@ -1024,9 +1049,9 @@
       if (h === '#settings') editSettings(); else if (h === '#leider') leiderSheet(); else if (h === '#logout') logout(); else location.href = h;
     });
   }
-  function go(v) { view = v; localStorage.setItem('mijn:view', v); $('#view').scrollTop = 0; render(); }
+  function go(v) { view = v; localStorage.setItem('mijn:view', v); $('#view').scrollTop = 0; render(true); }
   $$('#tabbar button').forEach((b) => b.onclick = () => {
-    if (b.dataset.v === view) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); loadThuis(); loadRun(); loadWeather(); loadAgenda(); loadTeam(); toast('Bijgewerkt'); return; }
+    if (b.dataset.v === view) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); loadWeather.om = loadTeam.om = loadSport.om = 0; ververs().then(() => { if (!/verbinding|mislukt/i.test($('#toast').textContent)) toast('Bijgewerkt'); }); return; }
     go(b.dataset.v);
   });
   $('#btnAdd').onclick = () => {
@@ -1052,15 +1077,65 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') stopVoorlezen(); });
   addEventListener('pagehide', stopVoorlezen);
 
+  /* ---------- onderbalk op zijn plek houden ----------
+     iOS geeft een app op het beginscherm na wisselen van app of na het toetsenbord soms verkeerde
+     schermmaten, tot de app opnieuw start (o.a. WebKit-bug 313800). Daarom: de ruimte onder de balk
+     onthouden, een verschoven pagina terugzetten en iOS opnieuw laten meten. */
+  const peil = document.createElement('div');
+  peil.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(peil);
+  const schermStart = {};   // per stand (staand/liggend): hoogte en ruimte onder zoals bij het starten
+  const typt = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName);
+  function meetScherm() {
+    const vv = window.visualViewport;
+    return { stand: innerWidth > innerHeight ? 'liggend' : 'staand', hoogte: innerHeight, onder: Math.round(parseFloat(getComputedStyle(peil).paddingBottom) || 0), schuif: Math.round(Math.max(scrollY, vv ? vv.offsetTop : 0)) };
+  }
+  function schermTekst() {
+    const m = meetScherm(), s = schermStart[m.stand] || m, f = (x) => `${x.hoogte}/${x.onder}/${x.schuif}`;
+    return `Scherm nu ${f(m)} · start ${f(s)} · hele scherm ${screen.height}` + (localStorage.getItem('mijn:scherm') ? ' · laatst mis ' + localStorage.getItem('mijn:scherm') : '');
+  }
+  function herstelScherm() {
+    if (document.visibilityState !== 'visible' || typt()) return;   // toetsenbord open: dan hoort het scherm kleiner te zijn
+    const m = meetScherm(), s = schermStart[m.stand] || (schermStart[m.stand] = Object.assign({}, m));
+    if (m.onder > s.onder) s.onder = m.onder;
+    document.documentElement.style.setProperty('--onder', s.onder + 'px');
+    if (m.hoogte !== s.hoogte || m.onder !== s.onder || m.schuif) {
+      localStorage.setItem('mijn:scherm', `${m.hoogte}/${m.onder}/${m.schuif} (start ${s.hoogte}/${s.onder}) ${new Date().toLocaleString('nl-NL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+      if (m.schuif) scrollTo(0, 0);
+      const sh = $('#shell'), v = $('#view');
+      if (m.hoogte !== s.hoogte && !sh.hidden) { const y = v.scrollTop; sh.style.display = 'none'; void sh.offsetHeight; sh.style.display = ''; v.scrollTop = y; }
+    }
+    const i = $('#schermInfo'); if (i) i.textContent = schermTekst();
+  }
+  let schermKlok = [];
+  const straksHerstel = () => { schermKlok.forEach(clearTimeout); schermKlok = [400, 900, 1800].map((ms) => setTimeout(herstelScherm, ms)); };
+  document.addEventListener('visibilitychange', straksHerstel);
+  document.addEventListener('focusout', straksHerstel);
+  addEventListener('pageshow', straksHerstel);
+  addEventListener('resize', straksHerstel);
+
   function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
+  // Alles bijwerken. De app blijft op de iPhone dagen open staan: zonder dit zie je na terugkomen de dag van gisteren.
+  let vers = 0, versDag = '';
+  async function ververs() {
+    vers = Date.now(); const nieuweDag = versDag !== today(); versDag = today();
+    const agendas = () => { const s = settings(); return JSON.stringify([s.agendas, s.lat, s.lon]); }, eerst = agendas();
+    const rest = () => { loadAgenda(); if (nieuweDag || Date.now() - (loadWeather.om || 0) > 30 * 6e4) loadWeather(); };
+    loadThuis(); loadRun(); if (nieuweDag || Date.now() - (loadSport.om || 0) > 60 * 6e4) loadSport();
+    if (nieuweDag || Date.now() - (loadTeam.om || 0) > 10 * 6e4) loadTeam();
+    const bekend = byKind('instelling').length; if (bekend) rest();   // instellingen staan al op het toestel: niet wachten
+    try { await loadAll(); } catch (e) { toast(e.message); }
+    if (!sess) return;
+    if (!bekend) rest(); else if (agendas() !== eerst) { loadAgenda(); loadWeather(); }
+  }
   async function start() {
     $('#login').hidden = true; $('#shell').hidden = false;
-    try { await loadAll(); } catch (e) { toast(e.message); }
-    loadThuis();
-    loadRun(); loadSport(); loadWeather(); loadAgenda(); loadTeam();
-    let tik = 0;
-    setInterval(() => { if (document.visibilityState !== 'visible') return; tik++; if (tik % 10 === 0) loadThuis(); else if (view === 'huis' || view === 'vandaag') loadThuis(true); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; loadThuis(true); if (Date.now() - (loadTeam.om || 0) > 10 * 6e4) loadTeam(); if (Date.now() - (loadWeather.om || 0) > 30 * 6e4 && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) loadWeather(); });
+    uitGeheugen(); extLaad(); if (ext.weer) stip('weer', ext.weer); render();
+    ververs();
+    const zicht = () => document.visibilityState === 'visible';
+    setInterval(() => { if (!sess || !zicht()) return; if (versDag !== today() || Date.now() - vers > 15 * 6e4) ververs(); else if (view === 'huis' || view === 'vandaag') loadThuis(true); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (!sess || !zicht()) return; if (versDag !== today() || Date.now() - vers > 2 * 6e4) ververs(); else { loadThuis(true); render(); } });
+    addEventListener('online', () => { if (sess && zicht()) ververs(); });
   }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

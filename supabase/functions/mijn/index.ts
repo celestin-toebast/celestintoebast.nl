@@ -201,42 +201,144 @@ function looptijden(s: any, datum: string) {
 }
 function besteUur(w: any, datum: string, s: any) {
   const [van, tot] = looptijden(s, datum); const H = w?.hourly; if (!H) return null;
-  let best: any = null;
+  let best: any = null; const vroegst = datum === amsDatum() ? amsUur() : 0;   // een uur dat al voorbij is, is geen beste moment
   H.time.forEach((t: string, i: number) => {
-    if (!t.startsWith(datum)) return; const uur = Number(t.slice(11, 13)); if (uur < van || uur > tot) return;
+    if (!t.startsWith(datum)) return; const uur = Number(t.slice(11, 13)); if (uur < van || uur > tot || uur < vroegst) return;
     const score = (H.precipitation_probability[i] || 0) + (H.precipitation[i] || 0) * 30 + Math.max(0, (H.wind_speed_10m[i] || 0) - 15) * 1.5 + ((H.temperature_2m[i] ?? 5) < 0 ? 10 : 0);
     if (!best || score < best.score) best = { uur, score, kans: H.precipitation_probability[i], temp: H.temperature_2m[i], wind: H.wind_speed_10m[i] };
   });
   return best;
 }
-function icsVandaag(txt: string, datum: string) {
-  const d8x = datum.replace(/-/g, ""); const dow = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][new Date(datum + "T12:00:00Z").getUTCDay()];
-  const out: { tijd: string; t: string }[] = [];
-  for (const blok of txt.replace(/\r?\n[ \t]/g, "").split("BEGIN:VEVENT").slice(1)) {
-    const get = (k: string) => (blok.match(new RegExp("^" + k + "[^:\\n]*:(.*)$", "m")) || [])[1]?.trim() || "";
-    const start = get("DTSTART"), rr = get("RRULE"), sum = get("SUMMARY").replace(/\\,/g, ",").replace(/\\;/g, ";");
-    if (!start) continue;
-    const sd = start.slice(0, 8);
-    let vandaag = sd === d8x;
-    if (!vandaag && rr && sd <= d8x) {
-      const until = (rr.match(/UNTIL=(\d{8})/) || [])[1];
-      if (!until || until >= d8x) {
-        if (/FREQ=DAILY/.test(rr)) vandaag = true;
-        else if (/FREQ=WEEKLY/.test(rr)) { const by = (rr.match(/BYDAY=([A-Z,]+)/) || [])[1]; const sdow = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][new Date(`${sd.slice(0, 4)}-${sd.slice(4, 6)}-${sd.slice(6, 8)}T12:00:00Z`).getUTCDay()]; vandaag = (by ? by.split(",") : [sdow]).includes(dow); }
-        else if (/FREQ=YEARLY/.test(rr)) vandaag = sd.slice(4) === d8x.slice(4);
-      }
+// De code tussen <ics> en </ics> komt uit stip/ics.js (zelfde als in de app). Niet hier aanpassen: `node supabase/bouw.mjs`.
+// <ics>
+const icsZones = new Map();
+const ICS_WINDOWS = { 'W. Europe Standard Time': 'Europe/Amsterdam', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest', 'Central European Standard Time': 'Europe/Warsaw', 'GMT Standard Time': 'Europe/London', 'Eastern Standard Time': 'America/New_York', 'Pacific Standard Time': 'America/Los_Angeles', 'Greenwich Standard Time': 'Atlantic/Reykjavik' };
+function icsKlok(zone) {
+  if (!icsZones.has(zone)) { try { icsZones.set(zone, new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })); } catch (e) { icsZones.set(zone, null); } }
+  return icsZones.get(zone);
+}
+function icsZone(naam, anders) {
+  const n = String(naam || '').replace(/^"|"$/g, ''), staart = /[A-Za-z_]+\/[A-Za-z_]+$/.exec(n);
+  for (const z of [ICS_WINDOWS[n], n, staart && staart[0]]) if (z && icsKlok(z)) return z;
+  return anders;
+}
+// 'Wandtijd' is de tijd zoals op de klok, opgeslagen alsof het UTC is. Zo blijft een afspraak om 9 uur ook na de zomertijd om 9 uur.
+function icsWand(ms, zone) {
+  const p = {}; icsKlok(zone).formatToParts(new Date(ms)).forEach((x) => { p[x.type] = +x.value; });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+function icsMoment(wand, zone) {
+  if (zone === 'UTC') return wand;
+  let ms = wand - (icsWand(wand, zone) - wand);
+  ms = wand - (icsWand(ms, zone) - ms);
+  return ms;
+}
+function icsDagen(start, R) {   // alle dagen (wandtijd) van een herhaling, oplopend; start zit er altijd bij
+  const DAG = 864e5, D = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 }, s = new Date(start), tijd = start - Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
+  const stap = Math.max(1, +R.INTERVAL || 1), get = (x) => x ? x.split(',').map(Number) : null;
+  const byday = R.BYDAY ? R.BYDAY.split(',').map((x) => ({ n: parseInt(x, 10) || 0, d: D[x.slice(-2)] })) : null;
+  const mdag = get(R.BYMONTHDAY), maand = get(R.BYMONTH), pos = get(R.BYSETPOS);
+  const inMaand = (j, m) => {
+    const eerste = Date.UTC(j, m, 1), e = new Date(eerste), n = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() + 1, 0)).getUTCDate(), uit = [];
+    for (let d = 1; d <= n; d++) {
+      const wd = (e.getUTCDay() + d - 1) % 7;
+      if (mdag && !mdag.includes(d) && !mdag.includes(d - n - 1)) continue;
+      if (byday && !byday.some((b) => b.d === wd && (!b.n || b.n === Math.ceil(d / 7) || b.n === -Math.ceil((n - d + 1) / 7)))) continue;
+      if (!mdag && !byday && d !== s.getUTCDate()) continue;
+      uit.push(eerste + (d - 1) * DAG + tijd);
     }
-    if (!vandaag) continue;
-    let tijd = "hele dag";
-    if (start.length > 8) { const isZ = start.endsWith("Z"); const iso = `${start.slice(0, 4)}-${start.slice(4, 6)}-${start.slice(6, 8)}T${start.slice(9, 11)}:${start.slice(11, 13)}:00${isZ ? "Z" : ""}`; tijd = isZ ? new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : iso.slice(11, 16); }
-    out.push({ tijd, t: sum });
+    return uit;
+  };
+  const kies = (l) => pos ? pos.map((p) => l[p > 0 ? p - 1 : l.length + p]).filter((x) => x !== undefined).sort((a, b) => a - b) : l;
+  const past = (w) => !maand || maand.includes(new Date(w).getUTCMonth() + 1);
+  const wk0 = start - ((s.getUTCDay() - (R.WKST === 'SU' ? 0 : 1) + 7) % 7) * DAG;
+  return {
+    lengte: { DAILY: DAG, WEEKLY: 7 * DAG, MONTHLY: 31 * DAG, YEARLY: 366 * DAG }[R.FREQ] * stap,
+    vak(k) {
+      if (R.FREQ === 'DAILY') { const w = start + k * stap * DAG, d = new Date(w); return past(w) && (!byday || byday.some((b) => b.d === d.getUTCDay())) && (!mdag || mdag.includes(d.getUTCDate())) ? [w] : []; }
+      if (R.FREQ === 'WEEKLY') { const uit = []; for (let i = 0; i < 7; i++) { const w = wk0 + (k * stap * 7 + i) * DAG; if ((byday || [{ d: s.getUTCDay() }]).some((b) => b.d === new Date(w).getUTCDay()) && past(w)) uit.push(w); } return kies(uit); }
+      if (R.FREQ === 'MONTHLY') return kies(inMaand(s.getUTCFullYear(), s.getUTCMonth() + k * stap).filter(past));
+      return kies((maand || [s.getUTCMonth() + 1]).slice().sort((a, b) => a - b).flatMap((m) => inMaand(s.getUTCFullYear() + k * stap, m - 1)));
+    },
+  };
+}
+// Geeft [{ t, loc, d, e, allDay }] die (deels) tussen van en tot vallen. zone = tijdzone van wie kijkt.
+function icsLees(txt, van, tot, zone) {
+  const DAG = 864e5, uit = [], blokken = [], weg = new Map();
+  if (!icsKlok(zone)) zone = 'Europe/Amsterdam';
+  const prop = (b, k) => { const m = new RegExp('(?:^|\\n)' + k + '((?:;(?:"[^"\\n]*"|[^:"\\n])*)?):(.*)', 'i').exec(b); return m ? { p: m[1] || '', v: m[2].trim() } : null; };
+  const tekst = (x) => x ? x.v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1') : '';
+  const dt = (v, p) => {
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?/.exec(v); if (!m) return null;
+    const dag = !m[4], z = /Z$/.test(v) ? 'UTC' : dag ? zone : icsZone((/TZID=("[^"]*"|[^;:]*)/i.exec(p || '') || [])[1], zone);
+    return { w: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] || 0, +m[5] || 0, +m[6] || 0), z, dag };
+  };
+  const duur = (v) => { const m = /P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/.exec(v); return m ? ((+m[1] || 0) * 7 + (+m[2] || 0)) * DAG + ((+m[3] || 0) * 3600 + (+m[4] || 0) * 60 + (+m[5] || 0)) * 1000 : 0; };
+  // sleutel van één keer uit een reeks: hele dag op datum, anders op het moment zelf
+  const sleutel = (w, z, dag) => dag ? 'd' + Math.floor(w / DAG) : 'm' + icsMoment(w, z);
+  for (const deel of txt.replace(/\r/g, '').replace(/\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
+    const b = deel.split('END:VEVENT')[0].replace(/BEGIN:VALARM[\s\S]*?END:VALARM/g, ''), ds = prop(b, 'DTSTART'), st = ds && dt(ds.v, ds.p); if (!st) continue;
+    const uid = (prop(b, 'UID') || { v: '' }).v, ri = prop(b, 'RECURRENCE-ID'), r = ri && dt(ri.v, ri.p);
+    if (r && uid) { if (!weg.has(uid)) weg.set(uid, new Set()); weg.get(uid).add(sleutel(r.w, r.z, r.dag)); }
+    blokken.push({ b, st, uid, los: !!r });
   }
-  return out.sort((a, b) => a.tijd.localeCompare(b.tijd));
+  for (const { b, st, uid, los } of blokken) {
+    if (/(?:^|\n)STATUS:CANCELLED/i.test(b)) continue;
+    const de = prop(b, 'DTEND'), en = de && dt(de.v, de.p), du = prop(b, 'DURATION');
+    // hele dagen in wandtijd (een dag met zomertijd duurt 23 uur), de rest in echte tijd
+    let lang = en ? (st.dag ? en.w - st.w : icsMoment(en.w, en.z) - icsMoment(st.w, st.z)) : du ? duur(du.v) : st.dag ? DAG : 0;
+    if (st.dag && lang < DAG) lang = DAG; if (lang < 0) lang = 0;
+    const niet = new Set(los ? [] : weg.get(uid) || []), nietDag = new Set();
+    if (!los) for (const l of b.match(/\nEXDATE[^\n]*/gi) || []) { const x = /^\nEXDATE((?:;(?:"[^"]*"|[^:"])*)?):(.*)$/i.exec(l); if (x) x[2].split(',').forEach((v) => { const e = dt(v.trim(), x[1]); if (!e) return; if (e.dag) nietDag.add(Math.floor(e.w / DAG)); else niet.add(sleutel(e.w, e.z, false)); }); }
+    const voeg = (w) => {
+      const d = icsMoment(w, st.z), e = st.dag ? icsMoment(w + lang, st.z) : d + lang;
+      if (d >= +tot || (e <= +van && !(lang === 0 && d >= +van)) || nietDag.has(Math.floor(w / DAG)) || niet.has(sleutel(w, st.z, st.dag))) return;
+      uit.push({ t: tekst(prop(b, 'SUMMARY')) || '(zonder titel)', loc: tekst(prop(b, 'LOCATION')), d: new Date(d), e: new Date(e), allDay: st.dag });
+    };
+    const rr = los ? null : prop(b, 'RRULE'), R = {};
+    if (rr) rr.v.toUpperCase().split(';').forEach((kv) => { const [k, v] = kv.split('='); R[k] = v; });
+    if (!rr || !/^(DAILY|WEEKLY|MONTHLY|YEARLY)$/.test(R.FREQ)) { voeg(st.w); continue; }
+    const reeks = icsDagen(st.w, R), u = R.UNTIL ? dt(R.UNTIL) : null, max = +R.COUNT || Infinity;
+    const voorbij = (w) => u && (u.dag || st.dag ? Math.floor(w / DAG) > Math.floor(u.w / DAG) : icsMoment(w, st.z) > icsMoment(u.w, u.z === 'UTC' ? 'UTC' : st.z));
+    // zonder COUNT hoeft niet alles sinds het begin geteld te worden
+    const eind = +tot + 2 * DAG;
+    let n = 1, k = max === Infinity ? Math.max(0, Math.floor((+van - lang - st.w) / reeks.lengte) - 2) : 0, klaar = false;
+    voeg(st.w);
+    for (let wacht = 0; !klaar && wacht < 20000; wacht++, k++) {
+      const l = reeks.vak(k);
+      for (const w of l) { if (w <= st.w) continue; if (n >= max || voorbij(w) || w > eind) { klaar = true; break; } n++; voeg(w); }
+      if (st.w + (k - 1) * reeks.lengte * .9 > eind) klaar = true;   // ook stoppen als er geen dagen passen
+    }
+  }
+  return uit.sort((a, b) => a.d - b.d);
+}
+// </ics>
+const AMS = "Europe/Amsterdam";
+// Afspraken op één dag. Loopt iets al langer en duurt het nog zeker tot de middag, dan is het "hele dag".
+function icsVandaag(txt: string, datum: string) {
+  const van = icsMoment(Date.parse(datum + "T00:00:00Z"), AMS), tot = icsMoment(Date.parse(plusDag(datum, 1) + "T00:00:00Z"), AMS);
+  return icsLees(txt, new Date(van), new Date(tot), AMS)
+    .filter((e: any) => +e.d >= van || +e.e >= van + 12 * 3600e3)
+    .map((e: any) => ({ tijd: e.allDay || +e.d < van ? "hele dag" : new Intl.DateTimeFormat("nl-NL", { timeZone: AMS, hour: "2-digit", minute: "2-digit" }).format(e.d), t: e.t as string }))
+    .sort((a: any, b: any) => a.tijd.localeCompare(b.tijd));
+}
+// Alle agenda's uit de instellingen tegelijk ophalen. Eén kapotte agenda houdt de rest niet tegen.
+async function agendaTeksten(s: any, ms = 8000): Promise<{ teksten: string[]; mis: number }> {
+  const l = (s.agendas || []) as { url: string }[];
+  const uit = await Promise.all(l.map(async (a) => { try { return await haalIcs(a.url, ms); } catch { return null; } }));
+  return { teksten: uit.filter((x): x is string => x !== null), mis: uit.filter((x) => x === null).length };
+}
+async function haalIcs(adres: string, ms: number) {
+  const u = new URL(String(adres).replace(/^webcal:/i, "https:"));
+  if (u.protocol !== "https:") throw new Error("alleen https");
+  const r = await fetch(u, { headers: { "User-Agent": "Mijn/1.0" }, signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error("agenda gaf " + r.status);
+  return await r.text();
 }
 async function ochtendTekst(userId: string) {
   const s = await settingsFor(userId);
   const datum = amsDatum(), regels: string[] = [];
-  const lat = s.lat || 52.4767, lon = s.lon || 6.0614;
+  const lat = s.lat || 52.48, lon = s.lon || 6.06;
   let w: any = null;
   try { w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(8000) })).json(); } catch { /* */ }
   if (w?.daily) regels.push(`${WMO[w.daily.weather_code[0]] || "weer"}, ${Math.round(w.daily.temperature_2m_min[0])}–${Math.round(w.daily.temperature_2m_max[0])}°, regenkans ${w.daily.precipitation_probability_max[0]}%`);
@@ -254,14 +356,11 @@ async function ochtendTekst(userId: string) {
   } catch { /* */ }
   // agenda
   try {
-    const items: { tijd: string; t: string }[] = [];
-    for (const a of (s.agendas || []) as any[]) {
-      const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(8000) });
-      if (r.ok) items.push(...icsVandaag(await r.text(), datum));
-    }
+    const { teksten, mis } = await agendaTeksten(s), items = teksten.flatMap((x) => icsVandaag(x, datum));
     items.sort((a, b) => a.tijd.localeCompare(b.tijd));
     if (items.length) regels.push("📅 " + items.slice(0, 3).map((x) => `${x.tijd} ${x.t}`).join(" · ") + (items.length > 3 ? ` (+${items.length - 3})` : ""));
-    else regels.push("📅 Niets in je agenda");
+    else if (!mis) regels.push("📅 Niets in je agenda");
+    if (mis) regels.push("📅 Let op: niet al je agenda's waren bereikbaar");
   } catch { /* */ }
   // herinneringen vandaag
   try {
@@ -286,11 +385,16 @@ async function stuurOchtend(userId: string, forceer: boolean) {
   await dienst("notify", "mobile_app_iphone_van_celestin", { title: titel, message: tekst, data: { url: "https://celestintoebast.nl/", group: "mijn-ochtend" } });
   const { data: inst } = await admin.from("mijn_items").select("id,data").eq("user_id", userId).eq("kind", "instelling").limit(1);
   if (inst?.[0]) await admin.from("mijn_items").update({ data: { ...inst[0].data, ochtendGestuurd: datum } }).eq("id", inst[0].id);
-  return { verstuurd: true, tekst };
+  return { verstuurd: true, ...(forceer ? { tekst } : {}) };   // zonder login nooit de inhoud teruggeven
 }
+let eigenaar: string | null = null;   // verandert nooit, dus één keer opzoeken per start
 async function ownerId() {
-  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-  return data?.users?.find((u) => (u.email || "").toLowerCase() === OWNER)?.id || null;
+  for (let page = 1; !eigenaar && page <= 20; page++) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    eigenaar = data?.users?.find((u) => (u.email || "").toLowerCase() === OWNER)?.id || null;
+    if (!data?.users || data.users.length < 200) break;
+  }
+  return eigenaar;
 }
 
 
@@ -341,42 +445,101 @@ async function ideeNaarKluis(tekst: string): Promise<{ ok: boolean; fout?: strin
     return { ok: false, fout: r.status === 401 ? "GitHub-sleutel verlopen of fout" : "GitHub gaf " + r.status };
   } catch { return { ok: false, fout: "GitHub niet bereikbaar" }; }
 }
-function snelLees(tekst: string, soortIn?: string, wanneerIn?: string) {
+// <siri>
+const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
+const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const TELWOORD: Record<string, number> = { een: 1, "één": 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12, kwart: 15, vijftien: 15, twintig: 20 };
+const GETAL = "(\\d{1,3}|" + Object.keys(TELWOORD).join("|") + ")";
+const naarGetal = (x: string) => /^\d/.test(x) ? Number(x) : TELWOORD[x.toLowerCase()];
+const DEEL: Record<string, number> = { ochtend: 8, morgen: 8, middag: 13, avond: 19 };
+// Haalt dag en tijd uit een gesproken zin. dag = aantal dagen vanaf vandaag, straks = aantal minuten vanaf nu.
+function tijdUitZin(zin: string, nuDag: { y: number; m: number; d: number; uur: number; min: number }, alleenDag = false) {
+  let t = " " + zin + " ", dag: number | null = null, deel = "", uur: number | null = null, min = 0, straks: number | null = null;
+  const pak = (re: string) => { const m = new RegExp("(?<![\\p{L}\\d])" + re + "(?![\\p{L}\\d])", "iu").exec(t); if (m) t = t.slice(0, m.index) + " " + t.slice(m.index + m[0].length); return m; };
+  const basis = Date.UTC(nuDag.y, nuDag.m - 1, nuDag.d), dow = new Date(basis).getUTCDay();
+  let m: RegExpExecArray | null;
+  if (!alleenDag) {
+    if (pak("over (?:een )?half ?uur")) straks = 30;
+    else if (pak("over (?:een )?kwartier")) straks = 15;
+    else if (pak("over anderhalf uur")) straks = 90;
+    else if ((m = pak(`over ${GETAL} (minuten|minuut|min|uur|uren)`))) straks = naarGetal(m[1]) * (/^u/i.test(m[2]) ? 60 : 1);
+  }
+  if (straks === null) {
+    if ((m = pak(`over ${GETAL} (dagen|dag|weken|week)`))) dag = naarGetal(m[1]) * (/^w/i.test(m[2]) ? 7 : 1);
+    else if ((m = pak(`(?:op )?(\\d{1,2}) (${MAANDEN.join("|")})(?: (20\\d\\d))?`))) {
+      const mnd = MAANDEN.indexOf(m[2].toLowerCase()); let w = Date.UTC(m[3] ? Number(m[3]) : nuDag.y, mnd, Number(m[1]));
+      if (!m[3] && w < basis) w = Date.UTC(nuDag.y + 1, mnd, Number(m[1]));
+      dag = Math.round((w - basis) / 864e5); if (dag < 0) dag = null;
+    } else if ((m = pak(`(?:op )?(volgende week )(?:op )?(${DAGEN.join("|")})(ochtend|middag|avond)?`))) {
+      dag = 7 - ((dow + 6) % 7) + ((DAGEN.indexOf(m[2].toLowerCase()) + 6) % 7); deel = m[3] || "";
+    } else if ((m = pak(`(?:op )?(?:(?:aanstaande|komende|volgende) )?(${DAGEN.join("|")})(ochtend|middag|avond)?`))) {
+      dag = (DAGEN.indexOf(m[1].toLowerCase()) - dow + 7) % 7 || 7; deel = m[2] || "";
+      if (pak("volgende week")) dag = 7 - ((dow + 6) % 7) + ((DAGEN.indexOf(m[1].toLowerCase()) + 6) % 7);
+    } else if (pak("volgende week")) dag = 7;
+    else if ((m = pak("overmorgen(ochtend|middag|avond)?"))) { dag = 2; deel = m[1] || ""; }
+    else if ((m = pak("morgen ?(ochtend|vroeg|middag|avond)?"))) { dag = 1; deel = (m[1] || "").toLowerCase() === "vroeg" ? "ochtend" : m[1] || ""; }
+    else if (pak("vandaag")) dag = 0;
+    else if ((m = pak("van(ochtend|morgen|middag|avond)"))) { dag = 0; deel = m[1]; }
+  }
+  if (straks === null && !alleenDag) {
+    if (!deel && (m = pak("(?:'s|’s|in de) (ochtend|morgen|middag|avond)s?"))) deel = m[1];
+    let kaal = true;   // zonder voorloopnul of dubbele punt kan 3 uur ook 's middags zijn
+    if ((m = pak(`(?:om |rond |tegen )?${GETAL} (voor|over) (half )?${GETAL}(?: uur)?`))) { uur = naarGetal(m[4]); min = (m[3] ? -30 : 0) + (m[2].toLowerCase() === "voor" ? -1 : 1) * naarGetal(m[1]); }
+    else if ((m = pak(`(?:om |rond |tegen )?half ${GETAL}(?: uur)?`))) { uur = naarGetal(m[1]); min = -30; }
+    else if ((m = pak("(?:om |rond |tegen )(\\d{1,2})[:.](\\d{2})(?: ?uur| ?u)?") || pak("(\\d{1,2}):(\\d{2})(?: ?uur| ?u)?"))) { uur = Number(m[1]); min = Number(m[2]); kaal = !m[1].startsWith("0"); }
+    else if ((m = pak(`(?:om|rond|tegen) ${GETAL}(?: ?uur| ?u)?(?: (\\d{2}))?`)) || (dag !== null && (m = pak(`${GETAL} ?(?:uur|u)(?: (\\d{2}))?`)))) { uur = naarGetal(m[1]); min = Number(m[2] || 0); kaal = !m[1].startsWith("0"); }
+    if (uur !== null && (uur > 24 || Math.abs(min) > 59)) return { rest: zin, dag, deel: "", uur: null as number | null, min: 0, straks };
+    if (uur !== null) {
+      let tot = uur * 60 + min; const d = deel.toLowerCase();
+      if (tot < 720 && (d === "avond" || (d === "middag" && tot < 420))) tot += 720;
+      else if (d === "avond" && tot >= 720 && tot < 780) tot += 720;                 // vanavond om 12 uur = middernacht
+      else if (kaal && !d && tot > 0 && tot < 420) tot += 720;                    // "om 3 uur" is bijna altijd 's middags
+      else if (kaal && !d && dag === null && tot < 720 && tot <= nuDag.uur * 60 + nuDag.min && tot + 720 > nuDag.uur * 60 + nuDag.min) tot += 720;   // om 8 uur, gezegd om 14 uur: vanavond
+      uur = Math.floor(tot / 60); min = tot % 60;
+    } else if (deel) uur = DEEL[deel.toLowerCase()];
+  }
+  return { rest: t.replace(/\s+/g, " ").trim(), dag, deel, uur, min, straks };
+}
+function snelLees(tekst: string, soortIn?: string, wanneerIn?: string, nu = new Date()) {
   let t = tekst.trim().replace(/\s+/g, " ");
   let soort = ["notitie", "klus", "herinnering", "aankoop"].includes(String(soortIn)) ? String(soortIn) : "";
   const weg = (re: RegExp) => { t = t.replace(re, "").trim(); };
-  if (!soort) {
-    if (/^(herinner( me)?|herinnering|reminder)\b/i.test(t)) { soort = "herinnering"; weg(/^(herinner( me)?|herinnering|reminder)( aan| om| dat| eraan)?\b[:,]?/i); }
+  if (!soort || soort === "herinnering") {
+    if (/^(herinner( me| mij)?|herinnering|reminder)\b/i.test(t)) { soort = "herinnering"; weg(/^(herinner( me| mij)?|herinnering|reminder)( er ?aan)?\b[:,]?/i); }
+    else if (soort) { /* gekozen in de widget */ }
     else if (/^(klus(je)?|taak|to ?do)\b/i.test(t)) { soort = "klus"; weg(/^(klus(je)?|taak|to ?do)\b[:,]?/i); }
     else if (/^(kopen|koop|boodschap(pen)?|bestellen)\b/i.test(t)) { soort = "aankoop"; weg(/^(kopen|koop|boodschap(pen)?|bestellen)\b[:,]?/i); }
     else if (/^(notitie|noteer|onthoud)\b/i.test(t)) { soort = "notitie"; weg(/^(notitie|noteer|onthoud)\b[:,]?/i); }
   }
-  // tijd
-  const nu = new Date(); const P = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(nu);
+  const P = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(nu);
   const g = (x: string) => Number(P.find((p) => p.type === x)!.value);
-  let dag = 0, uur: number | null = null, min = 0, heeftTijd = false;
-  if (/\bovermorgen\b/i.test(t)) { dag = 2; weg(/\bovermorgen\b/i); } else if (/\bmorgen(ochtend|middag|avond)?\b/i.test(t)) { const m = t.match(/\bmorgen(ochtend|middag|avond)?\b/i)!; dag = 1; if (m[1]) { uur = m[1] === "ochtend" ? 8 : m[1] === "middag" ? 13 : 19; heeftTijd = true; } weg(/\bmorgen(ochtend|middag|avond)?\b/i); }
-  if (/\bvanavond\b/i.test(t)) { uur = 19; heeftTijd = true; weg(/\bvanavond\b/i); }
-  const tm = t.match(/\b(?:om|rond)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uur|u)?\b/i) || t.match(/\b(\d{1,2})[:.](\d{2})\b/);
-  if (tm) { uur = Number(tm[1]); min = Number(tm[2] || 0); heeftTijd = true; t = t.replace(tm[0], "").trim(); }
-  t = t.replace(/^(aan|om|dat|te)\s+/i, "").replace(/\s{2,}/g, " ").replace(/[\s,.]+$/, "").trim();
-  if (soort === "" ) soort = heeftTijd || dag ? "herinnering" : "notitie";
+  const vandaag = { y: g("year"), m: g("month"), d: g("day"), uur: g("hour"), min: g("minute") };
+  // Een notitie of aankoop houdt zijn hele tekst; bij een klusje telt alleen de dag
+  const T = soort === "notitie" || soort === "aankoop" ? null : tijdUitZin(t, vandaag, soort === "klus");
+  if (T) {
+    const kaal = T.rest.replace(/^(?:(?:er ?)?aan|om|dat|te|op)\s+/i, "").replace(/^[\s:,]+|[\s,.]+$/g, "").replace(/\s+(?:aan|om|op)$/i, "").trim();
+    if (kaal) t = kaal;
+  }
+  const heeftTijd = !!T && (T.uur !== null || T.straks !== null || T.dag !== null);
+  if (soort === "") { soort = heeftTijd ? "herinnering" : "notitie"; }
   const titel = t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
   const data: Record<string, unknown> = { titel: titel.slice(0, 120), via: "Siri" };
   if (soort === "notitie") data.tekst = titel;
   if (soort === "aankoop") data.lijst = "aankoop";
+  const opDag = (n: number, u: number, mi: number) => { const b = new Date(Date.UTC(vandaag.y, vandaag.m - 1, vandaag.d + n)); return amsNaarIso(b.getUTCFullYear(), b.getUTCMonth() + 1, b.getUTCDate(), u, mi); };
   if (soort === "herinnering") {
     if (wanneerIn && !isNaN(+new Date(wanneerIn))) data.wanneer = new Date(wanneerIn).toISOString();
-    else if (heeftTijd || dag) {
-      const basis = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + dag));
-      let iso = amsNaarIso(basis.getUTCFullYear(), basis.getUTCMonth() + 1, basis.getUTCDate(), uur ?? 9, uur == null ? 0 : min);
-      if (!dag && new Date(iso) < nu) { const b2 = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + 1)); iso = amsNaarIso(b2.getUTCFullYear(), b2.getUTCMonth() + 1, b2.getUTCDate(), uur ?? 9, min); }
+    else if (T && T.straks !== null) data.wanneer = new Date(nu.getTime() + T.straks * 60e3).toISOString();
+    else if (T && (T.uur !== null || T.dag)) {
+      let iso = opDag(T.dag || 0, T.uur ?? 9, T.uur === null ? 0 : T.min);
+      if (!T.dag && new Date(iso) <= nu) iso = T.dag === 0 ? new Date(nu.getTime() + 3600e3).toISOString() : opDag(1, T.uur ?? 9, T.min);   // "vanmiddag" gezegd om 16 uur: over een uur
       data.wanneer = iso;
     } else data.wanneer = new Date(nu.getTime() + 3600e3).toISOString();
   }
-  if (soort === "klus" && dag) { const d = new Date(Date.UTC(g("year"), g("month") - 1, g("day") + dag)); data.datum = d.toISOString().slice(0, 10); }
+  if (soort === "klus" && T && T.dag !== null) data.datum = new Date(Date.UTC(vandaag.y, vandaag.m - 1, vandaag.d + T.dag)).toISOString().slice(0, 10);
   return { soort, titel, data };
 }
+// </siri>
 
 // ---- Zondag-weekoverzicht en zon-seintje ----
 async function zetInstelling(userId: string, patch: Record<string, unknown>) {
@@ -403,7 +566,7 @@ async function weekTekst(userId: string) {
     const all: any[] = []; (core?.plan?.weeks || []).forEach((wk: any) => (wk.workouts || []).forEach((x: any) => all.push(x)));
     const gepland = all.filter((x) => x.date >= ma && x.date <= zo);
     const gedaan = (core?.acts || []).filter((a: any) => { const d = actDatum(a); return d >= ma && d <= zo; });
-    const km = gedaan.reduce((t: number, a: any) => { const v = Number(a.km ?? a.distanceKm ?? (a.distance > 100 ? a.distance / 1000 : a.distance) ?? 0); return t + (isFinite(v) ? v : 0); }, 0);
+    const km = gedaan.reduce((t: number, a: any) => t + (Number(a.dist) || 0) / 1000, 0);   // NickelRun bewaart meters
     if (gepland.length || gedaan.length) regels.push(`🏃 ${gedaan.length} van ${gepland.length} trainingen gedaan${km ? ` · ${kwh(km)} km` : ""}`);
     const straks = all.filter((x) => x.date >= volgMa && x.date <= volgZo).sort((a, b) => a.date.localeCompare(b.date));
     if (straks.length) regels.push("➡️ Volgende week: " + straks.map((x) => `${dagKort(x.date)} ${x.title || SOORT[x.type] || "training"}${x.km ? " " + x.km + " km" : ""}`).join(" · "));
@@ -426,12 +589,10 @@ async function weekTekst(userId: string) {
   } catch { /* */ }
   try {
     let n = 0; const eerste: string[] = [];
-    for (const a of (s.agendas || []) as any[]) {
-      const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(8000) });
-      if (!r.ok) continue; const txt = await r.text();
-      for (let i = 0; i < 7; i++) { const dd = plusDag(volgMa, i); const it = icsVandaag(txt, dd); n += it.length; it.forEach((x) => eerste.length < 3 && eerste.push(`${dagKort(dd)} ${x.t}`)); }
-    }
-    regels.push(n ? `📅 ${n} afspra${n === 1 ? "ak" : "ken"} volgende week: ${eerste.join(" · ")}${n > 3 ? "…" : ""}` : "📅 Nog niets gepland volgende week");
+    const { teksten, mis } = await agendaTeksten(s);
+    for (let i = 0; i < 7; i++) { const dd = plusDag(volgMa, i); for (const txt of teksten) { const it = icsVandaag(txt, dd); n += it.length; it.forEach((x) => eerste.length < 3 && eerste.push(`${dagKort(dd)} ${x.t}`)); } }
+    if (mis) regels.push("📅 Let op: niet al je agenda's waren bereikbaar");
+    if (n || !mis) regels.push(n ? `📅 ${n} afspra${n === 1 ? "ak" : "ken"} volgende week: ${eerste.join(" · ")}${n > 3 ? "…" : ""}` : "📅 Nog niets gepland volgende week");
   } catch { /* */ }
   return { titel: "Je week in Stip", tekst: regels.join("\n") || "Rustige week.", s };
 }
@@ -440,7 +601,7 @@ async function stuurWeek(userId: string, forceer: boolean) {
   if (!forceer && s.weekGestuurd === datum) return { overgeslagen: true };
   await dienst("notify", "mobile_app_iphone_van_celestin", { title: titel, message: tekst, data: { url: "https://celestintoebast.nl/", group: "stip-week" } });
   if (!forceer) await zetInstelling(userId, { weekGestuurd: datum });
-  return { verstuurd: true, tekst };
+  return { verstuurd: true, ...(forceer ? { tekst } : {}) };   // zonder login nooit de inhoud teruggeven
 }
 const ZON_W = 1500; // zoveel watt teruglevering of meer
 async function zonCheck(userId: string, forceer: boolean) {
@@ -521,14 +682,13 @@ async function welterusten(userId: string) {
     if (rest) zinnen.push(`Er branden nog ${rest} ${rest === 1 ? "lamp" : "lampen"} in huis.`);
   } catch { zinnen.push("Ik kon de lampen niet bereiken."); }
   try {
-    const w: any = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.4767}&longitude=${s.lon || 6.0614}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json();
+    const w: any = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.48}&longitude=${s.lon || 6.06}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json();
     if (w?.daily) zinnen.push(`Morgen ${(WMO[w.daily.weather_code[1]] || "wisselend").toLowerCase()}, ${Math.round(w.daily.temperature_2m_min[1])} tot ${Math.round(w.daily.temperature_2m_max[1])} graden, ${w.daily.precipitation_probability_max[1]} procent kans op regen.`);
   } catch { /* */ }
   try {
-    const items: { tijd: string; t: string }[] = [];
-    for (const a of (s.agendas || []) as any[]) { const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(8000) }); if (r.ok) items.push(...icsVandaag(await r.text(), morgen)); }
+    const { teksten, mis } = await agendaTeksten(s), items = teksten.flatMap((x) => icsVandaag(x, morgen));
     items.sort((a, b) => a.tijd.localeCompare(b.tijd));
-    zinnen.push(items.length ? "In je agenda: " + items.slice(0, 3).map((x) => (x.tijd === "hele dag" ? "" : "om " + x.tijd + " ") + x.t).join(", ") + "." : "Je agenda is morgen leeg.");
+    zinnen.push(items.length ? "In je agenda: " + items.slice(0, 3).map((x) => (x.tijd === "hele dag" ? "" : "om " + x.tijd + " ") + x.t).join(", ") + "." : mis ? "Je agenda kon ik niet bereiken." : "Je agenda is morgen leeg.");
   } catch { /* */ }
   try {
     const { data } = await admin.from("mijn_items").select("data").eq("user_id", userId).eq("kind", "herinnering");
@@ -596,12 +756,8 @@ Deno.serve(async (req) => {
       const tp = { "Content-Type": "text/plain; charset=utf-8" };
       if (t.length < 32) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
       const { data: own } = await zoekToken("snelToken", t);
-      if (!own?.[0]) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
+      if (!own?.[0] || own[0].user_id !== await ownerId()) return new Response("Onbekende sleutel.", { status: 404, headers: tp });
       return new Response(await welterusten(own[0].user_id), { headers: tp });
-    }
-    if (q.get("a") === "diag") {
-      const { data, error } = await admin.from("mijn_items").select("id").eq("kind", "instelling");
-      return new Response(JSON.stringify({ rijen: data?.length ?? null, fout: error?.message || null, nieuw: !!Deno.env.get("SUPABASE_SECRET_KEYS"), oud: !!Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") }), { headers: { "Content-Type": "application/json" } });
     }
     if (q.get("a") === "idee") {
       // Vanuit de app, met login: alleen de eigenaar
@@ -637,7 +793,7 @@ Deno.serve(async (req) => {
       if (!own?.[0]) return new Response("Onbekende sleutel. Kopieer hem opnieuw in Mijn → Instellingen.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       const tp = { "Content-Type": "text/plain; charset=utf-8" };
       const idee = ideeLees(String(b.tekst || ""), b.soort);
-      if (idee !== null) {
+      if (idee !== null && own[0].user_id === await ownerId()) {   // de kluis is van de eigenaar: een ander account met een eigen sleutel mag er niet in
         if (!idee) return new Response("Ik hoorde geen idee. Zeg: idee, en dan wat je bedacht.", { status: 400, headers: tp });
         const k = await ideeNaarKluis(idee.slice(0, 5000));
         if (k.ok) return new Response("✓ Idee staat in Obsidian: " + idee.slice(0, 120), { headers: tp });
@@ -662,24 +818,24 @@ Deno.serve(async (req) => {
       const uid = own[0].user_id, s = await settingsFor(uid), datum = amsDatum();
       const uit: Record<string, unknown> = { tijd: new Date().toISOString() };
       let w: any = null;
-      try { w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.4767}&longitude=${s.lon || 6.0614}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json(); } catch { /* */ }
+      try { w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat || 52.48}&longitude=${s.lon || 6.06}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&timezone=Europe%2FAmsterdam&forecast_days=2`, { signal: AbortSignal.timeout(6000) })).json(); } catch { /* */ }
       if (w?.current) uit.weer = { temp: Math.round(w.current.temperature_2m), tekst: WMO[w.current.weather_code] || "", min: Math.round(w.daily.temperature_2m_min[0]), max: Math.round(w.daily.temperature_2m_max[0]), regen: w.daily.precipitation_probability_max[0] };
       try {
         const { data } = await admin.from("nr_data").select("data").eq("user_id", uid).limit(1);
         const lc = data?.[0]?.data?.["loopcoach:v1"]; const core = lc ? JSON.parse(lc) : null;
         const all: any[] = []; (core?.plan?.weeks || []).forEach((wk: any) => (wk.workouts || []).forEach((x: any) => all.push(x)));
         const SOORT: Record<string, string> = { fartlek: "Fartlek", easy: "Rustige duurloop", long: "Lange duurloop", tempo: "Tempoloop", interval: "Intervaltraining", recovery: "Herstelloop", race: "Wedstrijd" };
-        const tr = all.filter((x) => x.date >= datum).sort((a, b) => a.date.localeCompare(b.date))[0];
+        const klaar = (core?.acts || []).some((a: any) => actDatum(a) === datum);   // vandaag al gelopen: toon de volgende
+        const tr = all.filter((x) => klaar ? x.date > datum : x.date >= datum).sort((a, b) => a.date.localeCompare(b.date))[0];
         if (tr) { const b = tr.date === datum ? besteUur(w, datum, s) : null; uit.training = { naam: tr.title || SOORT[tr.type] || "Training", km: tr.km || null, datum: tr.date, vandaag: tr.date === datum, beste: b ? String(b.uur).padStart(2, "0") + ":00" : null }; }
       } catch { /* */ }
       try {
-        const items: { tijd: string; t: string }[] = [];
-        for (const a of (s.agendas || []) as any[]) { const r = await fetch(String(a.url).replace(/^webcal:/i, "https:"), { signal: AbortSignal.timeout(6000) }); if (r.ok) items.push(...icsVandaag(await r.text(), datum)); }
+        const items = (await agendaTeksten(s, 6000)).teksten.flatMap((x) => icsVandaag(x, datum));
         const nuHM = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }).format(new Date());
         uit.agenda = items.sort((a, b) => a.tijd.localeCompare(b.tijd)).filter((x) => x.tijd === "hele dag" || x.tijd >= nuHM).slice(0, 3);
       } catch { /* */ }
       try {
-        if (THUIS_AAN) {
+        if (THUIS_AAN && uid === await ownerId()) {
           const st: any[] = await ha("/api/states");
           const aan = st.filter((x) => x.state === "on" && (x.entity_id.startsWith("light.") || x.entity_id.startsWith("switch.")) && isLamp(x.entity_id, x.attributes?.friendly_name || "") && !x.attributes?.is_hue_group && !/segment \d+$/i.test(x.attributes?.friendly_name || ""));
           const v = parseFloat(st.find((x) => x.entity_id === P1.w)?.state);
@@ -747,12 +903,16 @@ Deno.serve(async (req) => {
       const { data: u, error } = await admin.auth.getUser(jwt);
       if (error || !u?.user) return new Response("niet ingelogd", { status: 401, headers: h });
       const want = (q.get("url") || "").replace(/^webcal:/i, "https:");
+      if (!/^https:\/\//i.test(want)) return new Response("alleen https-agenda's", { status: 400, headers: h });
       const s = await settingsFor(u.user.id);
       const allowed = ((s.agendas || []) as { url: string }[]).map((x) => String(x.url || "").replace(/^webcal:/i, "https:"));
       if (!allowed.includes(want)) return new Response("agenda staat niet in je instellingen", { status: 403, headers: h });
       const r = await fetch(want, { headers: { "User-Agent": "Mijn/1.0" }, signal: AbortSignal.timeout(15000) });
-      const txt = await r.text();
       if (!r.ok) return new Response("agenda gaf " + r.status, { status: 502, headers: h });
+      const txt = await r.text();
+      // Nieuwe app: alleen de afspraken in de gevraagde periode, in plaats van de hele agenda met alle jaren
+      const van = Date.parse(q.get("van") || ""), tot = Date.parse(q.get("tot") || "");
+      if (van && tot && tot > van && tot - van < 100 * 864e5) return new Response(JSON.stringify(icsLees(txt, new Date(van), new Date(tot), q.get("zone") || AMS)), { headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
       return new Response(txt.slice(0, 6_000_000), { headers: { ...h, "Content-Type": "text/calendar; charset=utf-8" } });
     }
     if (q.get("a") === "feed") {
@@ -781,6 +941,7 @@ Deno.serve(async (req) => {
     }
     return new Response("Mijn", { headers: h });
   } catch (e) {
-    return new Response("fout: " + (e instanceof Error ? e.message : String(e)), { status: 500, headers: h });
+    console.error("mijn", q.get("a"), e instanceof Error ? e.message : String(e));   // details alleen in het logboek van Supabase
+    return new Response("er ging iets mis", { status: 500, headers: h });
   }
 });
