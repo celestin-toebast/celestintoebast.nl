@@ -1,5 +1,5 @@
 // Stip: de app start ook zonder verbinding; gegevens komen altijd live.
-const V = 'mijn-v96', N = '?v=96';
+const V = 'mijn-v101', N = '?v=101';
 // Alles wat het beginscherm nodig heeft, in één keer klaargezet: anders is de app na een nieuwe versie zonder verbinding leeg.
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', ...['app.css', 'config.js', 'app.js', 'stip/stip-app.js', 'stip/ics.js', 'stip/voorlezen.js', 'stip/stip3d.js', 'icons/stip.png'].map((x) => '/' + x + N), '/stip/three-0.170.min.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
