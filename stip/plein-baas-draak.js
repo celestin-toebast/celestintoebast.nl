@@ -4,7 +4,8 @@ const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const HUID = {
   gloei: { rug: 0x54140f, zij: 0x9c2413, buik: 0xe08a3a, hoorn: 0x2a1c22, vlies: 0x7a1710, naad: 0xff5a10, naadK: 1.5, oog: 0xffd23a, keel: 0xff5a10, krom: 1 },
   vries: { rug: 0x2f7ec2, zij: 0x74c6ee, buik: 0xdaf2ff, hoorn: 0xbfeaff, vlies: 0x2a6fb8, naad: 0x7fe0ff, naadK: .55, oog: 0x9ffcff, keel: 0x4fc4ff, krom: .45 },
-  donder: { rug: 0x2a1a56, zij: 0x5a34a0, buik: 0xe8c25a, hoorn: 0xe8b23a, vlies: 0x43247e, naad: 0xb87aff, naadK: 1.0, oog: 0xfff07a, keel: 0xb06aff, krom: .75 }
+  donder: { rug: 0x2a1a56, zij: 0x5a34a0, buik: 0xe8c25a, hoorn: 0xe8b23a, vlies: 0x43247e, naad: 0xb87aff, naadK: 1.0, oog: 0xfff07a, keel: 0xb06aff, krom: .75 },
+  doorn: { rug: 0x1d4a26, zij: 0x4c8c2c, buik: 0xdccb7c, hoorn: 0x5c3a22, vlies: 0x9a2c62, naad: 0xb4ff3a, naadK: .7, oog: 0xffe23a, keel: 0xa4ff4a, krom: .9 }
 };
 
 export function maakDraak(THREE, S0, baas) {

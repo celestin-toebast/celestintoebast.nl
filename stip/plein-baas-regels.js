@@ -7,7 +7,8 @@ export const RAND = 9, PLATEN = [[-5.2, 1.2], [5.2, 1.2]], PLAAT_R = 1.35, KOP =
 export const BAZEN = [
   { id: 'gloei', naam: 'Gloeibek', wat: 'Lavadraak. Spuwt vuur en laat stenen regenen', kleur: 0xff6a1e, licht: 0xffb040, rondes: [['regen', 'vuur'], ['vuur', 'poot', 'regen'], ['vuur', 'poot', 'balk', 'regen']], tempo: 1 },
   { id: 'vries', naam: 'Vrieskaak', wat: 'IJsdraak. Laat het zo hard vriezen dat je moet schuilen', kleur: 0x5cc8ff, licht: 0xc8f2ff, rondes: [['poot', 'baan'], ['schuil', 'poot', 'regen'], ['schuil', 'poot', 'regen', 'vuur']], tempo: 1 },
-  { id: 'donder', naam: 'Donderkroon', wat: 'Stormdraak. Zijn bliksem zoekt je op, dus blijf uit elkaar', kleur: 0xb06aff, licht: 0xffe86a, rondes: [['volg', 'baan'], ['volg', 'balk', 'poot'], ['volg', 'schuil', 'vuur', 'balk', 'regen']], tempo: .84 }
+  { id: 'donder', naam: 'Donderkroon', wat: 'Stormdraak. Zijn bliksem zoekt je op, dus blijf uit elkaar', kleur: 0xb06aff, licht: 0xffe86a, rondes: [['volg', 'baan'], ['volg', 'balk', 'poot'], ['volg', 'schuil', 'vuur', 'balk', 'regen']], tempo: .84 },
+  { id: 'doorn', naam: 'Doornrug', wat: 'Woudraak. Laat doorns uit de grond schieten, dus blijf in beweging', kleur: 0x4fb83a, licht: 0xd4ff6a, rondes: [['wortel', 'spiraal'], ['wortel', 'tij', 'poot'], ['wortel', 'tij', 'spiraal', 'balk', 'poot']], tempo: .84 }
 ];
 export const maakKans = (z) => () => { z = (z + 0x6d2b79f5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -22,7 +23,13 @@ export const AANVAL = {
   balk(k, d, r, q) { const s = k() < .5 ? -1 : 1, v = (r > 1 ? 1.75 : 1.45) / q, h = k() * TAU; return [{ v: 'balk', h, om: s * v, van: 0, raak: 1.3, tot: 1.3 + TAU * (r > 1 ? 1.1 : .8) / v }]; },
   baan(k, d, r, q) { const l = [], schuin = r > 0 && k() < .5 ? .6 : 0, eerst = k() < .5 ? 0 : 1; for (let g = 0; g < 2 + (r > 1 ? 1 : 0); g++) for (let i = -2; i <= 2; i++) { const x = (i + ((g + eerst) % 2) * .5) * 4.4; if (Math.abs(x) > 9.5) continue; const t = g * 1.7 * q, c = Math.cos(schuin), s = Math.sin(schuin); l.push({ v: 'strook', x: x * c - s * 11, z: -x * s - c * 11, h: schuin, b: 1.05, l: 22, van: t, raak: t + 1.3 * q, tot: t + 1.3 * q + .45, recht: 1 }); } return l; },
   schuil(k, d, r, q) { const h = k() * TAU, a = 2 + k() * 4; return [{ v: 'schuil', x: Math.cos(h) * a, z: Math.sin(h) * a * .8 + .6, r: 2.3, van: 0, raak: 2.5 * q, tot: 2.5 * q + .8 }]; },
-  volg(k, d, r, q, duo) { const l = []; for (let g = 0; g < 2 + (r > 0 ? 1 : 0); g++) for (let i = 0; i < d.length; i++) { const t = g * 1.25; l.push({ v: 'volg', wie: i, x: d[i][0], z: d[i][1], r: 1.9, van: t, vast: t + 1.0, raak: t + 1.0 + .62 * q, tot: t + 1.0 + .62 * q + .35 }); } return l; }
+  volg(k, d, r, q, duo) { const l = []; for (let g = 0; g < 2 + (r > 0 ? 1 : 0); g++) for (let i = 0; i < d.length; i++) { const t = g * 1.25; l.push({ v: 'volg', wie: i, x: d[i][0], z: d[i][1], r: 1.9, van: t, vast: t + 1.0, raak: t + 1.0 + .62 * q, tot: t + 1.0 + .62 * q + .35 }); } return l; },
+  // wortels: rechte lijnen dwars door de plek waar je staat, elke keer uit een andere hoek
+  wortel(k, d, r, q) { const l = [], n = 3 + r; for (let i = 0; i < n; i++) { const o = d[i % d.length], h = k() * TAU, t = i * .75 * q, x = klem(o[0] + (k() - .5) * 3 * (i ? 1 : 0), -7, 7), z = klem(o[1] + (k() - .5) * 3 * (i ? 1 : 0), -7, 7); l.push({ v: 'strook', x: x - Math.sin(h) * 11, z: z - Math.cos(h) * 11, h, b: 1.05, l: 22, van: t, raak: t + 1.25 * q, tot: t + 1.25 * q + .45, recht: 1, doorn: 1 }); } return l; },
+  // spiraal: van het midden naar buiten. In ronde drie met twee armen
+  spiraal(k, d, r, q) { const l = [], arm = r > 1 ? 2 : 1, n = 15, h0 = k() * TAU, s = k() < .5 ? -1 : 1; for (let a = 0; a < arm; a++) for (let i = 0; i < n; i++) { const h = h0 + a * Math.PI + s * i * .55, w = .8 + i * .52, t = i * .15; l.push({ v: 'cirkel', x: Math.sin(h) * w, z: Math.cos(h) * w, r: 1.45, van: t, raak: t + 1.25 * q, tot: t + 1.25 * q + .4 }); } return l; },
+  // tij: eerst uit het midden, dan juist erin, of andersom
+  tij(k, d, r, q) { const l = [], n = r > 1 ? 3 : 2; let in_ = k() < .5, t = 0; for (let i = 0; i < n; i++) { const w = (i ? 1.9 : 2.1) * q; l.push(in_ ? { v: 'cirkel', x: 0, z: 0, r: 4.6, van: t, raak: t + w, tot: t + w + .5, doorn: 1 } : { v: 'schuil', x: 0, z: 0, r: 4.2, van: t, raak: t + w, tot: t + w + .5, doorn: 1 }); t += w + .15; in_ = !in_; } return l; }
 };
 export const bouwAanval = (s, zaad, doel, ronde, tempo) => AANVAL[s](maakKans(zaad), doel, ronde, tempo, doel.length > 1);
 // doet gevaar g op tijd t pijn op plek x, z, y hoog?
