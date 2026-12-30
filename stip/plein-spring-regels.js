@@ -5,14 +5,14 @@ const TAU = Math.PI * 2, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const DT = 1 / 60;
 // samen: gewoon springen haalt 2,3 m hoog en 5 m ver, met fladderen 3,4 m hoog en 8 m ver. Elk gat in de levels blijft daar ruim onder
 export const M = { loop: 6.3, sprong: 10.2, zwOp: 22, zwLos: 52, zwNeer: 30, val: 17, fladder: 5.4, fladderT: .36, veer: 15.6, stuit: 9, stuitHoog: 12.4, straal: .36, hoog: 1.4, rand: .24, hup: .55, coyote: .14, buffer: .16, onk: 1.6, hart: 3 };
-const kGrond = 1 - Math.exp(-DT * 13), kStop = 1 - Math.exp(-DT * 17), kLucht = 1 - Math.exp(-DT * 6.5), kWind = 1 - Math.exp(-DT * 5);
+const kGrond = 1 - Math.exp(-DT * 13), kStop = 1 - Math.exp(-DT * 17), kLucht = 1 - Math.exp(-DT * 6.5), kWind = 1 - Math.exp(-DT * 5), kIjs = 1 - Math.exp(-DT * 3.4), kGlij = 1 - Math.exp(-DT * 1.9);   // op ijs kom je traag op gang en rem je traag
 
 /* ---------- de bouwer ---------- */
-// meer: rond, soort ('breek' 'wolk' 'lantaarn' 'veer'), as ('x' 'y' 'z') + ver + duur + fase = schuift heen en weer, kleur (0 of 1 = bestaat alleen als de schakelaar zo staat), tp = tussenpunt,
+// meer: rond, soort ('breek' 'wolk' 'lantaarn' 'veer', 'ijs' = glad, 'kristal' = is er even en dan even niet: duur, fase, er = welk deel van de tijd), as ('x' 'y' 'z') + ver + duur + fase = schuift heen en weer, kleur (0 of 1 = bestaat alleen als de schakelaar zo staat), tp = tussenpunt,
 // munt [x, y, z] = grote munt, bol / prik = tegenstander die heen en weer loopt (hoe ver), zwaai [lengte, duur, armen] = draaiende balk, zij = telt niet mee voor de weg, stof: 0 = geen sterrenstof, d = versiering (boom, poort, lantaarn)
 function bouwer() {
   const P = [], munten = [], stof = [], wezens = [], wind = [], zwaai = [], schakels = [], C = { x: 0, y: 0, z: 0, b: 0 }; let vorig = -1, ster = null;
-  const zet = (x, y, z, w, d, o) => { const i = P.length, p = { i, x, y, z, a: w / 2, b: d / 2, n: o.rond ? 2 : 5, dik: o.dik || 1.1, soort: o.soort || 'vast', as: o.as || '', ver: o.ver || 0, duur: o.duur || 4, fase: o.fase || 0, baan: o.baan || null, naar: o.naar || null, kleur: o.kleur, veer: o.veer || 1, tp: !!o.tp, zij: !!o.zij, d: o.d || '', van: o.van ?? vorig }; P.push(p);
+  const zet = (x, y, z, w, d, o) => { const i = P.length, p = { i, x, y, z, a: w / 2, b: d / 2, n: o.rond ? 2 : 5, dik: o.dik || 1.1, soort: o.soort || 'vast', as: o.as || '', ver: o.ver || 0, duur: o.duur || 4, fase: o.fase || 0, er: o.er || .62, baan: o.baan || null, naar: o.naar || null, kleur: o.kleur, veer: o.veer || 1, tp: !!o.tp, zij: !!o.zij, d: o.d || '', van: o.van ?? vorig }; P.push(p);
     for (const m of o.munt ? (Array.isArray(o.munt[0]) ? o.munt : [o.munt]) : []) munten.push({ i: munten.length, p: i, dx: m[0], dy: m[1], dz: -m[2] });
     for (const s of ['bol', 'prik']) if (o[s]) wezens.push({ i: wezens.length, soort: s, p: i, as: o.langs || 'x', ver: o[s], duur: o.wt || 4, fase: o.wf || 0, dx: 0, dy: 0, dz: -(o.wz || 0) });
     if (o.zwaai) zwaai.push({ i: zwaai.length, p: i, l: o.zwaai[0], duur: o.zwaai[1], n: o.zwaai[2] || 1 });
@@ -44,7 +44,7 @@ function bouwer() {
 }
 
 /* ---------- de levels ---------- */
-export const WERELDEN = [{ naam: 'Bloesemlucht', wat: 'Een heldere ochtend boven de wolken' }, { naam: 'Lampionnacht', wat: 'Tussen de lichtjes en de sterren' }];
+export const WERELDEN = [{ naam: 'Bloesemlucht', wat: 'Een heldere ochtend boven de wolken' }, { naam: 'Lampionnacht', wat: 'Tussen de lichtjes en de sterren' }, { naam: 'Noorderlicht', wat: 'Glad ijs en flonkerend kristal' }];
 export const LEVELS = [
   { naam: 'De eerste sprong', wereld: 0, tijd: 70, zin: 'Houd Spring vast om hoger te komen. Tik in de lucht nog eens om te fladderen.', maak: (L) => L
     .p(0, 0, 0, 8, 9, { d: 'start' }).p(1.6, 0, 0, 6, 6, { d: 'bloem' }).p(2, 1.5, .4, 5, 5).p(2.2, -2.5, .5, 5, 5, { d: 'boom' }).p(2.4, 0, .8, 4, 4)
@@ -117,8 +117,42 @@ export const LEVELS = [
     .molen(1, 0, 0, 3.4, 4, 11).p(1.4, 0, .2, 7, 7, { tp: true, d: 'lantaarn', zwaai: [3, 4.4] }).p(1.8, 0, .4, 3.6, 3.4, wo()).p(1.8, 1.6, .6, 3.6, 3.4, wo()).p(1.8, -1.6, .6, 5, 5, { munt: [0, 3.5, 0] }).p(1.6, 0, 0, 3.2, 3.2, { rond: true, d: 'kolom' }).waai(0, 3.6, 0, 1.8, 4, 1.8, 0, 7, 0).p(1.8, 0, 5.4, 6, 6, { prik: 1.8, d: 'boom', tp: true })
     .p(1.6, 0, .2, 3.4, 3.4, { as: 'x', ver: 2, duur: 4.6 }).p(1.6, 0, .2, 7, 7, { tp: true, schakel: [2, 1], d: 'lantaarn' }).p(1.6, 0, .3, 3.6, 3.6, { kleur: 1 }).p(1.6, 0, .3, 3.6, 3.6, { kleur: 1 }).p(1.6, 0, .3, 4, 4, { schakel: [0, 0] }).p(1.8, 0, .6, 3.4, 3.4, { kleur: 0 }).zij(-4.2, .8, 0, 2.8, 2.8, { kleur: 0, munt: [0, .9, 0] }).p(1.6, 0, .4, 6, 6, { d: 'boom', bol: 1.8, tp: true })
     .p(1, 0, 0, 3.6, 3.6, la([0, 5, 16], 7.5)).vlieg(0, -.6, 6, 'x', 1.5, 3).p(1.2, 0, .1, 7, 7, { tp: true, d: 'lantaarn' }).waai(0, 2, 9, 6, 4, 6, 3, 0, 0, 2, 2).p(2.4, 0, .2, 3.2, 3.2, { rond: true }).p(2.4, 0, .2, 3.2, 3.2, br()).p(2.4, 0, .2, 3.2, 3.2, { rond: true, munt: [-2.6, 1.4, 0] })
-    .molen(1.2, 0, 0, 3.4, 4, 9.5, { plat: true }).p(1.4, 0, .2, 6, 6, { tp: true, zwaai: [2.7, 3.8] }).p(1.8, 0, 0, 3, 3, { soort: 'veer', rond: true }).p(4.4, 0, 1.4, 3, 3, { soort: 'veer', rond: true }).p(4.4, 0, 1.4, 3, 3, { soort: 'veer', rond: true }).munt(0, 6.4, 0).p(2.2, 0, 4.2, 6, 6, { d: 'lantaarn', tp: true }).p(1, 0, 0, 3.6, 3.6, la([0, 8, 10], 7)).eind(1.4, 0, .2) }
+    .molen(1.2, 0, 0, 3.4, 4, 9.5, { plat: true }).p(1.4, 0, .2, 6, 6, { tp: true, zwaai: [2.7, 3.8] }).p(1.8, 0, 0, 3, 3, { soort: 'veer', rond: true }).p(4.4, 0, 1.4, 3, 3, { soort: 'veer', rond: true }).p(4.4, 0, 1.4, 3, 3, { soort: 'veer', rond: true }).munt(0, 6.4, 0).p(2.2, 0, 4.2, 6, 6, { d: 'lantaarn', tp: true }).p(1, 0, 0, 3.6, 3.6, la([0, 8, 10], 7)).eind(1.4, 0, .2) },
+
+  { naam: 'Glad ijs', wereld: 2, tijd: 90, zin: 'Op ijs glijd je door. Laat op tijd los, of neem juist een aanloop.', maak: (L) => L
+    .p(0, 0, 0, 8, 8, { d: 'start' }).p(1.4, 0, 0, 5, 9, ij()).p(2.4, 0, .2, 6, 6, { d: 'boom' }).p(1.8, 1.6, .3, 5, 5, ij()).p(1.8, -2.4, .4, 5, 5, ij()).p(1.8, 1, .4, 7, 7, { tp: true, d: 'lantaarn', bol: 2 })
+    .p(1.2, 0, 0, 4, 14, ij({ munt: [-4.2, 1.3, 1], stof: 1 })).p(3.6, 0, .2, 6, 6, { d: 'boom' }).p(1.8, 0, .9, 4.4, 4.4, ij()).p(1.8, 2, .9, 4.4, 4.4, ij()).p(1.8, -2, .9, 4.4, 4.4, ij({ munt: [0, 3.5, 0] })).p(1.8, 0, .6, 7, 7, { tp: true, d: 'lantaarn' })
+    .p(1.6, 0, .1, 6, 9, ij({ zwaai: [2.7, 5.4] })).p(2, 0, .3, 5, 5, { d: 'bloem' }).p(1.6, 0, .1, 4, 4, ij({ as: 'x', ver: 1.6, duur: 5.4 })).zij(-5, .8, 0, 2.8, 2.8, { rond: true, munt: [0, .9, 0] }).p(1.6, 0, .3, 6, 6, { tp: true, d: 'boom', bol: 1.8 })
+    .p(1.6, 2, .3, 6, 5, ij()).p(1, -4.4, .2, 6, 5, ij()).p(1, 4.4, .2, 6, 5, ij()).p(1.6, -2, .4, 7, 7, { tp: true, d: 'lantaarn' }).vlieg(0, 1.5, 5.6, 'y', .4, 3).munt(0, 5, 5.7).p(4.4, 0, 0, 5, 7, ij({ prik: 1.6, wt: 3.4 })).p(2.2, 0, .5, 3.6, 3.6, { rond: true }).p(1.6, 0, .2, 4, 12, ij()).eind(3.6, 0, .2) },
+
+  { naam: 'Flonkerkristal', wereld: 2, tijd: 95, zin: 'Kristallen komen en gaan. Knippert hij? Dan is hij zo weg.', maak: (L) => L
+    .p(0, 0, 0, 8, 8, { d: 'start' }).p(1.6, 0, .2, 4.4, 4.4, kr(0)).p(1.6, 0, .2, 6, 6, { d: 'boom' }).p(1.6, 1.2, .3, 4, 4, kr(0)).p(1.6, -1.2, .3, 4, 4, kr(.8)).p(1.6, 0, .3, 7, 7, { tp: true, d: 'lantaarn', bol: 2 })
+    .p(1.6, 0, .4, 4, 4, kr(0)).p(1.6, 1.8, .4, 3.4, 3.4, { rond: true }).p(1.6, -1.8, .4, 4, 4, kr(.6, { munt: [-2.9, 1.5, 0] })).p(1.6, 0, .4, 6, 6, { d: 'boom', tp: true }).p(1.8, 0, .1, 5, 6, ij({ bol: 1.4 })).p(1.8, 0, .3, 4.6, 4.6, kr(0, { munt: [0, 3.4, 0] })).p(1.8, 0, .3, 6, 6, { d: 'lantaarn' })
+    .p(1.6, 0, 1, 4, 4, kr(0)).p(1.6, 1.4, 1, 3.4, 3.4, { rond: true }).p(1.6, -1.4, 1, 4, 4, kr(.6)).p(1.6, 0, .8, 7, 7, { tp: true, d: 'boom', prik: 2 }).zij(5.2, .6, 0, 3, 3, kr(.3, { munt: [0, .9, 0] }))
+    .p(1.6, 0, 0, 4, 4, kr(0)).p(1.6, 0, .2, 4, 4, { as: 'x', ver: 1.4, duur: 5.4 }).p(1.6, 0, .2, 4, 4, kr(.7)).p(1.6, 0, .3, 6, 6, { d: 'bloem', tp: true }).p(2, 0, 0, 3, 3, { soort: 'veer', rond: true }).p(2.6, 0, 3.8, 4.4, 4.4, ij()).p(1.6, 0, .3, 6, 6, { d: 'lantaarn', tp: true })
+    .p(1.4, 0, .1, 4, 4, kr(0)).p(1.4, 0, .1, 4, 4, kr(.8)).p(1.4, 0, .1, 3.4, 3.4, { rond: true }).p(1.4, 0, .1, 4, 4, kr(.4, { munt: [2.7, 1.4, 0] })).p(1.4, 0, .1, 4.4, 4.4, ij()).eind(2, 0, .3) },
+
+  { naam: 'De sneeuwstorm', wereld: 2, tijd: 95, zin: 'De storm waait over het ijs. Wacht in de luwte en ga dan.', maak: (L) => L
+    .p(0, 0, 0, 8, 8, { d: 'start' }).p(1.6, 0, 0, 6, 10, ij()).waai(0, 2, 0, 5, 4, 6, 3, 0, 0, 2.2, 2).p(2.2, 0, .2, 6, 6, { d: 'boom' }).p(2, 0, .2, 6, 9, ij({ bol: 2 })).waai(0, 2, 0, 5, 4, 5.4, -3, 0, 0, 2, 2).p(2, 0, .3, 7, 7, { tp: true, d: 'lantaarn', munt: [2.5, .9, 0] })
+    .p(1.6, 0, -.2, 3.4, 3.4, { rond: true, d: 'kolom' }).waai(0, 3.4, 0, 1.8, 3.8, 1.8, 0, 7, 0).p(1.8, 0, 5, 6, 6, { tp: true, d: 'boom' }).p(2, 0, .2, 4.4, 4.4, ij()).waai(0, 2, 1.4, 6, 4, 5, 2.8, 0, 0, 2, 2, .3).p(2, 0, .3, 4.4, 4.4, ij({ munt: [0, 3.4, 0] })).p(2, 0, .3, 7, 7, { tp: true, d: 'lantaarn', prik: 2 })
+    .p(1.6, 0, 0, 5, 5, ij()).waai(0, 1.4, 6.6, 2.8, 3.2, 4.6, 0, 1.4, 4.5).rij(0, 2.2, 3.6, 5, 0, .12, 1.5).p(8.6, 0, .2, 6, 6, { d: 'boom', bol: 1.8 }).zij(-5, .5, 0, 3, 3, ij({ munt: [0, .9, 0] })).p(1.8, 0, .3, 3.8, 3.8, kr(0)).p(1.8, 0, .3, 3.8, 3.8, kr(.8)).p(1.8, 0, .3, 7, 7, { tp: true, d: 'lantaarn' })
+    .p(1.8, 1.4, .4, 4, 3.6, wo()).waai(0, 2, 2, 6, 4, 4.6, -3, 0, 0, 1.8, 2.2).p(2, -1.4, .4, 4.4, 4.4, ij()).p(2, 0, .4, 6, 6, { d: 'bloem', tp: true }).p(1.4, 0, -.2, 3.2, 3.2, { rond: true, d: 'kolom' }).waai(0, 4.2, 0, 1.8, 4.6, 1.8, 0, 7.4, 0).munt(0, 9.6, 0).p(1.8, 0, 6, 5, 9, ij()).waai(0, 2, 2, 5, 4, 7, 3, 0, 0, 1.8, 2).p(2.4, 0, .3, 4.4, 4.4, ij()).eind(2.4, 0, .4) },
+
+  { naam: 'Molens in de vorst', wereld: 2, tijd: 100, zin: 'De molens draaien ook als het vriest. Kijk uit voor de balken.', maak: (L) => L
+    .p(0, 0, 0, 8, 8, { d: 'start' }).molen(1.2, 0, 0, 3.2, 4, 10, { plat: true }).p(1.3, 0, .1, 6, 8, ij({ zwaai: [2.7, 5.4] })).p(2.2, 0, .3, 6, 6, { d: 'boom', tp: true }).molen(1, 0, .1, 3, 4, 11).p(1.4, 0, .2, 5, 7, ij({ munt: [0, 3.5, 0] })).p(2, 0, .3, 7, 7, { tp: true, d: 'lantaarn', bol: 2 })
+    .p(1.8, 0, .2, 3.8, 3.8, kr(0)).p(1.8, 1.6, .4, 3.8, 3.8, kr(.8)).molen(1.4, -1.6, 0, 3.6, 4, 11, { plat: true, munt: [0, 1, 0] }).p(1.3, 0, .2, 7, 7, { tp: true, d: 'boom', zwaai: [3, 4.8, 2] }).p(2, 0, 0, 3, 3, { soort: 'veer', rond: true }).p(2.6, 0, 3.8, 5, 6, ij()).zij(5, .8, 0, 2.8, 2.8, { rond: true, munt: [0, .9, 0] }).p(2, 0, .3, 6, 6, { d: 'lantaarn', tp: true })
+    .p(1.6, 0, 0, 3.6, 3.6, ij({ as: 'z', ver: 2.4, duur: 5 })).p(1.6, 0, .3, 5, 5, { d: 'bloem' }).p(1.6, 0, 1.4, 3.6, 3.6, ij({ as: 'y', ver: 1.5, duur: 4.6 })).p(1.8, 0, 1.6, 7, 7, { tp: true, d: 'boom', prik: 2 })
+    .molen(1, 0, 0, 3.2, 5, 11.5).p(1.4, 0, .2, 4.4, 5, ij()).p(1.8, 0, .2, 3.4, 3.4, kr(0)).p(1.8, 0, .2, 6, 6, { tp: true, d: 'lantaarn' }).vlieg(0, 1.5, 4.8, 'x', .7, 3).munt(0, 5.2, 4.9).p(4.4, 0, 0, 6, 9, ij({ zwaai: [2.7, 4.2] })).p(2.2, 0, .3, 4.4, 4.4, ij()).eind(2.4, 0, .4) },
+
+  { naam: 'Onder het noorderlicht', wereld: 2, tijd: 130, zin: 'De laatste tocht. Alles wat glijdt, waait en flonkert.', maak: (L) => L
+    .p(0, 0, 0, 8, 8, { d: 'start' }).p(1.4, 0, 0, 5, 12, ij({ bol: 1.6 })).p(3.4, 0, .2, 6, 6, { d: 'boom' }).p(1.8, 1.4, .5, 3.8, 3.8, kr(0)).p(1.8, -1.4, .5, 3.8, 3.8, kr(.8, { munt: [-3, 1.4, 0] })).p(1.8, 0, .4, 7, 7, { tp: true, d: 'lantaarn', zwaai: [3, 4.6] })
+    .p(1, 0, 0, 3.6, 3.6, la([0, 5, 14], 7)).p(1.2, 0, .1, 6, 6, { d: 'boom', tp: true }).p(1.8, 0, .4, 4, 3.6, wo()).p(1.8, 1.4, .6, 4.4, 4.4, ij()).p(1.8, -1.4, .6, 4, 3.6, wo()).p(1.8, 0, .6, 5, 5, { munt: [0, 3.5, 0], d: 'bloem' }).p(1.6, 0, -.2, 3.2, 3.2, { rond: true, d: 'kolom' }).waai(0, 3.8, 0, 1.8, 4.2, 1.8, 0, 7, 0).p(1.8, 0, 5.6, 7, 7, { tp: true, d: 'lantaarn', prik: 2 })
+    .p(1.6, 0, .1, 5, 10, ij()).waai(0, 2, 1, 5, 4, 6.4, 3, 0, 0, 2, 2).p(2.4, 0, .2, 6, 6, { tp: true, d: 'boom', schakel: [0, 0] }).p(1.6, 0, .3, 3.8, 3.8, { kleur: 1 }).p(1.6, 0, .3, 4, 4, { schakel: [0, 0] }).p(1.6, 0, .4, 3.8, 3.8, { kleur: 0 }).zij(4.4, .8, 0, 2.8, 2.8, { kleur: 0, munt: [0, .9, 0] }).p(1.6, 0, .4, 7, 7, { tp: true, d: 'lantaarn', bol: 2 })
+    .p(2, 0, 0, 3, 3, { soort: 'veer', rond: true }).p(2.6, 0, 4, 4.4, 4.4, ij()).p(1.6, 0, .4, 3, 2.6, br()).p(1.2, 0, .3, 3, 2.6, br()).p(1.4, 0, .4, 3.8, 3.8, kr(0, { munt: [2.9, 1.4, 0] })).p(1.6, 0, .4, 6, 6, { tp: true, d: 'boom' }).molen(1, 0, 0, 3.4, 4, 11).p(1.4, 0, .2, 6, 8, ij({ zwaai: [2.7, 4.4] })).p(2.2, 0, .3, 6, 6, { tp: true, d: 'lantaarn' })
+    .p(1.6, 0, .8, 3.8, 3.8, kr(0)).p(1.6, 1.4, .8, 3.4, 3.4, { rond: true }).p(1.6, -1.4, .8, 3.8, 3.8, kr(.6)).p(1.6, 0, .6, 5, 5, ij({ munt: [0, 3.5, 0] })).p(1, 0, 0, 3.6, 3.6, la([0, 9, 12], 8)).eind(1.4, 0, .2) }
 ];
+// ijs = glad, kr = kristal dat komt en gaat (fase: .8 = komt een tel later dan 0)
+function ij(o = {}) { return { soort: 'ijs', dik: .8, ...o }; } function kr(fase, o = {}) { return { soort: 'kristal', dik: .6, duur: 5.4, er: .74, fase, ...o }; }
 function br(o = {}) { return { soort: 'breek', dik: .4, ...o }; } function wo(o = {}) { return { soort: 'wolk', dik: .8, ...o }; } function la(naar, duur) { return { soort: 'lantaarn', dik: .5, rond: true, stof: 0, naar, duur }; }
 
 /* ---------- een level spelen ---------- */
@@ -137,6 +171,7 @@ export function maakSprong(nr, meld = () => {}) {
       if (q.as) { const k = sinus(q) * q.ver; if (q.as === 'x') x += k; else if (q.as === 'y') y += k; else z += k; }
       if (q.baan) { const h = TAU * (S.t / q.baan.duur + q.baan.f), c = Math.cos(h) * q.baan.R, s = Math.sin(h) * q.baan.R; if (q.baan.plat) { x += s; z += c; } else { x -= s; y -= c; } }
       if (q.soort === 'breek') { if (S.Z0[i] <= 0) { if (sta) { S.Z0[i] = DT; meld('kraak', { i }); } } else { S.Z0[i] += DT; const w = S.Z0[i]; if (w > .75) { v = 0; if (w - DT <= .75) meld('breek', { i, x, y, z }); y -= Math.min(12, (w - .75) * (w - .75) * 14); } if (w > 3.4) S.Z0[i] = 0; } }
+      else if (q.soort === 'kristal') { const k = (S.t / q.duur + q.fase) % 1; if (k >= q.er) v = 0; S.Z0[i] = k < q.er ? (q.er - k) * q.duur : (k - 1) * q.duur; }   // Z0: hoe lang hij er nog is, of (onder nul) wanneer hij terugkomt
       else if (q.soort === 'wolk') { if (S.Q[i]) { S.Q[i] -= DT; v = 0; if (S.Q[i] <= 0) { S.Q[i] = 0; S.Z0[i] = 0; } } else { S.Z0[i] = sta ? S.Z0[i] + DT * (1.05 + S.Z0[i] * .28) : Math.max(0, S.Z0[i] - DT * 2.4); if (S.Z0[i] > 3.6) { S.Q[i] = 2; meld('plof', { i, x, y: y - 3.6, z }); } } y -= S.Z0[i]; }
       else if (q.soort === 'lantaarn') { // Q: 0 wacht, 1 vliegt, 2 is er, 3 gaat terug
         if (S.Q[i] === 0 && sta) { S.Q[i] = 1; meld('stijg', { i }); } if (S.Q[i] === 1) { S.Z0[i] += DT / q.duur; if (S.Z0[i] >= 1) { S.Z0[i] = 1; S.Q[i] = 2; S.dX[i] = 0; } } else if (S.Q[i] >= 2 && S.Q[i] < 3) { S.Q[i] = sta ? 2 : Math.min(3, S.Q[i] + DT / 1.3); } if (S.Q[i] === 3) { S.Z0[i] -= DT / q.duur * 3.2; if (sta) S.Q[i] = 1; else if (S.Z0[i] <= 0) { S.Z0[i] = 0; S.Q[i] = 0; } }
@@ -180,7 +215,7 @@ export function maakSprong(nr, meld = () => {}) {
     let wx = 0, wz = 0, op = 0; for (const w of wind) if (Math.abs(p.x - w.x) < w.a && Math.abs(p.y + .5 - w.y) < w.h && Math.abs(p.z - w.z) < w.b) { const k = waait(w); wx += w.wx * k; wz += w.wz * k; op = Math.max(op, w.wy * k); } const wk = los ? 1 : .42; p.wx += (wx * wk - p.wx) * kWind; p.wz += (wz * wk - p.wz) * kWind; p.zweef = op > 0 ? .2 : Math.max(0, p.zweef - DT);
     if (op > 3 && p.op >= 0) { p.op = -1; p.vy = 2; p.fl = 1; p.stuit = 1; meld('optil', {}); }   // een kolom wind tilt je vanzelf op
     // lopen
-    p.geraakt = Math.max(0, p.geraakt - DT); if (!p.geraakt) { const doe = l > .14 ? klem((l - .14) / .7) : 0, wil = doe ? (.28 + .72 * doe) * M.loop : 0, gx = l ? ix / Math.min(l, 1) * wil : 0, gz = l ? -iy / Math.min(l, 1) * wil : 0, k = los ? kLucht : wil ? kGrond : kStop; p.vx += (gx - p.vx) * k; p.vz += (gz - p.vz) * k; if (doe) p.yaw = Math.atan2(ix, -iy); }
+    p.geraakt = Math.max(0, p.geraakt - DT); if (!p.geraakt) { const doe = l > .14 ? klem((l - .14) / .7) : 0, wil = doe ? (.28 + .72 * doe) * M.loop : 0, gx = l ? ix / Math.min(l, 1) * wil : 0, gz = l ? -iy / Math.min(l, 1) * wil : 0, ijs = p.op >= 0 && P[p.op].soort === 'ijs', k = los ? kLucht : ijs ? (wil ? kIjs : kGlij) : wil ? kGrond : kStop; p.vx += (gx - p.vx) * k; p.vz += (gz - p.vz) * k; if (doe) p.yaw = Math.atan2(ix, -iy); }
     // springen: ook kort na de rand, en een tik net voor het landen telt nog
     if (p.buffer > 0) { if (!los || p.coyote > 0) { if (!los) { p.vy = 0; } const lift = p.op >= 0 ? klem(S.dY[p.op] / DT, 0, 3) * .5 : 0; spring(M.sprong + lift, 'sprong'); }
       else if (p.fl > 0 && p.buffer >= M.buffer - 1e-6) { const f = p.vy < 0 ? vloer(p.x, p.y, p.z) : -1; if (!(f >= 0 && p.y - S.Y[f] < -p.vy * .1)) { p.fl = 0; p.flT = M.fladderT; p.buffer = 0; p.stuit = 0; p.vy = Math.max(p.vy * .4, 0) + M.fladder; meld('fladder', {}); } } }
