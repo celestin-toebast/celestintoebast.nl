@@ -37,7 +37,7 @@ export const POORTEN = [
   // het huisje en de schatkist staan op het plein, zonder poort (los). plein-thuis.js bouwt ze
   poort('huis', 'Mijn huisje', 'Richt het in en ontvang bezoek', 0xffb45a, { laad: async () => (await haal('./plein-huis.js')).huisje, samen: true, los: true, pad: true, x: 9.1, y: 0, z: 0, draai: -Math.PI / 2 }),
   poort('kist', 'Schatkist van vandaag', '', 0xb06aff, { soort: 'kist', los: true, x: 4.1, y: 0, z: 6.6, draai: -.35 }),
-  { ...spel('avontuur', 'De Grote Tocht', 'Vier werelden vol levels, alleen of met z’n vieren', 0xff8fb8, 'groteTocht', (s) => { const n = ((s.avontuur || {}).ster || []).reduce((a, b) => a + (b & 1) + (b >> 1 & 1) + (b >> 2 & 1), 0); return n ? `Sterren: ${n} van 36` : ''; }), samen: true, max: 4 },
+  { ...spel('avontuur', 'De Grote Tocht', 'Vier werelden vol levels, alleen of met z’n vieren', 0xff8fb8, 'groteTocht', (s) => { const n = ((s.avontuur || {}).ster || []).reduce((a, b) => a + (b & 1) + (b >> 1 & 1) + (b >> 2 & 1), 0); return n ? `Sterren: ${n} van 48` : ''; }), samen: true, max: 4 },
   { ...spel('spring', 'Sterrensprong', 'Spring van eilandje naar eilandje, alleen of samen', 0xffd84a, 'sterrensprong', (s) => { const n = ((s.spring || {}).ster || []).reduce((a, b) => a + (b || 0), 0); return n ? `Sterren: ${n} van 30` : ''; }), samen: true },
   { ...spel('golf', 'Eilandgolf', 'Minigolf met gekke banen', 0x58e08a, 'eilandgolf', (s) => s.golf ? `Beste ronde: ${s.golf}` : ''), samen: true },
   { ...spel('dans', 'Drakendans', 'Dans op de maat, alleen of tegen elkaar', 0xff6fd0, 'drakendans', punten('dans', ' punten')), samen: true },
